@@ -1,0 +1,3 @@
+/* خط تحت الكلمة المميزة */
+@ em { font-style:normal; color:var(--ink);
+  box-shadow:inset 0 -18px 0 var(--accent)66; }

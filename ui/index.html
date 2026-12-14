@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فيديو واي</title>
+<link rel="icon" href="/assets/brand/videoway.ico">
+<link rel="stylesheet" href="/assets/fonts.css">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header>
+  <h1><img src="/assets/brand/videoway.png" alt="" class="logo"><span>فيديو واي</span></h1>
+  <nav>
+    <button class="tab on" data-view="reels">ريلز من نص</button>
+    <button class="tab" data-view="raw">فيديو خام</button>
+    <button class="tab" data-view="cut">عزل الشخص</button>
+    <button class="tab" data-view="out">الناتج</button>
+  </nav>
+  <div class="grow"></div>
+  <button id="folder" class="ghost">افتح الفولدر</button>
+  <button id="renderAll" class="go">رندر الكل</button>
+</header>
+
+<!-- ================================================= ريلز -->
+<main id="v-reels" class="view">
+  <aside id="list">
+    <div class="side-head">
+      <span>الريلز</span>
+      <button id="addReel" class="mini">+ ريل</button>
+    </div>
+    <ol id="reelList"></ol>
+  </aside>
+
+  <section id="editor">
+    <div class="empty" id="noSel">اختار ريل من على اليمين، أو ضيف واحد جديد.</div>
+
+    <form id="form" hidden>
+      <div class="row">
+        <label>اسم الملف
+          <input name="id" placeholder="esm-el-reel">
+        </label>
+        <label>الطول (ثانية)
+          <input name="duration" type="number" min="5" max="120" step="1">
+        </label>
+      </div>
+
+      <label>القالب
+        <select name="template"><option value="">(الافتراضي)</option></select>
+      </label>
+
+      <fieldset>
+        <legend>الهوكات <small>كل سطر = ملف لوحده</small></legend>
+        <div id="hooks" class="stack"></div>
+        <button type="button" class="mini" data-add="hook">+ هوك</button>
+      </fieldset>
+
+      <fieldset>
+        <legend>السطور</legend>
+        <div id="beats" class="stack"></div>
+        <button type="button" class="mini" data-add="beat">+ سطر</button>
+      </fieldset>
+
+      <label>الكبسولة في الآخر
+        <input name="cta" placeholder="اطلب دلوقتي">
+      </label>
+
+      <div class="row end">
+        <button type="button" id="delReel" class="danger">احذف الريل</button>
+        <button type="button" id="renderOne" class="go">رندر ده بس</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+
+<!-- ================================================= فيديو خام -->
+<main id="v-raw" class="view" hidden>
+  <section class="pad">
+    <form id="rawForm">
+      <label>الفيديو الخام
+        <div class="line">
+          <input type="text" name="in" placeholder="E:/…/video.mp4">
+          <button type="button" class="mini" data-pick="in">اختار…</button>
+        </div>
+      </label>
+
+      <label>يتحفظ فين
+        <div class="line">
+          <input type="text" name="out" placeholder="E:/…/reel.mp4">
+          <button type="button" class="mini" data-pick="out">اختار…</button>
+        </div>
+      </label>
+
+      <fieldset>
+        <legend>القص <small>بالبكسل من فوق وعلى الشمال</small></legend>
+        <div class="row">
+          <label>x<input type="number" name="cx"></label>
+          <label>y<input type="number" name="cy"></label>
+          <label>العرض<input type="number" name="cw"></label>
+          <label>الارتفاع<input type="number" name="ch"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>الصورة</legend>
+        <div class="row">
+          <label>زووم داخل <small>٠ = ثابت</small>
+            <input type="number" name="push_in" step="0.01" min="0" max="0.4"></label>
+          <label>سطوع<input type="number" name="brightness" step="0.01"></label>
+          <label>تباين<input type="number" name="contrast" step="0.05"></label>
+          <label>تشبّع<input type="number" name="saturation" step="0.02"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>الصوت والكابشنز</legend>
+        <div class="row">
+          <label>مستوى الصوت (LUFS)
+            <input type="number" name="loudness" step="1"></label>
+          <label>الكابشنز
+            <select name="captions">
+              <option value="auto">تلقائي (تفريغ بالويسبر)</option>
+              <option value="off">من غير</option>
+            </select>
+          </label>
+          <label>حجم الخط<input type="number" name="capsize"></label>
+        </div>
+        <p class="note">التفريغ التلقائي بياخد حوالي دقيقة ونص لكل ٣٠ ثانية.</p>
+      </fieldset>
+
+      <details>
+        <summary>إعدادات متقدّمة (الجيسون كامل)</summary>
+        <p class="note">نقط القص المتحرّك و<code>trim_silence</code> و<code>stabilize</code>
+           هنا. غلط في الصيغة مش هيتحفظ.</p>
+        <textarea id="rawJson" rows="14" spellcheck="false"></textarea>
+        <div class="row end">
+          <button type="button" id="applyJson" class="mini">طبّق الجيسون</button>
+        </div>
+      </details>
+
+      <div class="row end">
+        <button type="button" id="runRaw" class="go">جهّز الريل</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<!-- ================================================= عزل -->
+<main id="v-cut" class="view" hidden>
+  <section class="pad narrow">
+    <h2>عزل الشخص عن الخلفية</h2>
+    <p class="note">
+      بيستخدم نفس الفيديو والقص اللي في <b>فيديو خام</b>.
+      بيطلّع تلات ملفات في <code>_matte/</code>: القناع، والخلفية من غير الشخص،
+      ومواعيد ظهوره.
+    </p>
+    <p class="note">بياخد حوالي <b>٣ دقايق</b> لفيديو ٣٠ ثانية. سيبه يشتغل.</p>
+    <div class="row end">
+      <button type="button" id="runCut" class="go">اعزل</button>
+    </div>
+    <div id="cutOut" class="grid" style="padding:22px 0"></div>
+  </section>
+</main>
+
+<!-- ================================================= الناتج -->
+<main id="v-out" class="view" hidden>
+  <div id="grid" class="grid"></div>
+</main>
+
+<!-- ================================================= الرندر -->
+<div id="overlay" hidden>
+  <div class="panel">
+    <h2 id="jobTitle">بيرندر…</h2>
+    <pre id="jobLog"></pre>
+    <div class="row end">
+      <button id="jobClose" class="ghost" disabled>اقفل</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="/app.js"></script>
+</body>
+</html>

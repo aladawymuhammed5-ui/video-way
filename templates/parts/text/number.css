@@ -1,0 +1,7 @@
+/* رقم ضخم وسط + سطر تحته */
+@ .hook { top:46%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:250px; line-height:1; font-weight:700;
+  letter-spacing:-6px; color:var(--accent); }
+@ .beat { top:62%; right:var(--pad); left:var(--pad); text-align:center;
+  font-size:66px; line-height:1.4; font-weight:600; color:var(--ink); }
+@ .cta { bottom:var(--safe-b); }

@@ -1,0 +1,5 @@
+/* صورة تحت ولوح داكن فوق */
+@ { --ink:#FAF7EF; --dim:#FAF7EF99; }
+@ #bg { inset:960px 0 0 0; background-size:cover; background-position:center 28%; }
+@ #veil { inset:0; display:block;
+  background:linear-gradient(180deg,var(--ground) 0%,var(--ground) 47%,transparent 60%); }

@@ -1,0 +1,10 @@
+{
+  "name": "stat-number",
+  "title": "رقم ضخم",
+  "note": "رقم كبير على أرضية فاتحة بشبكة. للإحصائيات والأسعار.",
+  "ref": "23 · 27",
+  "bg": "grid-light",
+  "text": "number",
+  "chip": "none",
+  "deco": "none"
+}

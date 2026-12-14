@@ -1,0 +1,5 @@
+/* أرضية داكنة بوهج خفيف */
+@ { --ink:#FAF7EF; --dim:#FAF7EFB3; }
+@ #bg { inset:0; background:
+  radial-gradient(1200px 900px at 50% 32%, #34322E 0%, var(--ground) 62%, #141312 100%); }
+@ #veil { display:none; }

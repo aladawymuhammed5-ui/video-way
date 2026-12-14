@@ -1,0 +1,8 @@
+/* فاتحة بشبكة رفيعة — للأرقام */
+@ { --ink:#1F1E1D; --dim:#1F1E1D99; }
+@ #bg { inset:0; background:#F2EFE6; }
+@ #veil { inset:0; display:block; opacity:.5;
+  background-image:linear-gradient(#1F1E1D22 1px,transparent 1px),
+                   linear-gradient(90deg,#1F1E1D22 1px,transparent 1px);
+  background-size:90px 90px;
+  -webkit-mask-image:radial-gradient(820px 760px at 50% 46%,#000 12%,transparent 76%); }

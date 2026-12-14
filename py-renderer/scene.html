@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+*{margin:0;padding:0}
+body{width:1080px;height:1920px;overflow:hidden;background:#1F1E1D;
+     font-family:'Segoe UI',sans-serif}
+.bg{position:absolute;inset:0;background:
+    radial-gradient(1200px 900px at 30% 20%, #ED6F5C55, transparent 60%),
+    radial-gradient(900px 900px at 70% 80%, #E9E0CC33, transparent 60%)}
+.blob{position:absolute;width:520px;height:520px;border-radius:50%;
+      background:#ED6F5C;filter:blur(60px);opacity:.55}
+.card{position:absolute;left:80px;right:80px;top:700px;padding:70px;
+      border-radius:48px;background:#FAF7EFEE;box-shadow:0 40px 120px #0008}
+h1{font-size:96px;line-height:1.25;color:#1F1E1D;direction:rtl}
+p{margin-top:28px;font-size:46px;color:#1F1E1Daa;direction:rtl}
+.bar{position:absolute;bottom:120px;left:80px;height:14px;border-radius:7px;
+     background:#ED6F5C}
+</style></head><body>
+<div class="bg"></div><div class="blob" id="b"></div>
+<div class="card"><h1 id="h">الجمبري الفراولة طازة النهارده</h1>
+<p>توصيل لحد باب البيت خلال ساعتين</p></div>
+<div class="bar" id="bar"></div>
+<script>
+window.seek = function(t){            // t = seconds
+  const e = t/3;                      // 3-second beat, normalised
+  document.getElementById('b').style.transform =
+    `translate(${120+500*e}px, ${200+900*e}px) scale(${1+0.4*e})`;
+  document.getElementById('h').style.transform =
+    `translateY(${40*(1-Math.min(e*3,1))}px)`;
+  document.getElementById('h').style.opacity = Math.min(e*3,1);
+  document.getElementById('bar').style.width = `${920*e}px`;
+};
+seek(0);
+</script></body></html>

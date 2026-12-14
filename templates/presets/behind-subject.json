@@ -1,0 +1,11 @@
+{
+  "name": "behind-subject",
+  "title": "نص ورا الشخص",
+  "note": "عنوان ضخم والشخص قدامه. محتاج قناع من matte.py.",
+  "ref": "20 · 11",
+  "needs": "cutout",
+  "bg": "photo",
+  "text": "behind",
+  "chip": "mark-color",
+  "deco": "none"
+}

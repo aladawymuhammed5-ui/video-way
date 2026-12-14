@@ -1,0 +1,6 @@
+/* تاج صغير فوق العنوان */
+@ #deco { display:block; }
+@ #deco i:first-child { position:absolute; left:50%; top:var(--safe-t); translate:-50% -130%;
+  background:var(--accent); color:#fff; font-size:38px; font-weight:700; font-style:normal;
+  padding:12px 34px; border-radius:999px; white-space:nowrap; }
+@ #deco i:first-child::before { content:attr(data-kicker); }

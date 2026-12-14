@@ -1,0 +1,4 @@
+/* أرضية فاتحة — النص بيقلب داكن */
+@ { --ink:#1F1E1D; --dim:#1F1E1DA6; }
+@ #bg { inset:0; background:#FAF7EF; }
+@ #veil { display:none; }

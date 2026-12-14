@@ -1,0 +1,5 @@
+/* الكلمة المميزة بكبسولة مليانة */
+@ em { font-style:normal; display:inline; box-decoration-break:clone;
+  -webkit-box-decoration-break:clone; background:var(--accent); color:#fff;
+  padding:8px 22px; border-radius:14px; }
+@ .hook { line-height:1.52; }

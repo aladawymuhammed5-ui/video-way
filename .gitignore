@@ -1,0 +1,36 @@
+# ============ موديلات ============
+# ggml-medium.bin حجمه ١.٥ جيجا — جيتهب بيرفض أي ملف فوق ١٠٠ ميجا.
+# بيتنزّل بأمر، مش بيتخزّن في الريبو. شوف README.
+models/
+
+# ============ مخرجات وشغل مؤقت ============
+_work/
+_matte/
+_thumbs/
+renders/
+out/
+*.mp4
+*.webm
+*.wav
+*.mp3
+*.srt
+
+# بس لقطات التوتوريال مهمة للمصدر
+!_tutorial/clips/*.webm
+
+# ============ نسخ احتياطية ومحلّيات ============
+*.backup.json
+_server.log
+_tutorial/reels.before-demo.json
+_tutorial/seg/
+_tutorial/bg/
+
+# ============ بايثون ============
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ============ ويندوز ============
+Thumbs.db
+desktop.ini

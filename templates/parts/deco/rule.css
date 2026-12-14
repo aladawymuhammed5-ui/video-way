@@ -1,0 +1,4 @@
+/* شريط قصير بلون البراند تحت العنوان */
+@ #deco { display:block; z-index:4; }
+@ #deco i:first-child { position:absolute; left:50%; top:60%; translate:-50% 0;
+  width:170px; height:10px; border-radius:5px; background:var(--accent); }

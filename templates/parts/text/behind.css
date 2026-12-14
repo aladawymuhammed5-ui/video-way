@@ -1,0 +1,7 @@
+/* عنوان ضخم ورا الشخص — لازم cutout */
+@ .hook { top:40%; translate:0 -50%; right:40px; left:40px; text-align:center;
+  font-size:122px; line-height:1.16; font-weight:700; letter-spacing:-3px; z-index:1; }
+@ #subject { display:block; z-index:2; }
+@ .beat { top:auto; bottom:calc(var(--safe-b) + 40px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:56px; font-weight:500; color:var(--dim); z-index:3; }
+@ .cta { bottom:var(--safe-b); z-index:3; }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>مكتبة تمبلتس الريلز</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#141312;color:#FAF7EF;font-family:'Segoe UI',system-ui,sans-serif;padding:40px}
+h1{font-size:34px;margin-bottom:6px}
+.sub{color:#FAF7EF99;margin-bottom:34px;line-height:1.7}
+.sub code{background:#2A2825;padding:3px 9px;border-radius:6px;color:#ED6F5C}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:30px}
+figure{background:#1F1E1D;border-radius:14px;overflow:hidden;border:1px solid #333}
+img{width:100%;display:block}
+figcaption{padding:16px 18px 20px}
+b{font-size:21px;display:block;margin-bottom:8px}
+code{background:#2A2825;color:#ED6F5C;padding:4px 10px;border-radius:6px;font-size:14px}
+p{color:#FAF7EFB3;font-size:15px;line-height:1.6;margin:12px 0 10px}
+small{color:#FAF7EF66;font-size:12.5px} u{color:#ED6F5C;text-decoration:none}
+</style></head><body>
+<h1>مكتبة تمبلتس الريلز</h1>
+<div class="sub">اختار شكل، وحط اسمه في <code>reels.json</code> كده:
+<code>"template": "sentence-mark"</code><br>
+الكلمة اللي بين <code>*نجمتين*</code> في النص بتطلع بلون البراند.<br>
+كل التمبلتس مبنية جوه المنطقة الآمنة لإنستجرام (١٠١٠×١٢٨٠ · ٤٢٠px محجوزة تحت).</div>
+<div class="g">
+<figure>
+  <img src="previews/before-after.jpg" loading="lazy">
+  <figcaption>
+    <b>قبل وبعد</b>
+    <code>before-after</code>
+    <p>كرتين مايلين على لون صريح — خام مقابل بعد المونتاج.</p>
+    <small>قطع: accent-flat · top-caption · none · two-cards
+    · <u>محتاج two-images</u></small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/behind-subject.jpg" loading="lazy">
+  <figcaption>
+    <b>نص ورا الشخص</b>
+    <code>behind-subject</code>
+    <p>عنوان ضخم والشخص قدامه. محتاج قناع من matte.py.</p>
+    <small>قطع: photo · behind · mark-color · none
+    · <u>محتاج cutout</u></small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/flat-center.jpg" loading="lazy">
+  <figcaption>
+    <b>لون مسطّح وسط</b>
+    <code>flat-center</code>
+    <p>أرضية بلون واحد صريح وكلمة واحدة في النص. أبسط وأقوى شكل.</p>
+    <small>قطع: frame-dark · center · mark-fill · ghost-number
+    </small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/photo-pill.jpg" loading="lazy">
+  <figcaption>
+    <b>صورة كاملة وكبسولة</b>
+    <code>photo-pill</code>
+    <p>صورة ملى الكادر، تاج صغير فوق، والكلام في كبسولات.</p>
+    <small>قطع: photo · center · pill · kicker
+    </small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/sentence-mark.jpg" loading="lazy">
+  <figcaption>
+    <b>جملة بكلمة مميزة</b>
+    <code>sentence-mark</code>
+    <p>جملة قصيرة في النص وكلمة واحدة بلون البراند. النمط الغالب في الريلز.</p>
+    <small>قطع: dark · center · mark-color · rule
+    </small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/shape-subject.jpg" loading="lazy">
+  <figcaption>
+    <b>شكل ورا الشخص</b>
+    <code>shape-subject</code>
+    <p>دايرة بلون البراند ورا الشخص المعزول على أرضية فاتحة.</p>
+    <small>قطع: light · top · none · circle
+    · <u>محتاج cutout</u></small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/split-text-photo.jpg" loading="lazy">
+  <figcaption>
+    <b>نص فوق صورة تحت</b>
+    <code>split-text-photo</code>
+    <p>الكادر منقسم — الكلام فوق والصورة تملى التحت.</p>
+    <small>قطع: split-bottom · split-top · mark-underline · none
+    </small>
+  </figcaption>
+</figure>
+<figure>
+  <img src="previews/stat-number.jpg" loading="lazy">
+  <figcaption>
+    <b>رقم ضخم</b>
+    <code>stat-number</code>
+    <p>رقم كبير على أرضية فاتحة بشبكة. للإحصائيات والأسعار.</p>
+    <small>قطع: grid-light · number · none · none
+    </small>
+  </figcaption>
+</figure></div></body></html>

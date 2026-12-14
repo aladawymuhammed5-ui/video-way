@@ -1,0 +1,6 @@
+/* كل الكلام في نص الكادر */
+@ .hook { top:50%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:112px; line-height:1.24; font-weight:700; }
+@ .beat { top:auto; bottom:calc(var(--safe-b) + 66px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:60px; line-height:1.45; font-weight:400; color:var(--dim); }
+@ .cta { bottom:218px; }

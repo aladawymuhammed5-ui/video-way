@@ -1,0 +1,5 @@
+/* صورة ملى الكادر + تغميق عشان الكلام يتقرا */
+@ { --ink:#FFFFFF; --dim:#FFFFFFBF; }
+@ #bg { inset:0; background-size:cover; background-position:center; }
+@ #veil { inset:0; display:block;
+  background:linear-gradient(180deg,#0009 0%,#0004 38%,#000A 78%,#000D 100%); }

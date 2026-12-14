@@ -1,0 +1,194 @@
+:root{--safe-t:220px;--safe-b:420px;--pad:72px}
+
+/* ===== before-after — قبل وبعد ===== */
+/* لون البراند مسطّح */
+.layout-before-after { --ink:#FFFFFF; --dim:#FFFFFFCC; }
+.layout-before-after #bg { inset:0; background:var(--accent); }
+.layout-before-after #veil { inset:0; display:block;
+  background:radial-gradient(900px 760px at 50% 40%, #FFFFFF1A, transparent 70%); }
+
+/* عنوان قصير فوق بس — الجسم بيتخفي عشان الزخرفة تاخد الكادر */
+.layout-before-after .hook { top:var(--safe-t); right:var(--pad); left:var(--pad); text-align:center;
+  font-size:86px; line-height:1.28; font-weight:700; }
+.layout-before-after .beat { display:none; }
+.layout-before-after .cta { bottom:var(--safe-b); }
+
+/* من غير كبسولة */
+
+/* كرتين مايلين — قبل / بعد */
+.layout-before-after #deco { display:block; }
+.layout-before-after #deco i:first-child, .layout-before-after #deco i:last-child { position:absolute; top:52%;
+  width:430px; height:764px; border-radius:30px; background-size:cover;
+  background-position:center; box-shadow:0 34px 80px #0007; border:5px solid #FFFFFF; }
+.layout-before-after #deco i:first-child { right:92px; translate:0 -50%; rotate:-5deg; }
+.layout-before-after #deco i:last-child  { left:92px;  translate:0 -50%; rotate:5deg; z-index:2; }
+
+
+/* ===== behind-subject — نص ورا الشخص ===== */
+/* صورة ملى الكادر + تغميق عشان الكلام يتقرا */
+.layout-behind-subject { --ink:#FFFFFF; --dim:#FFFFFFBF; }
+.layout-behind-subject #bg { inset:0; background-size:cover; background-position:center; }
+.layout-behind-subject #veil { inset:0; display:block;
+  background:linear-gradient(180deg,#0009 0%,#0004 38%,#000A 78%,#000D 100%); }
+
+/* عنوان ضخم ورا الشخص — لازم cutout */
+.layout-behind-subject .hook { top:40%; translate:0 -50%; right:40px; left:40px; text-align:center;
+  font-size:122px; line-height:1.16; font-weight:700; letter-spacing:-3px; z-index:1; }
+.layout-behind-subject #subject { display:block; z-index:2; }
+.layout-behind-subject .beat { top:auto; bottom:calc(var(--safe-b) + 40px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:56px; font-weight:500; color:var(--dim); z-index:3; }
+.layout-behind-subject .cta { bottom:var(--safe-b); z-index:3; }
+
+/* الكلمة المميزة بلون البراند بس */
+.layout-behind-subject em { font-style:normal; color:var(--accent); }
+
+/* من غير زخرفة */
+
+
+/* ===== flat-center — لون مسطّح وسط ===== */
+/* داكنة بإطار بلون البراند */
+.layout-flat-center { --ink:#FAF7EF; --dim:#FAF7EF8C; }
+.layout-flat-center #bg { inset:0; background:
+  radial-gradient(1000px 900px at 50% 40%, #2A2825 0%, var(--ground) 70%); }
+.layout-flat-center #veil { inset:52px; display:block; border:6px solid #ED6F5C59; border-radius:44px;
+  background:none; }
+
+/* كل الكلام في نص الكادر */
+.layout-flat-center .hook { top:50%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:112px; line-height:1.24; font-weight:700; }
+.layout-flat-center .beat { top:auto; bottom:calc(var(--safe-b) + 66px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:60px; line-height:1.45; font-weight:400; color:var(--dim); }
+.layout-flat-center .cta { bottom:218px; }
+
+/* الكلمة المميزة بكبسولة مليانة */
+.layout-flat-center em { font-style:normal; display:inline; box-decoration-break:clone;
+  -webkit-box-decoration-break:clone; background:var(--accent); color:#fff;
+  padding:8px 22px; border-radius:14px; }
+.layout-flat-center .hook { line-height:1.52; }
+
+/* رقم باهت ضخم في الخلفية */
+.layout-flat-center #deco { display:block; }
+.layout-flat-center #deco i:first-child { position:absolute; right:70px; top:150px;
+  font-size:280px; font-weight:700; line-height:1; color:var(--ink);
+  opacity:.08; font-family:inherit; font-style:normal; }
+.layout-flat-center #deco i:first-child::before { content:attr(data-ghost); }
+
+
+/* ===== photo-pill — صورة كاملة وكبسولة ===== */
+/* صورة ملى الكادر + تغميق عشان الكلام يتقرا */
+.layout-photo-pill { --ink:#FFFFFF; --dim:#FFFFFFBF; }
+.layout-photo-pill #bg { inset:0; background-size:cover; background-position:center; }
+.layout-photo-pill #veil { inset:0; display:block;
+  background:linear-gradient(180deg,#0009 0%,#0004 38%,#000A 78%,#000D 100%); }
+
+/* كل الكلام في نص الكادر */
+.layout-photo-pill .hook { top:50%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:112px; line-height:1.24; font-weight:700; }
+.layout-photo-pill .beat { top:auto; bottom:calc(var(--safe-b) + 66px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:60px; line-height:1.45; font-weight:400; color:var(--dim); }
+.layout-photo-pill .cta { bottom:218px; }
+
+/* كبسولة ورا كل سطر */
+.layout-photo-pill .hook span, .layout-photo-pill .beat span { display:inline; box-decoration-break:clone;
+  -webkit-box-decoration-break:clone; background:var(--ground)E6; color:var(--ink);
+  padding:14px 30px; border-radius:999px; }
+.layout-photo-pill .hook { line-height:1.7; }
+.layout-photo-pill .beat { line-height:1.9; }
+
+/* تاج صغير فوق العنوان */
+.layout-photo-pill #deco { display:block; }
+.layout-photo-pill #deco i:first-child { position:absolute; left:50%; top:var(--safe-t); translate:-50% -130%;
+  background:var(--accent); color:#fff; font-size:38px; font-weight:700; font-style:normal;
+  padding:12px 34px; border-radius:999px; white-space:nowrap; }
+.layout-photo-pill #deco i:first-child::before { content:attr(data-kicker); }
+
+
+/* ===== sentence-mark — جملة بكلمة مميزة ===== */
+/* أرضية داكنة بوهج خفيف */
+.layout-sentence-mark { --ink:#FAF7EF; --dim:#FAF7EFB3; }
+.layout-sentence-mark #bg { inset:0; background:
+  radial-gradient(1200px 900px at 50% 32%, #34322E 0%, var(--ground) 62%, #141312 100%); }
+.layout-sentence-mark #veil { display:none; }
+
+/* كل الكلام في نص الكادر */
+.layout-sentence-mark .hook { top:50%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:112px; line-height:1.24; font-weight:700; }
+.layout-sentence-mark .beat { top:auto; bottom:calc(var(--safe-b) + 66px); right:var(--pad); left:var(--pad);
+  text-align:center; font-size:60px; line-height:1.45; font-weight:400; color:var(--dim); }
+.layout-sentence-mark .cta { bottom:218px; }
+
+/* الكلمة المميزة بلون البراند بس */
+.layout-sentence-mark em { font-style:normal; color:var(--accent); }
+
+/* شريط قصير بلون البراند تحت العنوان */
+.layout-sentence-mark #deco { display:block; z-index:4; }
+.layout-sentence-mark #deco i:first-child { position:absolute; left:50%; top:60%; translate:-50% 0;
+  width:170px; height:10px; border-radius:5px; background:var(--accent); }
+
+
+/* ===== shape-subject — شكل ورا الشخص ===== */
+/* أرضية فاتحة — النص بيقلب داكن */
+.layout-shape-subject { --ink:#1F1E1D; --dim:#1F1E1DA6; }
+.layout-shape-subject #bg { inset:0; background:#FAF7EF; }
+.layout-shape-subject #veil { display:none; }
+
+/* العنوان فوق والجسم تحته */
+.layout-shape-subject .hook { top:var(--safe-t); right:var(--pad); left:var(--pad);
+  font-size:98px; line-height:1.26; font-weight:700; }
+.layout-shape-subject .beat { top:1010px; right:var(--pad); left:var(--pad);
+  font-size:62px; line-height:1.45; font-weight:400; color:var(--dim); }
+.layout-shape-subject .cta { bottom:var(--safe-b); }
+
+/* من غير كبسولة */
+
+/* دايرة لون صريح ورا الشخص المعزول */
+.layout-shape-subject #deco { display:block; }
+.layout-shape-subject #deco i:first-child { position:absolute; left:50%; top:54%; translate:-50% -50%;
+  width:780px; height:780px; border-radius:50%; background:var(--accent); }
+.layout-shape-subject #subject { display:block; z-index:2; }
+.layout-shape-subject .beat { top:auto; bottom:calc(var(--safe-b) + 92px); z-index:3;
+  text-align:center; font-size:52px; }
+
+
+/* ===== split-text-photo — نص فوق صورة تحت ===== */
+/* صورة تحت ولوح داكن فوق */
+.layout-split-text-photo { --ink:#FAF7EF; --dim:#FAF7EF99; }
+.layout-split-text-photo #bg { inset:960px 0 0 0; background-size:cover; background-position:center 28%; }
+.layout-split-text-photo #veil { inset:0; display:block;
+  background:linear-gradient(180deg,var(--ground) 0%,var(--ground) 47%,transparent 60%); }
+
+/* الكلام في النص العلوي والصورة تحت */
+.layout-split-text-photo .hook { top:var(--safe-t); right:var(--pad); left:var(--pad);
+  font-size:104px; line-height:1.22; font-weight:700; }
+.layout-split-text-photo .beat { top:620px; right:var(--pad); left:var(--pad);
+  font-size:56px; line-height:1.45; font-weight:400; color:var(--dim); }
+.layout-split-text-photo .cta { bottom:var(--safe-b); }
+
+/* خط تحت الكلمة المميزة */
+.layout-split-text-photo em { font-style:normal; color:var(--ink);
+  box-shadow:inset 0 -18px 0 var(--accent)66; }
+
+/* من غير زخرفة */
+
+
+/* ===== stat-number — رقم ضخم ===== */
+/* فاتحة بشبكة رفيعة — للأرقام */
+.layout-stat-number { --ink:#1F1E1D; --dim:#1F1E1D99; }
+.layout-stat-number #bg { inset:0; background:#F2EFE6; }
+.layout-stat-number #veil { inset:0; display:block; opacity:.5;
+  background-image:linear-gradient(#1F1E1D22 1px,transparent 1px),
+                   linear-gradient(90deg,#1F1E1D22 1px,transparent 1px);
+  background-size:90px 90px;
+  -webkit-mask-image:radial-gradient(820px 760px at 50% 46%,#000 12%,transparent 76%); }
+
+/* رقم ضخم وسط + سطر تحته */
+.layout-stat-number .hook { top:46%; translate:0 -50%; right:var(--pad); left:var(--pad);
+  text-align:center; font-size:250px; line-height:1; font-weight:700;
+  letter-spacing:-6px; color:var(--accent); }
+.layout-stat-number .beat { top:62%; right:var(--pad); left:var(--pad); text-align:center;
+  font-size:66px; line-height:1.4; font-weight:600; color:var(--ink); }
+.layout-stat-number .cta { bottom:var(--safe-b); }
+
+/* من غير كبسولة */
+
+/* من غير زخرفة */

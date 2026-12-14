@@ -1,0 +1,10 @@
+{
+  "name": "flat-center",
+  "title": "لون مسطّح وسط",
+  "note": "أرضية بلون واحد صريح وكلمة واحدة في النص. أبسط وأقوى شكل.",
+  "ref": "28 · 27",
+  "bg": "frame-dark",
+  "text": "center",
+  "chip": "mark-fill",
+  "deco": "ghost-number"
+}

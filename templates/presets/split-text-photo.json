@@ -1,0 +1,10 @@
+{
+  "name": "split-text-photo",
+  "title": "نص فوق صورة تحت",
+  "note": "الكادر منقسم — الكلام فوق والصورة تملى التحت.",
+  "ref": "25",
+  "bg": "split-bottom",
+  "text": "split-top",
+  "chip": "mark-underline",
+  "deco": "none"
+}

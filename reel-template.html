@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+  قالب الريل. ماتكتبش محتوى هنا.
+  المحتوى بيجي من reels.json، وmake_reels.py بيملا التوكنز __زي_دي__.
+  عايز تغيّر الشكل؟ عدّل الـ CSS تحت. عايز تغيّر الكلام؟ عدّل reels.json.
+-->
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=__W__, height=__H__" />
+    <link href="__FONTCSS__" rel="stylesheet" />
+    <script src="gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: __GROUND__;
+        --ink: __INK__;
+        --accent: __ACCENT__;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: __W__px; height: __H__px; overflow: hidden;
+        background: var(--ground);
+        font-family: 'IBM Plex Sans Arabic', sans-serif;
+      }
+
+      /* الخلفية: صورة لو فيه، وإلا تدرّج من لون البراند */
+      #bg {
+        position: absolute; inset: 0;
+        __BGIMG__
+      }
+      /* طبقة تغميق عشان الكلام يفضل مقروء فوق أي صورة */
+      #veil {
+        position: absolute; inset: 0;
+        background: linear-gradient(180deg, #0000 0%, #0006 45%, #000C 100%);
+      }
+
+      #stage { position: absolute; inset: 0; }
+
+      /* الهوك: أكبر حاجة في الكادر، في التلت العلوي */
+      .hook {
+        position: absolute; top: 300px; right: 90px; left: 90px;
+        font-size: 108px; line-height: 1.28; font-weight: 700;
+        color: var(--ink);
+        text-shadow: 0 8px 40px #0009;
+      }
+      /* سطور الجسم: تحت النص، واحد ورا التاني */
+      .beat {
+        position: absolute; right: 90px; left: 90px; top: 1000px;
+        font-size: 68px; line-height: 1.4; font-weight: 500;
+        color: var(--ink);
+        text-shadow: 0 6px 30px #000A;
+      }
+      /* الدعوة للفعل: كبسولة بلون البراند تحت خالص */
+      .cta {
+        position: absolute; bottom: 240px; right: 90px; left: 90px;
+        padding: 40px 56px; border-radius: 999px;
+        background: var(--accent); color: #fff;
+        font-size: 54px; font-weight: 700; text-align: center;
+      }
+      /* شريط تقدّم رفيع، بيعدّي مع الفيديو */
+      #bar {
+        position: absolute; bottom: 90px; right: 90px;
+        height: 10px; width: 0; border-radius: 5px; background: var(--accent);
+      }
+    
+/* Layouts selected per reel. Classic keeps the original layout. */
+.layout-editorial #veil { background:linear-gradient(180deg,var(--ground) 10%,#0003 50%,var(--ground) 90%); }
+.layout-editorial #bg { inset:420px 0 360px; }
+.layout-editorial .hook { top:220px; border-inline-start:14px solid var(--accent); padding-inline-start:30px; }
+.layout-editorial .beat { top:auto; bottom:295px; border-top:3px solid var(--accent); padding-top:28px; }
+.layout-editorial .cta { border-radius:14px; }
+
+.layout-split #bg { inset:180px 84px 760px; border-radius:38px; border:3px solid var(--accent); }
+.layout-split #veil { background:linear-gradient(0deg,var(--ground) 35%,transparent 62%); }
+.layout-split .hook,.layout-split .beat { top:1210px; font-size:78px; }
+.layout-split .cta { bottom:260px; border-radius:20px; }
+
+.layout-kinetic #veil { background:#0009; }
+.layout-kinetic .hook,.layout-kinetic .beat { top:50%; translate:0 -50%; text-align:center; font-size:110px; }
+.layout-kinetic .beat { font-size:88px; }
+.layout-kinetic .cta { bottom:auto; top:50%; translate:0 -50%; }
+
+.layout-showcase #bg { inset:490px 100px 440px; border-radius:48px; box-shadow:0 0 0 8px var(--accent),0 38px 90px #0008; }
+.layout-showcase #veil { display:none; }
+.layout-showcase .hook { top:190px; font-size:80px; }
+.layout-showcase .beat { top:auto; bottom:220px; font-size:66px; }
+.layout-showcase .cta { bottom:210px; border-radius:24px; }
+      /* عناصر مكتبة التمبلتس */
+      #deco { position:absolute; inset:0; display:none; pointer-events:none; }
+      #subject { position:absolute; inset:0; display:none;
+        background-size:cover; background-position:center bottom; }
+      em { font-style:normal; }
+      /* ↓↓↓ من templates/_compiled.css — ما تعدّلش هنا، عدّل في templates/parts ↓↓↓ */
+__TPLCSS__
+    </style>
+  </head>
+  <body>
+    <div
+      id="stage" class="layout-__TEMPLATE__"
+      data-composition-id="__COMPID__"
+      data-start="0"
+      data-duration="__DUR__"
+      data-width="__W__"
+      data-height="__H__"
+    >
+      <div id="bg"></div>
+      <div id="veil"></div>
+      <div id="subject" style="__SUBJECT__"></div>
+      <div id="deco"><i data-kicker="__KICKER__" data-ghost="__GHOST__" style="__DECO1__"></i><i style="__DECO2__"></i></div>
+__BODY__
+      <div id="bar"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#bar", { width: 0 }, { width: __BARW__, duration: __DUR__, ease: "none" }, 0);
+__TL__
+      window.__timelines["__COMPID__"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,5 @@
+/* لون البراند مسطّح */
+@ { --ink:#FFFFFF; --dim:#FFFFFFCC; }
+@ #bg { inset:0; background:var(--accent); }
+@ #veil { inset:0; display:block;
+  background:radial-gradient(900px 760px at 50% 40%, #FFFFFF1A, transparent 70%); }

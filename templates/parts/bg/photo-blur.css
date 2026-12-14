@@ -1,0 +1,5 @@
+/* صورة مموّهة — الكلام هو البطل */
+@ { --ink:#FFFFFF; --dim:#FFFFFFB3; }
+@ #bg { inset:-70px; background-size:cover; background-position:center;
+  filter:blur(46px) saturate(1.2); }
+@ #veil { inset:0; display:block; background:var(--ground)B8; }

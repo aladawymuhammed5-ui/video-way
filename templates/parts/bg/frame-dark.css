@@ -1,0 +1,6 @@
+/* داكنة بإطار بلون البراند */
+@ { --ink:#FAF7EF; --dim:#FAF7EF8C; }
+@ #bg { inset:0; background:
+  radial-gradient(1000px 900px at 50% 40%, #2A2825 0%, var(--ground) 70%); }
+@ #veil { inset:52px; display:block; border:6px solid #ED6F5C59; border-radius:44px;
+  background:none; }

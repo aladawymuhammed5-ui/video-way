@@ -1,0 +1,6 @@
+/* كبسولة ورا كل سطر */
+@ .hook span, @ .beat span { display:inline; box-decoration-break:clone;
+  -webkit-box-decoration-break:clone; background:var(--ground)E6; color:var(--ink);
+  padding:14px 30px; border-radius:999px; }
+@ .hook { line-height:1.7; }
+@ .beat { line-height:1.9; }

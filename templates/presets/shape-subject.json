@@ -1,0 +1,11 @@
+{
+  "name": "shape-subject",
+  "title": "شكل ورا الشخص",
+  "note": "دايرة بلون البراند ورا الشخص المعزول على أرضية فاتحة.",
+  "ref": "05",
+  "needs": "cutout",
+  "bg": "light",
+  "text": "top",
+  "chip": "none",
+  "deco": "circle"
+}

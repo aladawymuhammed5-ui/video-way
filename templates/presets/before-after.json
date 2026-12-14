@@ -1,0 +1,11 @@
+{
+  "name": "before-after",
+  "title": "قبل وبعد",
+  "note": "كرتين مايلين على لون صريح — خام مقابل بعد المونتاج.",
+  "ref": "07 · 16 · 15",
+  "needs": "two-images",
+  "bg": "accent-flat",
+  "text": "top-caption",
+  "chip": "none",
+  "deco": "two-cards"
+}

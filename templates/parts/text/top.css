@@ -1,0 +1,6 @@
+/* العنوان فوق والجسم تحته */
+@ .hook { top:var(--safe-t); right:var(--pad); left:var(--pad);
+  font-size:98px; line-height:1.26; font-weight:700; }
+@ .beat { top:1010px; right:var(--pad); left:var(--pad);
+  font-size:62px; line-height:1.45; font-weight:400; color:var(--dim); }
+@ .cta { bottom:var(--safe-b); }

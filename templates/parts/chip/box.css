@@ -1,0 +1,5 @@
+/* كبسولة مربّعة — أحدّ وأقوى */
+@ .hook span { display:inline; box-decoration-break:clone;
+  -webkit-box-decoration-break:clone; background:var(--ground); color:#FAF7EF;
+  padding:16px 28px; border-radius:10px; }
+@ .hook { line-height:1.72; }

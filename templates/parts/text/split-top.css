@@ -1,0 +1,6 @@
+/* الكلام في النص العلوي والصورة تحت */
+@ .hook { top:var(--safe-t); right:var(--pad); left:var(--pad);
+  font-size:104px; line-height:1.22; font-weight:700; }
+@ .beat { top:620px; right:var(--pad); left:var(--pad);
+  font-size:56px; line-height:1.45; font-weight:400; color:var(--dim); }
+@ .cta { bottom:var(--safe-b); }

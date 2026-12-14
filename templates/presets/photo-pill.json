@@ -1,0 +1,10 @@
+{
+  "name": "photo-pill",
+  "title": "صورة كاملة وكبسولة",
+  "note": "صورة ملى الكادر، تاج صغير فوق، والكلام في كبسولات.",
+  "ref": "29",
+  "bg": "photo",
+  "text": "center",
+  "chip": "pill",
+  "deco": "kicker"
+}

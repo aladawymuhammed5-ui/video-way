@@ -1,0 +1,6 @@
+/* رقم باهت ضخم في الخلفية */
+@ #deco { display:block; }
+@ #deco i:first-child { position:absolute; right:70px; top:150px;
+  font-size:280px; font-weight:700; line-height:1; color:var(--ink);
+  opacity:.08; font-family:inherit; font-style:normal; }
+@ #deco i:first-child::before { content:attr(data-ghost); }

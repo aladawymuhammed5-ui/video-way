@@ -1,0 +1,7 @@
+/* دايرة لون صريح ورا الشخص المعزول */
+@ #deco { display:block; }
+@ #deco i:first-child { position:absolute; left:50%; top:54%; translate:-50% -50%;
+  width:780px; height:780px; border-radius:50%; background:var(--accent); }
+@ #subject { display:block; z-index:2; }
+@ .beat { top:auto; bottom:calc(var(--safe-b) + 92px); z-index:3;
+  text-align:center; font-size:52px; }

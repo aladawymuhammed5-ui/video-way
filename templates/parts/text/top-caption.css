@@ -1,0 +1,5 @@
+/* عنوان قصير فوق بس — الجسم بيتخفي عشان الزخرفة تاخد الكادر */
+@ .hook { top:var(--safe-t); right:var(--pad); left:var(--pad); text-align:center;
+  font-size:86px; line-height:1.28; font-weight:700; }
+@ .beat { display:none; }
+@ .cta { bottom:var(--safe-b); }
