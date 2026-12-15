@@ -14,7 +14,9 @@
 | `edit.py` | `edits/*.json` | مونتاج كامل ← MP4 (تايم لاين) |
 
 **الواجهة:** أيقونة «فيديو واي» على سطح المكتب، أو `python app.py` ← `http://localhost:8760`.
-**للتيم:** `VideoWay-Team.cmd` أو `python app.py --lan` ← لينك بمفتاح لكل الشبكة. التفاصيل في `README-UI.md`. أربع شاشات (ريلز من نص · فيديو خام · عزل · **المونتاج**) + معرض الناتج. التفاصيل في `README-UI.md` و`README-TIMELINE.md`.
+أربع شاشات (ريلز من نص · فيديو خام · عزل · **المونتاج**) + معرض الناتج.
+**للتيم:** `VideoWay-Team.cmd` أو `python app.py --lan` ← لينك بمفتاح لكل الشبكة.
+التفاصيل في `README-UI.md` و`README-TIMELINE.md`.
 
 ```powershell
 python make_reels.py [اسم]
