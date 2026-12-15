@@ -31,6 +31,14 @@
   .media{position:absolute;left:0;top:0;transform-origin:0 0 !important;
     image-rendering:-webkit-optimize-contrast}
 
+  /* ملصق: صورة أو إيموچي بيتحط في أي مكان على الكادر */
+  .stk{position:absolute;left:0;top:0;line-height:1;display:block;
+    transform-origin:50% 50%;user-select:none}
+  /* تغميق الحواف — بيتحط فوق الصورة جوه نفس الطبقة */
+  .vig{position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:radial-gradient(ellipse at center,
+      rgba(0,0,0,0) 38%, rgba(0,0,0,.92) 100%)}
+
   /* إطار الجهاز — لما يبقى fit=device */
   .dev{position:absolute;border-radius:30px;padding:20px;
     background:linear-gradient(160deg,#30345E,#14173A);
@@ -101,7 +109,7 @@ function build(doc) {
   stage.style.background = st.ground || '#1F1E1D';
 
   // التراكات بترسم من تحت لفوق: الفيديو الأول وبعدين النص
-  const order = {video: 0, text: 1, audio: 9};
+  const order = {video: 0, text: 1, sticker: 2, audio: 9};
   const tracks = [...doc.tracks].sort(
     (a,b) => (order[a.kind] ?? 5) - (order[b.kind] ?? 5));
 
@@ -123,8 +131,9 @@ function build(doc) {
       layer.dataset.clip = c.id;
       layer.style.display = 'none';
 
-      if (tr.kind === 'video') buildShot(layer, c);
-      else                     buildText(layer, c);
+      if (tr.kind === 'video')        buildShot(layer, c);
+      else if (tr.kind === 'sticker') buildSticker(layer, c);
+      else                            buildText(layer, c);
 
       stage.insertBefore(layer, safeBox);
       NODES.set(c.id, {layer, clip: c, kind: tr.kind});
@@ -162,8 +171,49 @@ function buildShot(layer, c) {
     layer.appendChild(media);
     layer._win = {x: 0, y: 0, w: W, h: H};
   }
+  const vig = document.createElement('div');
+  vig.className = 'vig';
+  layer.appendChild(vig);
+  layer._vig = vig;
   layer._media = media;
   layer._isVid = isVid;
+}
+
+function buildSticker(layer, c) {
+  const url = c._url || c.src || '';
+  const el = document.createElement(url ? 'img' : 'div');
+  el.className = 'stk';
+  if (url) el.src = url; else el.textContent = c.emoji || '★';
+  layer.appendChild(el);
+  layer._el = el;
+}
+
+/* قص المصدر لنسبة معيّنة قبل ما يتحط في الكادر.
+   بيرجّع المساحة المستعملة من الصورة الأصلية. */
+function cropBox(c, sw, sh) {
+  const r = (c.ratio || '').split(':').map(Number);
+  if (r.length !== 2 || !r[0] || !r[1]) return {w: sw, h: sh, x: 0, y: 0};
+  const want = r[0] / r[1];
+  if (sw / sh > want) {
+    const w = sh * want;
+    return {w, h: sh, x: (sw - w) / 2, y: 0};
+  }
+  const h = sw / want;
+  return {w: sw, h, x: 0, y: (sh - h) / 2};
+}
+
+/* مؤثرات الصورة — نفس الفلاتر بتشتغل في البريفيو وفي الرندر */
+function fxFilter(c, blur) {
+  const f = c.fx || {};
+  const out = [];
+  if (blur > 0.2) out.push(`blur(${blur.toFixed(2)}px)`);
+  if (+f.blur)     out.push(`blur(${(+f.blur).toFixed(2)}px)`);
+  if (+f.bw)       out.push(`grayscale(${clamp(+f.bw, 0, 1)})`);
+  if (+f.sepia)    out.push(`sepia(${clamp(+f.sepia, 0, 1)})`);
+  if (f.sat      != null && +f.sat      !== 1) out.push(`saturate(${+f.sat})`);
+  if (f.bright   != null && +f.bright   !== 1) out.push(`brightness(${+f.bright})`);
+  if (f.contrast != null && +f.contrast !== 1) out.push(`contrast(${+f.contrast})`);
+  return out.length ? out.join(' ') : 'none';
 }
 
 function buildText(layer, c) {
@@ -217,7 +267,9 @@ function render(t) {
     }
     n.layer.style.opacity = op;
     n.layer.style.transform = `translateX(${dx}px) scale(${sc})`;
-    n.layer.style.filter = bl > .2 ? `blur(${bl}px)` : 'none';
+    n.layer.style.filter = fxFilter(c, bl);
+    if (n.layer._vig)
+      n.layer._vig.style.opacity = clamp(+((c.fx || {}).vignette) || 0, 0, 1);
 
     const lt = t - t0;
 
@@ -233,10 +285,15 @@ function render(t) {
         n.layer._media.style.transform =
           `translate(${-(cx - cw/2)*k}px,${-(cy - ch/2)*k}px) scale(${k})`;
       } else {
-        const k = Math.max(win.w / sw, win.h / sh);
+        // القص لنسبة، وبعدين ملى الكادر (أو كامل)، وبعدين الزووم والإزاحة
+        const b = cropBox(c, sw, sh);
+        const pick = (c.fit || 'cover') === 'contain' ? Math.min : Math.max;
+        const k = pick(win.w / b.w, win.h / b.h) * (+c.zoom || 1);
+        const tx = (win.w - b.w * k) / 2 - b.x * k + (+c.panX || 0) * win.w;
+        const ty = (win.h - b.h * k) / 2 - b.y * k + (+c.panY || 0) * win.h;
         n.layer._media.style.width = sw + 'px';
         n.layer._media.style.transform =
-          `translate(${(win.w - sw*k)/2}px,${(win.h - sh*k)/2}px) scale(${k})`;
+          `translate(${tx}px,${ty}px) scale(${k})`;
       }
       if (n.layer._isVid) {
         const want = clamp((+c.in || 0) + lt, 0, 1e6);
@@ -245,6 +302,15 @@ function render(t) {
           try { v.currentTime = want; } catch (e) {}
         }
       }
+    } else if (n.kind === 'sticker') {
+      const el = n.layer._el;
+      const size = +(c.size || 220);
+      if (el.tagName === 'IMG') { el.style.width = size + 'px'; el.style.height = 'auto'; }
+      else el.style.fontSize = size + 'px';
+      el.style.left = ((c.x ?? 0.5) * W) + 'px';
+      el.style.top  = ((c.y ?? 0.5) * H) + 'px';
+      el.style.transform = `translate(-50%,-50%) rotate(${+c.rot || 0}deg)`;
+      el.style.opacity = (c.alpha == null ? 1 : clamp(+c.alpha, 0, 1));
     } else {
       // النص: مكانه حسب الموضع، مع صعود بسيط عند الدخول
       const el = n.layer._el;
@@ -340,6 +406,11 @@ window.addEventListener('message', async (e) => {
   if (m.vw === 'play')   play(m.t);
   if (m.vw === 'pause')  { stopAll(); tell(m.t ?? 0, false); }
   if (m.vw === 'safe')   window.VW.showSafe(m.on);
+  // تعديل خفيف على كليب واحد — من غير ما نعيد تحميل كل الميديا
+  if (m.vw === 'patch' && DOC) {
+    const n = NODES.get(m.id);
+    if (n) { Object.assign(n.clip, m.clip); render(CLOCK); }
+  }
 });
 })();
 </script>

@@ -165,11 +165,40 @@ function addTextClip(trackId) {
   SELC = id; draw(); inspect(); queueSave();
 }
 
+async function addSticker(trackId) {
+  const tr = DOC.tracks.find(t => t.id === trackId);
+  if (!tr) return;
+  const em = prompt('اكتب إيموچي للملصق، أو سيبها فاضية عشان تختار صورة:', '🔥');
+  const c = {id: 's_' + Math.random().toString(36).slice(2, 6),
+             t: snap(T), dur: 2, x: 0.5, y: 0.5, size: 220, rot: 0};
+  if (em && em.trim()) {
+    c.emoji = em.trim();
+  } else {
+    let path;
+    try {
+      path = (await api('/api/pick?kind=image')).path;
+    } catch (e) {
+      if (e.code !== 403) throw e;
+      path = prompt('مسار الصورة على جهاز السيرفر:', '');
+    }
+    if (!path) return;
+    const info = await api('/api/probe?src=' + encodeURIComponent(path));
+    if (info.error) return toast(info.error);
+    c.src = info.src;
+    c.size = 320;
+  }
+  const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
+  if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
+  tr.clips.push(c);
+  SELC = c.id; draw(); inspect(); queueSave();
+}
+
 function addTrack(kind) {
-  const pre = {video: 'V', text: 'T', audio: 'A'}[kind];
+  const pre = {video: 'V', text: 'T', audio: 'A', sticker: 'S'}[kind];
   const n = DOC.tracks.filter(t => t.kind === kind).length + 1;
   DOC.tracks.push({id: pre + n, kind,
-    name: {video: 'لقطات', text: 'كابشنز', audio: 'صوت'}[kind] + ' ' + n,
+    name: {video: 'لقطات', text: 'كابشنز', audio: 'صوت',
+           sticker: 'ملصقات'}[kind] + ' ' + n,
     clips: []});
   draw(); queueSave();
 }
@@ -194,7 +223,8 @@ function draw() {
       <div class="tl-lane" data-track="${tr.id}" style="width:${W}px">`;
     for (const c of tr.clips) {
       const lab = tr.kind === 'text' ? (c.text || '').split('\n')[0]
-                                     : (c.src || c.id).split(/[\\/]/).pop();
+        : tr.kind === 'sticker' ? (c.emoji || (c.src || '').split(/[\\/]/).pop() || c.id)
+        : (c.src || c.id).split(/[\\/]/).pop();
       h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}"
              data-clip="${c.id}"
              style="right:${c.t*PPS}px;width:${Math.max(14, c.dur*PPS)}px">
@@ -235,6 +265,32 @@ const KEYS = `<div class="keys">
 </div>`;
 
 // ------------------------------------------------------- لوحة الخصائص
+/* المؤثرات بتتخزّن في c.fx — صف لكل واحدة عشان ما تلغبطش
+   مع الحقول العادية في data-k */
+function fxRows(c) {
+  const f = c.fx || {};
+  const sl = (k, v, lo, hi, st) =>
+    `<div class="row"><label>${FX[k]}</label>
+     <input type="range" data-fx="${k}" min="${lo}" max="${hi}" step="${st}"
+            value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
+  return `<div class="fxbox"><b>مؤثرات الصورة</b>
+    ${sl('bw',       f.bw       ?? 0, 0, 1, 0.05)}
+    ${sl('sepia',    f.sepia    ?? 0, 0, 1, 0.05)}
+    ${sl('sat',      f.sat      ?? 1, 0, 3, 0.05)}
+    ${sl('bright',   f.bright   ?? 1, 0.2, 2, 0.05)}
+    ${sl('contrast', f.contrast ?? 1, 0.2, 2, 0.05)}
+    ${sl('blur',     f.blur     ?? 0, 0, 24, 0.5)}
+    ${sl('vignette', f.vignette ?? 0, 0, 1, 0.05)}
+    <button type="button" class="mini" id="fxReset">رجّعها زي ما كانت</button>
+    </div>`;
+}
+
+const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', sat: 'التشبّع',
+            bright: 'السطوع', contrast: 'التباين', blur: 'البلور',
+            vignette: 'تغميق الحواف'};
+const FX_DEF = {bw: 0, sepia: 0, sat: 1, bright: 1, contrast: 1,
+                blur: 0, vignette: 0};
+
 function inspect() {
   const box = $('#insp');
   const hit = SELC && findClip(SELC);
@@ -268,8 +324,32 @@ function inspect() {
     h += row('الانتقال', `<select data-k="trans">${
       [['whip','سحب'],['fade','تلاشي'],['pop','نطّة']].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'fade')===v?' selected':''}>${n}</option>`).join('')}</select>`);
-    h += `<div class="hint">الكاميرا (cam) بتتظبط بالكود — ${
-      (c.cam || []).length} نقطة.</div>`;
+    h += row('النسبة', `<select data-k="ratio">${
+      [['','زي ما هي'],['9:16','٩:١٦ طولي'],['4:5','٤:٥'],['1:1','مربع'],
+       ['4:3','٤:٣'],['3:4','٣:٤'],['16:9','١٦:٩ عرضي']].map(([v,n]) =>
+        `<option value="${v}"${(c.ratio||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('الزووم',  num('zoom', c.zoom ?? 1, '0.05'));
+    h += row('يمين/شمال', num('panX', c.panX ?? 0, '0.01'));
+    h += row('فوق/تحت',  num('panY', c.panY ?? 0, '0.01'));
+    h += `<div class="hint">الزووم ١ = ملى الكادر. الإزاحة بالنسبة لعرض
+      الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length
+        ? ` الكليب ده عليه كاميرا متحرّكة (${c.cam.length} نقطة) —
+            وهي بتغلب الزووم والإزاحة.` : ''}</div>`;
+    h += fxRows(c);
+  } else if (tr.kind === 'sticker') {
+    h += row(c.src ? 'الملف' : 'الإيموچي', c.src
+      ? `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`
+      : `<input data-k="emoji" value="${(c.emoji||'').replace(/"/g,'&quot;')}">`);
+    h += row('المقاس',   num('size', c.size ?? 220, '4'));
+    h += row('يمين/شمال', num('x', c.x ?? 0.5, '0.01'));
+    h += row('فوق/تحت',  num('y', c.y ?? 0.5, '0.01'));
+    h += row('الدوران',  num('rot', c.rot ?? 0, '1'));
+    h += row('الشفافية', num('alpha', c.alpha ?? 1, '0.05'));
+    h += row('الانتقال', `<select data-k="trans">${
+      [['pop','نطّة'],['fade','تلاشي'],['whip','سحب']].map(([v,n]) =>
+        `<option value="${v}"${(c.trans||'pop')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += `<div class="hint">المكان من ٠ لـ١ — ٠.٥ يعني النص. الملصق
+      بيتحط فوق كل حاجة.</div>`;
   } else {
     h += row('الملف', `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`);
     h += row('الصوت', num('gain', c.gain ?? 1, '0.05'));
@@ -282,10 +362,27 @@ function inspect() {
 
   $$('#insp [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
-    c[k] = el.type === 'number' ? parseFloat(el.value) || 0 : el.value;
+    if (el.type === 'number') c[k] = parseFloat(el.value) || 0;
+    else if (el.tagName === 'SELECT' && el.value === '') delete c[k];
+    else c[k] = el.value;
     if (k === 't' || k === 'dur') draw();
+    if (k === 'src' || k === 'emoji') reloadEngine(); else patchClip(c);
     queueSave();
   }));
+  $$('#insp [data-fx]').forEach(el => el.addEventListener('input', () => {
+    c.fx = c.fx || {};
+    c.fx[el.dataset.fx] = parseFloat(el.value);
+    el.nextElementSibling.textContent = (+el.value).toFixed(2);
+    patchClip(c);
+    // اللي زي الافتراضي ما يفضلش في الملف
+    for (const [k, v] of Object.entries(FX_DEF))
+      if (c.fx[k] === v) delete c.fx[k];
+    if (!Object.keys(c.fx).length) delete c.fx;
+    queueSave();
+  }));
+  const fxr = $('#fxReset');
+  if (fxr) fxr.onclick = () => { delete c.fx; inspect(); reloadEngine(); queueSave(); };
+
   $('#splitC').onclick = () => splitAt(c, tr);
   $('#delC').onclick = () => {
     tr.clips = tr.clips.filter(x => x.id !== c.id);
@@ -334,6 +431,14 @@ function queueSave() {
       }
     }
   }, 420);
+}
+
+/* تغيير رقم أو اختيار على كليب واحد — بنبعته للمحرّك على طول
+   بدل ما نعيد تحميل الميديا كلها، عشان السلايدر يتحرّك مع إيدك */
+function patchClip(c) {
+  if (!FRAME || !READY) return;
+  FRAME.contentWindow.postMessage(
+    {vw: 'patch', id: c.id, clip: JSON.parse(JSON.stringify(c))}, '*');
 }
 
 function reloadEngine() {
@@ -405,6 +510,89 @@ function bindLane() {
   }
 }
 
+// ------------------------------------------------------- السحب والإفلات
+/* المتصفح مابيديش مسار الملف المسحوب — بايتاته بس. فبنرفعه للسيرفر
+   في _drops/ وبنستعمل المسار اللي راجع. ده كمان بيخلي اللي داخل من
+   الشبكة يقدر يضيف ملفاته. */
+async function dropFile(file, trackId, at) {
+  const info = await new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
+    x.onload = () => {
+      const j = JSON.parse(x.responseText || '{}');
+      x.status === 200 ? res(j) : rej(new Error(j.error || x.statusText));
+    };
+    x.onerror = () => rej(new Error('الرفع فشل'));
+    x.upload.onprogress = e => e.lengthComputable &&
+      toast(`${file.name} — ${Math.round(e.loaded / e.total * 100)}%`, 1200);
+    x.send(file);
+  });
+  if (info.error) throw new Error(info.error);
+
+  // التراك: اللي وقع عليه، وإلا أول تراك من نفس النوع
+  const want = info.kind === 'audio' ? 'audio' : 'video';
+  let tr = trackId && DOC.tracks.find(t => t.id === trackId);
+  if (!tr || (tr.kind !== want && tr.kind !== 'sticker'))
+    tr = DOC.tracks.find(t => t.kind === want);
+  if (!tr) { tr = {id: (want === 'audio' ? 'A' : 'V') +
+                       (DOC.tracks.filter(t => t.kind === want).length + 1),
+                   kind: want, name: want === 'audio' ? 'صوت' : 'لقطات', clips: []};
+             DOC.tracks.push(tr); }
+
+  const id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
+  const c = {id, src: info.src, t: snap(Math.max(0, at)), dur: snap(info.dur || 4)};
+  if (tr.kind === 'sticker') {
+    Object.assign(c, {x: .5, y: .5, size: 320, rot: 0, dur: 2});
+  } else if (tr.kind === 'video') {
+    c.srcW = info.srcW || DOC.w; c.srcH = info.srcH || DOC.h;
+    c.fit = 'cover'; c.trans = 'fade'; c.transIn = 0.22;
+    if (info.kind === 'video') c.in = 0;
+  } else {
+    c.gain = 1; c.in = 0;
+  }
+  const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
+  if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
+  tr.clips.push(c);
+  SELC = c.id;
+  return c;
+}
+
+function bindDrop() {
+  const tl = $('#tl');
+  const show = on => tl.classList.toggle('dropping', on);
+
+  tl.addEventListener('dragover', e => {
+    if (!DOC) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; show(true);
+  });
+  tl.addEventListener('dragleave', e => {
+    if (!tl.contains(e.relatedTarget)) show(false);
+  });
+  tl.addEventListener('drop', async e => {
+    e.preventDefault(); show(false);
+    if (!DOC) return toast('اختار مستند مونتاج الأول.');
+    const files = [...(e.dataTransfer.files || [])];
+    if (!files.length) return;
+
+    const lane = e.target.closest('.tl-lane');
+    const trackId = lane && lane.dataset.track;
+    const r = (lane || tl).getBoundingClientRect();
+    let at = snap(Math.max(0, (r.right - e.clientX) / PPS));   // الواجهة RTL
+
+    for (const f of files) {
+      try {
+        toast('بيرفع ' + f.name + '…', 60000);
+        const c = await dropFile(f, trackId, at);
+        at = c.t + c.dur;
+        draw(); inspect(); queueSave();
+        toast('اتضاف: ' + f.name);
+      } catch (err) {
+        toast('ما اتضافش ' + f.name + ': ' + err.message, 6000);
+      }
+    }
+  });
+}
+
 // ------------------------------------------------------- مين معانا
 function whoAmI() {
   let n = localStorage.getItem('vw.who');
@@ -468,17 +656,22 @@ window.initTimeline = function () {
   window._tlDone = true;
   FRAME = $('#stageFrame');
   bindLane();
+  bindDrop();
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;
   $('#addV').onclick = () => DOC && addTrack('video');
   $('#addT').onclick = () => DOC && addTrack('text');
   $('#addA').onclick = () => DOC && addTrack('audio');
+  const addS = $('#addS');
+  if (addS) addS.onclick = () => DOC && addTrack('sticker');
   $('#tl').addEventListener('click', e => {
     const b = e.target.closest('[data-add]');
     if (!b || !DOC) return;
     const tr = DOC.tracks.find(t => t.id === b.dataset.add);
-    Promise.resolve((tr.kind === 'text' ? addTextClip : addClip)(tr.id))
+    const fn = tr.kind === 'text' ? addTextClip
+             : tr.kind === 'sticker' ? addSticker : addClip;
+    Promise.resolve(fn(tr.id))
       .catch(e => toast('ما اتضافش: ' + e.message, 5000));
   });
   $('#zoomIn').onclick  = () => { PPS = Math.min(260, PPS * 1.5); draw(); seek(T); };

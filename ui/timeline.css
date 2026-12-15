@@ -146,3 +146,22 @@
   color: var(--dim); font-size: 12px; line-height: 1.9;
 }
 #insp .keys b { color: var(--ink); opacity: .75; font-weight: 600; }
+
+
+/* ---------------------------------------- ملصقات ومؤثرات وسحب ملفات */
+.clip.sticker{background:#5a4a6b;border-color:#6f5c83}
+.tl-track.sticker{background:#231f28}
+
+/* وقت ما تسحب ملف فوق التايم لاين */
+#tl.dropping{outline:2px dashed var(--accent);outline-offset:-4px}
+#tl.dropping .tl-lane{background:rgba(237,111,92,.07)}
+
+/* صندوق المؤثرات في الإنسبكتور */
+.fxbox{margin-top:14px;padding:12px;border:.8px solid var(--line);
+  border-radius:9px;background:rgba(0,0,0,.14)}
+.fxbox > b{display:block;margin-bottom:8px;font-size:13px;color:var(--dim)}
+.fxbox .row{display:flex;align-items:center;gap:8px;margin:5px 0}
+.fxbox .row label{flex:0 0 94px;font-size:13px;color:var(--dim)}
+.fxbox input[type=range]{flex:1;accent-color:var(--accent);min-width:0}
+.fxbox .fxv{flex:0 0 42px;font-size:12px;color:var(--dim);
+  text-align:left;font-variant-numeric:tabular-nums}

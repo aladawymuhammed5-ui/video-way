@@ -30,8 +30,10 @@ EDITS = HERE / "edits"
 MEDIA_ROOTS = [HERE, pathlib.Path("E:/02_Media_Assets")]
 
 SCHEMA = "videoway.edit.1"
-KINDS = ("video", "text", "audio")
+KINDS = ("video", "text", "audio", "sticker")
 FIT = ("device", "cover", "contain")
+# نسب القص للصورة والفيديو — "" يعني من غير قص
+RATIOS = ("", "9:16", "4:5", "1:1", "4:3", "16:9", "3:4")
 
 BRAND = {"ground": "#1F1E1D", "ink": "#FAF7EF", "accent": "#ED6F5C"}
 
@@ -131,11 +133,18 @@ def check(doc):
             prev_end, prev_id = t + dur, cid
             if c.get("fit") and c["fit"] not in FIT:
                 bad.append(f"{cid}: fit مش معروف {c['fit']!r}")
+            if c.get("ratio") and c["ratio"] not in RATIOS:
+                bad.append(f"{cid}: نسبة مش معروفة {c['ratio']!r}")
+            if c.get("zoom") is not None and not 0.05 <= float(c["zoom"]) <= 12:
+                bad.append(f"{cid}: زووم غريب {c['zoom']}")
             src = c.get("src")
             if src and resolve_media(src) is None:
                 bad.append(f"{cid}: مش لاقي الملف {src}")
             if tr["kind"] == "text" and not str(c.get("text", "")).strip():
                 bad.append(f"{cid}: كليب نص فاضي")
+            if tr["kind"] == "sticker" and not (c.get("src")
+                                                or str(c.get("emoji", "")).strip()):
+                bad.append(f"{cid}: ملصق من غير صورة ولا إيموچي")
     return bad
 
 

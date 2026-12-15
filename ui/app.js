@@ -309,7 +309,22 @@ async function init() {
   $('#renderOne').onclick = () => reel() && render(reel().id);
   $('#renderAll').onclick = () => render(null);
   $('#jobClose').onclick = () => { $('#overlay').hidden = true; };
-  $('#folder').onclick = () => api('/api/reveal', { method: 'POST' });
+  // الزرار ده كان ساكت تمامًا: لا بيقول نجح ولا بيقول فشل.
+  $('#folder').onclick = async () => {
+    try {
+      const r = await api('/api/reveal', {method: 'POST'});
+      toast('فتحت ' + (r.path || 'الفولدر'));
+    } catch (e) { /* api() بيقول السبب بنفسه */ }
+  };
+
+  // اللي داخل من الشبكة: نوافذ ويندوز بتفتح على جهاز السيرفر مش عنده
+  fetch('/api/env').then(r => r.json()).then(env => {
+    if (env.local) return;
+    const b = $('#folder');
+    b.disabled = true;
+    b.title = 'الفولدر بيتفتح على جهاز السيرفر — افتح تبويب «الناتج»';
+    b.style.opacity = .45;
+  }).catch(() => {});
 
   $$('.tab').forEach(t => t.onclick = () => {
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));

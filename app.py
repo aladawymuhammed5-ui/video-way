@@ -44,7 +44,11 @@ PORT = 8760
 
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
-               HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة"]
+               HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة",
+               HERE / "_drops"]
+
+# الملفات اللي بتتسحب على التايم لاين بتتحفظ هنا
+DROPS = HERE / "_drops"
 
 # مجلدات الميديا اللي المونتاج بيسحب منها
 MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")]
@@ -234,7 +238,13 @@ def probe(src):
     m = E.resolve_media(src)
     if not m:
         return {"error": "مش لاقي الملف"}
-    out = {"src": str(m), "kind": "video"}
+    # المسارات اللي جوه فولدر الأداة تتخزّن نسبية — المستند يفضل
+    # شغّال حتى لو الفولدر اتنقل أو اتفتح على جهاز تاني.
+    try:
+        rel = m.relative_to(HERE).as_posix()
+    except ValueError:
+        rel = str(m)
+    out = {"src": rel, "kind": "video"}
     if m.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
         out["kind"] = "image"
     elif m.suffix.lower() in (".mp3", ".wav", ".m4a", ".aac", ".ogg"):
@@ -461,6 +471,10 @@ class H(BaseHTTPRequestHandler):
                 kind = (q.get("kind") or ["video"])[0]
                 return self.send_json({"path": pick_file(kind)})
 
+            if p == "/api/env":
+                # الواجهة بتسأل: أنا على جهاز السيرفر ولا داخل من الشبكة؟
+                return self.send_json({"local": self.is_local(), "lan": LAN})
+
             if p == "/api/edits":
                 return self.send_json(edits_list())
 
@@ -513,6 +527,47 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 500)
 
     # --------------------------------------------------------------- POST
+    # ------------------------------------------------------------ رفع ملف
+    def do_PUT(self):
+        """سحب ملف على التايم لاين. المتصفح مابيديش مسار الملف أصلاً،
+        فبنرفع البايتات ونحفظها جنب الأداة — وده اللي بيخلي اللي داخل
+        من الشبكة يقدر يضيف ملفاته كمان."""
+        u = urllib.parse.urlparse(self.path)
+        q = urllib.parse.parse_qs(u.query)
+        if not self.authed(q):
+            return self.send_json({"error": "محتاج مفتاح الدخول"}, 403)
+        if u.path != "/api/upload":
+            return self.send_error(404)
+
+        raw = (q.get("name") or ["ملف"])[0]
+        name = re.sub(r'[\\/:*?"<>|]', "_", urllib.parse.unquote(raw)).strip()
+        name = name[-80:] or "ملف"
+        n = int(self.headers.get("Content-Length") or 0)
+        if n <= 0:
+            return self.send_json({"error": "ملف فاضي"}, 400)
+        if n > 2_000_000_000:
+            return self.send_json({"error": "الملف أكبر من ٢ جيجا"}, 400)
+
+        DROPS.mkdir(exist_ok=True)
+        dst = DROPS / name
+        i = 1
+        while dst.exists():
+            dst = DROPS / f"{pathlib.Path(name).stem}-{i}{pathlib.Path(name).suffix}"
+            i += 1
+
+        left = n
+        with dst.open("wb") as f:
+            while left > 0:
+                chunk = self.rfile.read(min(1 << 20, left))
+                if not chunk:
+                    break
+                f.write(chunk)
+                left -= len(chunk)
+        if left > 0 or dst.stat().st_size == 0:
+            dst.unlink(missing_ok=True)
+            return self.send_json({"error": "الرفع اتقطع"}, 400)
+        return self.send_json(probe(str(dst)))
+
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
         if not self.authed(urllib.parse.parse_qs(u.query)):
@@ -601,10 +656,12 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/reveal":
                 if self.host_only():
                     return
-                d = out_dir()
-                if d.exists():
-                    subprocess.Popen(["explorer", str(d)])
-                return self.send_json({"ok": True})
+                d = pathlib.Path(data.get("which") == "drops"
+                                 and DROPS or out_dir())
+                d.mkdir(parents=True, exist_ok=True)
+                # explorer بيرجّع كود خروج ١ حتى وهو ناجح، فما نفحصهوش.
+                subprocess.Popen(f'explorer "{d}"', shell=True)
+                return self.send_json({"ok": True, "path": str(d)})
 
             return self.send_error(404)
         except Exception as e:

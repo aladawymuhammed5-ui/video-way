@@ -8,6 +8,8 @@ _work/
 _matte/
 _thumbs/
 _strips/
+# الملفات اللي بتتسحب على التايم لاين
+_drops/
 renders/
 out/
 *.mp4
