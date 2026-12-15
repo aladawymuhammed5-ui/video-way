@@ -69,6 +69,7 @@ python -I edit.py --render اسم
 | `print()` بعربي في سكربت | الكونسول cp1252 بيرمي UnicodeEncodeError. اعمل `reconfigure(encoding="utf-8")` |
 | `dst.exists()` كفحص نجاح | ffmpeg بيعمل ملف صفر بايت وقت الفشل. افحص `st_size` |
 | `iframe` متحجّم بـ`transform` في صفحة RTL | بيتزحلق برّه الكادر. لازم `position:absolute;left:0` |
+| مقابض قص بأسماء `l`/`r` في RTL | بداية الكليب على اليمين فعليًا فالمقابض بتتقلب. سمّيهم `start`/`end` |
 | كل الأصوات على تراك واحد في المونتاج | الفحص بيرفضهم كتداخل. كل صوت تراك لوحده |
 
 ## البيئة

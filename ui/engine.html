@@ -58,6 +58,8 @@ const safeBox = document.getElementById('safe');
 let DOC = null;
 let W = 1080, H = 1920;
 const NODES = new Map();          // clip id ← عناصر الـDOM بتاعته
+const AUD = [];                   // عناصر الصوت
+let PLAYING = false, RAF = 0, T0 = 0, CLOCK = 0;
 
 const SAFE_T = 220, SAFE_B = 420, PAD = 72;
 const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
@@ -103,8 +105,18 @@ function build(doc) {
   const tracks = [...doc.tracks].sort(
     (a,b) => (order[a.kind] ?? 5) - (order[b.kind] ?? 5));
 
+  AUD.length = 0;
   for (const tr of tracks) {
-    if (tr.kind === 'audio') continue;            // الصوت مالوش شكل
+    if (tr.kind === 'audio') {                    // الصوت مالوش شكل، بس بيتسمع
+      for (const c of tr.clips) {
+        const a = new Audio();
+        a.src = c._url || c.src || '';
+        a.preload = 'auto';
+        a.volume = Math.max(0, Math.min(1, c.gain ?? 1));
+        AUD.push({a, c});
+      }
+      continue;
+    }
     for (const c of tr.clips) {
       const layer = document.createElement('div');
       layer.className = 'layer';
@@ -167,6 +179,19 @@ function buildText(layer, c) {
 }
 
 // ---------------------------------------------------- الرسم
+function syncAudio(t, playing) {
+  for (const {a, c} of AUD) {
+    const inside = t >= c.t && t < c.t + c.dur;
+    if (!inside) { if (!a.paused) a.pause(); continue; }
+    const want = (+c.in || 0) + (t - c.t);
+    if (Math.abs(a.currentTime - want) > 0.25) {
+      try { a.currentTime = want; } catch (e) {}
+    }
+    if (playing && a.paused) a.play().catch(() => {});
+    if (!playing && !a.paused) a.pause();
+  }
+}
+
 function render(t) {
   if (!DOC) return;
   for (const [, n] of NODES) {
@@ -236,6 +261,7 @@ function render(t) {
 
 // ---------------------------------------------------- الواجهة البرمجية
 async function load(doc) {
+  stopAll();
   DOC = doc;
   W = doc.w || 1080; H = doc.h || 1920;
   document.documentElement.style.width = W + 'px';
@@ -258,10 +284,50 @@ async function load(doc) {
   return true;
 }
 
+function stopAll() {
+  PLAYING = false;
+  cancelAnimationFrame(RAF);
+  AUD.forEach(({a}) => { if (!a.paused) a.pause(); });
+}
+
+/* التشغيل: الساعة الحقيقية بتسوق الرسم، فالسرعة صح حتى لو فريم اتأخّر */
+function play(from) {
+  if (!DOC) return;
+  stopAll();
+  PLAYING = true;
+  T0 = (from ?? 0);
+  CLOCK = performance.now();
+  const step = () => {
+    if (!PLAYING) return;
+    const t = T0 + (performance.now() - CLOCK) / 1000;
+    if (t >= DOC.duration) { render(DOC.duration); stopAll(); tell(DOC.duration, false); return; }
+    render(t);
+    syncAudio(t, true);
+    tell(t, true);
+    RAF = requestAnimationFrame(step);
+  };
+  RAF = requestAnimationFrame(step);
+}
+
+let lastTell = 0;
+function tell(t, playing) {                 // بيقول للواجهة المؤشر فين
+  if (performance.now() - lastTell < 60 && playing) return;
+  lastTell = performance.now();
+  try { parent.postMessage({vw: 'at', t, playing}, '*'); } catch (e) {}
+}
+
 window.VW = {
   ready: true,
   load,
   render,
+  play,
+  pause() { stopAll(); tell(0, false); },
+  get playing() { return PLAYING; },
+  get audio() {                      // للفحص: كل صوت شغّال ولا لأ
+    return AUD.map(({a, c}) => ({id: c.id, paused: a.paused,
+      at: +a.currentTime.toFixed(2), vol: a.volume,
+      err: a.error ? a.error.code : null}));
+  },
   showSafe(on) { safeBox.style.display = on ? 'block' : 'none'; },
   get doc() { return DOC; },
 };
@@ -270,7 +336,9 @@ window.VW = {
 window.addEventListener('message', async (e) => {
   const m = e.data || {};
   if (m.vw === 'load')   { await load(m.doc); parent.postMessage({vw:'loaded'}, '*'); }
-  if (m.vw === 'seek')   render(m.t);
+  if (m.vw === 'seek')   { stopAll(); render(m.t); syncAudio(m.t, false); }
+  if (m.vw === 'play')   play(m.t);
+  if (m.vw === 'pause')  { stopAll(); tell(m.t ?? 0, false); }
   if (m.vw === 'safe')   window.VW.showSafe(m.on);
 });
 })();

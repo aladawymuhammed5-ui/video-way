@@ -170,11 +170,17 @@
 <main id="v-edit" class="view" hidden>
   <div class="ed-top">
     <select id="edPick"></select>
+    <button type="button" class="mini play" id="playBtn" title="مسطرة">▶</button>
     <span class="tc" id="tc">00:00.00</span>
     <button type="button" class="mini" id="zoomOut">−</button>
     <button type="button" class="mini" id="zoomIn">+</button>
     <label style="font-size:13px;color:var(--dim)">
       <input type="checkbox" id="safeT"> المنطقة الآمنة</label>
+    <span class="sep"></span>
+    <span style="font-size:13px;color:var(--dim)">تراك:</span>
+    <button type="button" class="mini" id="addV" title="تراك لقطات">لقطات</button>
+    <button type="button" class="mini" id="addT" title="تراك كابشنز">كابشنز</button>
+    <button type="button" class="mini" id="addA" title="تراك صوت">صوت</button>
     <span class="grow"></span>
     <span id="edState" style="font-size:13px;color:var(--dim)"></span>
     <button type="button" class="go" id="renderEdit">رندر المونتاج</button>

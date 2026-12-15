@@ -17,6 +17,7 @@ let PPS = 42;          // بكسل لكل ثانية (الزووم)
 let SAVE_T = null;
 let FRAME = null;      // الـiframe بتاع المحرّك
 let READY = false;
+let PLAYING = false;
 
 const $  = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -31,7 +32,10 @@ function tc(t) {
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) {
+    const why = j.problems ? j.problems.slice(0, 2).join(' · ') : '';
+    throw new Error((j.error || r.statusText) + (why ? ' — ' + why : ''));
+  }
   return j;
 }
 
@@ -40,6 +44,38 @@ function clipsAll() {
   return DOC.tracks.flatMap(tr => tr.clips.map(c => ({tr, c})));
 }
 function findClip(id) { return clipsAll().find(x => x.c.id === id); }
+
+/* نقط الالتصاق: حواف كل الكليبات التانية + المؤشر + الصفر */
+function snapPoints(exceptId) {
+  const pts = [0, T];
+  for (const {c} of clipsAll()) {
+    if (c.id === exceptId) continue;
+    pts.push(c.t, snap(c.t + c.dur));
+  }
+  return pts;
+}
+
+/* الجيران على نفس التراك: أقرب حافة قبل الكليب وأقرب حافة بعده.
+   الكليب عمره ما يركب على جاره — بنوقّفه عند الحد وهو بيتسحب. */
+function limits(tr, c) {
+  let lo = 0, hi = Infinity;
+  for (const x of tr.clips) {
+    if (x.id === c.id) continue;
+    const xe = x.t + x.dur;
+    if (xe <= c.t + 1e-6) lo = Math.max(lo, xe);
+    else if (x.t >= c.t + c.dur - 1e-6) hi = Math.min(hi, x.t);
+  }
+  return [lo, hi];
+}
+
+/* بيلزق لو قرّب أقل من ٨ بكسل */
+function magnet(v, pts) {
+  let best = v, d = 8 / PPS;
+  for (const p of pts) {
+    if (Math.abs(p - v) < d) { d = Math.abs(p - v); best = p; }
+  }
+  return snap(best);
+}
 
 // ------------------------------------------------------- البريفيو
 function fitStage() {
@@ -55,10 +91,79 @@ function fitStage() {
 }
 
 function seek(t) {
+  PLAYING = false;
+  const b = $('#playBtn'); if (b) b.textContent = '▶';
   T = Math.max(0, Math.min(DOC ? DOC.duration : 0, t));
   $('#tc').textContent = tc(T);
   $('#head').style.transform = `translateX(${-T * PPS}px)`;
   if (READY && FRAME) FRAME.contentWindow.postMessage({vw: 'seek', t: T}, '*');
+}
+
+function playPause() {
+  if (!DOC || !READY) return;
+  PLAYING = !PLAYING;
+  FRAME.contentWindow.postMessage(
+    {vw: PLAYING ? 'play' : 'pause', t: T}, '*');
+  $('#playBtn').textContent = PLAYING ? '⏸' : '▶';
+}
+
+/* المحرّك بيقول المؤشر فين وهو شغّال */
+function headAt(t, playing) {
+  T = t;
+  PLAYING = playing;
+  $('#playBtn').textContent = playing ? '⏸' : '▶';
+  $('#tc').textContent = tc(T);
+  const h = $('#head');
+  if (h) h.style.transform = `translateX(${-T * PPS}px)`;
+}
+
+// ------------------------------------------------------- إضافة كليبات
+async function addClip(trackId) {
+  const tr = DOC.tracks.find(t => t.id === trackId);
+  if (!tr) return;
+  const kind = tr.kind === 'audio' ? 'audio' : 'media';
+  const {path} = await api('/api/pick?kind=' + kind);
+  if (!path) return;
+  const info = await api('/api/probe?src=' + encodeURIComponent(path));
+  if (info.error) return toast(info.error);
+
+  const id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
+  const c = {id, src: info.src, t: snap(T), dur: snap(info.dur || 4), in: 0};
+  if (tr.kind === 'video') {
+    c.srcW = info.srcW || DOC.w; c.srcH = info.srcH || DOC.h;
+    c.fit = 'cover'; c.trans = 'fade'; c.transIn = 0.22;
+    delete c.in;
+    if (info.kind === 'video') c.in = 0;
+  } else {
+    c.gain = 1;
+  }
+  // ما يركبش على كليب تاني — ينزل بعد آخر واحد لو فيه تعارض
+  const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
+  if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
+  tr.clips.push(c);
+  tr.clips.sort((a, b) => a.t - b.t);
+  SELC = id; draw(); inspect(); queueSave();
+}
+
+function addTextClip(trackId) {
+  const tr = DOC.tracks.find(t => t.id === trackId);
+  const id = 'tx_' + Math.random().toString(36).slice(2, 6);
+  const c = {id, t: snap(T), dur: 3, text: 'نص جديد',
+             place: 'bottom', y: 600, size: 76, trans: 'fade', transIn: 0.22};
+  const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
+  if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
+  tr.clips.push(c);
+  tr.clips.sort((a, b) => a.t - b.t);
+  SELC = id; draw(); inspect(); queueSave();
+}
+
+function addTrack(kind) {
+  const pre = {video: 'V', text: 'T', audio: 'A'}[kind];
+  const n = DOC.tracks.filter(t => t.kind === kind).length + 1;
+  DOC.tracks.push({id: pre + n, kind,
+    name: {video: 'لقطات', text: 'كابشنز', audio: 'صوت'}[kind] + ' ' + n,
+    clips: []});
+  draw(); queueSave();
 }
 
 // ------------------------------------------------------- رسم التايم لاين
@@ -76,7 +181,8 @@ function draw() {
   for (const tr of DOC.tracks) {
     const isA = tr.kind === 'audio';
     h += `<div class="tl-track${isA ? ' audio' : ''}">
-      <div class="tl-name"><b>${tr.id}</b>${tr.name || ''}</div>
+      <div class="tl-name"><b>${tr.id}</b><span class="nm">${tr.name || ''}</span>
+        <button type="button" class="addc" data-add="${tr.id}" title="ضيف كليب هنا">+</button></div>
       <div class="tl-lane" data-track="${tr.id}" style="width:${W}px">`;
     for (const c of tr.clips) {
       const lab = tr.kind === 'text' ? (c.text || '').split('\n')[0]
@@ -86,7 +192,7 @@ function draw() {
              style="right:${c.t*PPS}px;width:${Math.max(14, c.dur*PPS)}px">
              <div class="strip" data-src="${c.src ? encodeURIComponent(c.src) : ''}"></div>
              <div class="lab">${lab.replace(/[<>&]/g, '')}</div>
-             <div class="h l"></div><div class="h r"></div></div>`;
+             <div class="h start"></div><div class="h end"></div></div>`;
     }
     h += `</div></div>`;
   }
@@ -111,12 +217,21 @@ async function loadStrips() {
   }
 }
 
+const KEYS = `<div class="keys">
+  <b>مسطرة</b> تشغيل ووقف ·
+  <b>أسهم</b> فريم فريم · <b>Shift+سهم</b> ثانية ·
+  <b>Home</b> الأول<br>
+  <b>S</b> قص عند المؤشر · <b>Delete</b> حذف ·
+  <b>Alt</b> وانت بتسحب يوقّف الالتصاق<br>
+  <b>+</b> جنب اسم التراك بيضيف كليب جديد
+</div>`;
+
 // ------------------------------------------------------- لوحة الخصائص
 function inspect() {
   const box = $('#insp');
   const hit = SELC && findClip(SELC);
   if (!hit) {
-    box.innerHTML = '<div class="empty">اضغط على كليب في التايم لاين عشان تعدّله.</div>';
+    box.innerHTML = '<div class="empty">اضغط على كليب في التايم لاين عشان تعدّله.</div>' + KEYS;
     return;
   }
   const {tr, c} = hit;
@@ -155,7 +270,7 @@ function inspect() {
   h += `<div class="row" style="margin-top:14px">
     <button type="button" class="mini" id="splitC">قُص عند المؤشر</button>
     <button type="button" class="danger" id="delC">احذف</button></div>`;
-  box.innerHTML = h;
+  box.innerHTML = h + KEYS;
 
   $$('#insp [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
@@ -200,7 +315,8 @@ function queueSave() {
       $('#edState').textContent = 'اتحفظ ✓';
       reloadEngine();
     } catch (e) {
-      $('#edState').textContent = 'مااتحفظش: ' + e.message;
+      $('#edState').textContent = '⚠ مااتحفظش';
+      toast('التعديل مااتحفظش: ' + e.message, 5000);
     }
   }, 420);
 }
@@ -230,9 +346,9 @@ function bindLane() {
     if (!hit) return;
     SELC = hit.c.id; draw(); inspect();
     const mode = e.target.classList.contains('h')
-      ? (e.target.classList.contains('l') ? 'trimL' : 'trimR') : 'move';
+      ? (e.target.classList.contains('start') ? 'trimL' : 'trimR') : 'move';
     drag = {mode, hit, x0: e.clientX, t0: hit.c.t, d0: hit.c.dur,
-            in0: hit.c.in || 0};
+            in0: hit.c.in || 0, lim: limits(hit.tr, hit.c)};
     tl.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
@@ -242,14 +358,22 @@ function bindLane() {
     if (drag.mode === 'head') return moveHead(e);
     const dt = -(e.clientX - drag.x0) / PPS;        // اتجاه عكسي — الواجهة RTL
     const c = drag.hit.c;
+    const pts = e.altKey ? [] : snapPoints(c.id);   // Alt بيوقّف الالتصاق
+    const [lo, hi] = drag.lim;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
     if (drag.mode === 'move') {
-      c.t = snap(Math.max(0, drag.t0 + dt));
+      const want = clamp(drag.t0 + dt, lo, hi - drag.d0);
+      const a = magnet(want, pts), b = magnet(want + c.dur, pts) - c.dur;
+      const pick = Math.abs(a - want) <= Math.abs(b - want) ? a : b;
+      c.t = snap(clamp(pick, lo, hi - drag.d0));
     } else if (drag.mode === 'trimR') {
-      c.dur = snap(Math.max(0.1, drag.d0 + dt));
+      const want = clamp(c.t + Math.max(0.1, drag.d0 + dt), c.t + 0.1, hi);
+      c.dur = snap(clamp(magnet(want, pts), c.t + 0.1, hi) - c.t);
     } else {
-      const shift = Math.min(dt, drag.d0 - 0.1);
-      c.t = snap(Math.max(0, drag.t0 + shift));
-      c.dur = snap(drag.d0 - (c.t - drag.t0));
+      const want = clamp(drag.t0 + dt, lo, drag.t0 + drag.d0 - 0.1);
+      c.t = snap(clamp(magnet(want, pts), lo, drag.t0 + drag.d0 - 0.1));
+      c.dur = snap(drag.t0 + drag.d0 - c.t);
       if (drag.hit.tr.kind !== 'text') c.in = snap(Math.max(0, drag.in0 + (c.t - drag.t0)));
     }
     draw();
@@ -286,14 +410,17 @@ async function refreshList() {
   if (want && list.some(d => d.name === want)) { sel.value = want; await openDoc(want); }
 }
 
-function toast(m) {
+function toast(m, ms = 2600) {
   const t = document.getElementById('toast');
-  if (t) { t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, 2400); }
+  if (t) { t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, ms); }
+  else console.warn(m);
 }
 
 // ------------------------------------------------------- البداية
 window.addEventListener('message', e => {
-  if (e.data && e.data.vw === 'loaded') { READY = true; seek(T); }
+  if (!e.data) return;
+  if (e.data.vw === 'loaded') { READY = true; seek(T); }
+  if (e.data.vw === 'at') headAt(e.data.t, e.data.playing);
 });
 
 window.initTimeline = function () {
@@ -302,6 +429,16 @@ window.initTimeline = function () {
   FRAME = $('#stageFrame');
   bindLane();
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
+  $('#playBtn').onclick = playPause;
+  $('#addV').onclick = () => DOC && addTrack('video');
+  $('#addT').onclick = () => DOC && addTrack('text');
+  $('#addA').onclick = () => DOC && addTrack('audio');
+  $('#tl').addEventListener('click', e => {
+    const b = e.target.closest('[data-add]');
+    if (!b || !DOC) return;
+    const tr = DOC.tracks.find(t => t.id === b.dataset.add);
+    (tr.kind === 'text' ? addTextClip : addClip)(tr.id);
+  });
   $('#zoomIn').onclick  = () => { PPS = Math.min(260, PPS * 1.5); draw(); seek(T); };
   $('#zoomOut').onclick = () => { PPS = Math.max(8, PPS / 1.5); draw(); seek(T); };
   $('#safeT').onchange  = e =>
@@ -324,6 +461,13 @@ window.initTimeline = function () {
     if (e.key === 'ArrowLeft')  { seek(T + (e.shiftKey ? 1 : f)); e.preventDefault(); }
     if (e.key === 'ArrowRight') { seek(T - (e.shiftKey ? 1 : f)); e.preventDefault(); }
     if (e.key === 'Home') seek(0);
+    if (e.key === ' ') { playPause(); e.preventDefault(); }
+    if (e.key === 's' && SELC) { const h = findClip(SELC); if (h) splitAt(h.c, h.tr); }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && SELC) {
+      const h = findClip(SELC);
+      if (h) { h.tr.clips = h.tr.clips.filter(x => x.id !== SELC);
+               SELC = null; draw(); inspect(); queueSave(); }
+    }
   });
   window.addEventListener('resize', fitStage);
   draw();

@@ -87,8 +87,13 @@ def pick_file(kind="video"):
             defaultextension=".mp4",
             filetypes=[("فيديو", "*.mp4"), ("الكل", "*.*")])
     else:
-        f = filedialog.askopenfilename(
-            filetypes=[("فيديو", "*.mp4 *.mov *.mkv *.webm"), ("الكل", "*.*")])
+        types = {
+            "image": [("صور", "*.jpg *.jpeg *.png *.webp"), ("الكل", "*.*")],
+            "audio": [("صوت", "*.mp3 *.wav *.m4a *.aac *.ogg"), ("الكل", "*.*")],
+            "media": [("ميديا", "*.mp4 *.mov *.mkv *.webm *.jpg *.jpeg *.png *.webp"),
+                      ("الكل", "*.*")],
+        }.get(kind, [("فيديو", "*.mp4 *.mov *.mkv *.webm"), ("الكل", "*.*")])
+        f = filedialog.askopenfilename(filetypes=types)
     r.destroy()
     return f or ""
 
@@ -186,6 +191,40 @@ def media_seconds(path):
         return float(r.stdout.strip())
     except Exception:
         return None
+
+
+def probe(src):
+    """طول الملف ومقاسه — عشان الكليب الجديد يتحط بالقيم الصح."""
+    E = edit_mod()
+    m = E.resolve_media(src)
+    if not m:
+        return {"error": "مش لاقي الملف"}
+    out = {"src": str(m), "kind": "video"}
+    if m.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
+        out["kind"] = "image"
+    elif m.suffix.lower() in (".mp3", ".wav", ".m4a", ".aac", ".ogg"):
+        out["kind"] = "audio"
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=width,height",
+             "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", str(m)],
+            capture_output=True, text=True)
+        vals = [x for x in r.stdout.split() if x and x != "N/A"]
+        nums = [float(x) for x in vals]
+        if out["kind"] == "audio":
+            out["dur"] = nums[-1] if nums else 5.0
+        else:
+            if len(nums) >= 2:
+                out["srcW"], out["srcH"] = int(nums[0]), int(nums[1])
+            out["dur"] = (nums[2] if len(nums) >= 3 else
+                          (nums[-1] if out["kind"] == "video" and nums else 4.0))
+    except Exception as e:
+        out["error"] = str(e)
+    if out["kind"] == "image":
+        out["dur"] = 4.0
+    return out
 
 
 def thumb_for(mp4: pathlib.Path):
@@ -342,6 +381,9 @@ class H(BaseHTTPRequestHandler):
                 if not name:
                     return self.send_json({"error": "ناقص اسم المستند"}, 400)
                 return self.send_json(edit_for_ui(name))
+
+            if p == "/api/probe":
+                return self.send_json(probe((q.get("src") or [""])[0]))
 
             if p == "/api/strip":
                 src = (q.get("src") or [""])[0]

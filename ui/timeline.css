@@ -105,7 +105,10 @@
   position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize;
   background: linear-gradient(#fff3, #fff1); z-index: 2;
 }
-.clip .h.l { left: 0; }  .clip .h.r { right: 0; }
+/* الواجهة RTL: بداية الكليب على اليمين فعليًا، والنهاية على الشمال.
+   الأسماء بالمعنى مش بالاتجاه عشان ما تتقلبش تاني. */
+.clip .h.start { right: 0; }
+.clip .h.end   { left: 0; }
 
 /* المؤشر */
 #head {
@@ -118,3 +121,28 @@
 }
 
 .tl-empty { padding: 30px; text-align: center; color: var(--dim); font-size: 14px; }
+
+/* ---------- التشغيل وإضافة الكليبات ---------- */
+.ed-top .play {
+  min-width: 38px; font-size: 15px; line-height: 1;
+  background: var(--accent); color: #1F1E1D; border-color: transparent;
+  font-weight: 700;
+}
+.ed-top .sep {
+  width: 1px; align-self: stretch; background: var(--line); margin: 0 4px;
+}
+
+.tl-name .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.tl-name .addc {
+  flex: none; width: 20px; height: 20px; padding: 0; line-height: 1;
+  border-radius: 5px; font-size: 14px; opacity: .45;
+  background: #1b1a19; color: var(--ink); border: 1px solid var(--line);
+  cursor: pointer; font-family: inherit;
+}
+.tl-name .addc:hover { opacity: 1; border-color: var(--accent); color: var(--accent); }
+
+#insp .keys {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
+  color: var(--dim); font-size: 12px; line-height: 1.9;
+}
+#insp .keys b { color: var(--ink); opacity: .75; font-weight: 600; }
