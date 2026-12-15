@@ -1,0 +1,279 @@
+<!doctype html>
+<!--
+  محرّك العرض — القلب البصري لفيديو واي.
+
+  الملف ده بيشتغل في مكانين بنفس الكود:
+    ١. جوه الواجهة في iframe  ← البريفيو الحي وانت بتسحب المؤشر
+    ٢. جوه كروم بلا واجهة    ← رندر الـMP4 فريم فريم (edit.py)
+
+  يعني اللي بتشوفه في التايم لاين هو بالظبط اللي هيطلع في الفيديو.
+  ما فيش محرّكين يختلفوا.
+
+  الواجهة:
+    window.VW.ready      ← true لما يبقى جاهز
+    window.VW.load(doc)  ← يحمّل مستند المونتاج
+    window.VW.render(t)  ← يرسم اللحظة t بالثواني
+-->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>VideoWay engine</title>
+<link href="../assets/fonts.css" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000}
+  #stage{position:absolute;inset:0;overflow:hidden;
+    font-family:'IBM Plex Sans Arabic',sans-serif}
+
+  .layer{position:absolute;inset:0;overflow:hidden}
+
+  /* طبقة اللقطة: الصورة/الفيديو بيتحطّوا جوه إطار الجهاز أو ملى الكادر */
+  .media{position:absolute;left:0;top:0;transform-origin:0 0 !important;
+    image-rendering:-webkit-optimize-contrast}
+
+  /* إطار الجهاز — لما يبقى fit=device */
+  .dev{position:absolute;border-radius:30px;padding:20px;
+    background:linear-gradient(160deg,#30345E,#14173A);
+    box-shadow:0 48px 110px #0007, 0 0 0 2px #46508C inset}
+  .screen{overflow:hidden;border-radius:12px;background:#fff;position:relative}
+
+  /* طبقة النص */
+  .cap{position:absolute;text-align:center;color:var(--ink);
+    text-shadow:0 10px 44px #000B;font-weight:700;white-space:pre-wrap}
+  .cap em{font-style:normal;color:var(--accent)}
+
+  #safe{position:absolute;display:none;border:2px dashed #ED6F5C55}
+</style>
+</head>
+<body>
+<div id="stage"><div id="safe"></div></div>
+
+<script>
+(() => {
+"use strict";
+
+const stage = document.getElementById('stage');
+const safeBox = document.getElementById('safe');
+
+let DOC = null;
+let W = 1080, H = 1920;
+const NODES = new Map();          // clip id ← عناصر الـDOM بتاعته
+
+const SAFE_T = 220, SAFE_B = 420, PAD = 72;
+const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+const lerp = (a,b,u) => a + (b-a)*u;
+const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
+
+// ---------------------------------------------------- نص: *كلمة* ← <em>
+function markup(s) {
+  const esc = x => x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  return String(s ?? '').split('*')
+    .map((seg, i) => i % 2 ? `<em>${esc(seg)}</em>` : esc(seg))
+    .join('').replace(/\n/g, '<br>');
+}
+
+// ---------------------------------------------------- الكاميرا
+// cam = [[t, cx, cy, w], ...] — إحداثيات جوه الصورة الأصلية
+function camAt(cam, t) {
+  if (!cam || !cam.length) return null;
+  if (t <= cam[0][0]) return cam[0].slice(1);
+  for (let i = 0; i < cam.length - 1; i++) {
+    const [t0,...a] = cam[i], [t1,...b] = cam[i+1];
+    if (t <= t1) {
+      const u = ease((t - t0) / Math.max(1e-6, t1 - t0));
+      return [lerp(a[0],b[0],u), lerp(a[1],b[1],u), lerp(a[2],b[2],u)];
+    }
+  }
+  return cam[cam.length-1].slice(1);
+}
+
+// ---------------------------------------------------- بناء العناصر
+function build(doc) {
+  stage.querySelectorAll('.layer').forEach(n => n.remove());
+  NODES.clear();
+
+  const st = doc.style || {};
+  stage.style.setProperty('--ground', st.ground || '#1F1E1D');
+  stage.style.setProperty('--ink',    st.ink    || '#FAF7EF');
+  stage.style.setProperty('--accent', st.accent || '#ED6F5C');
+  stage.style.background = st.ground || '#1F1E1D';
+
+  // التراكات بترسم من تحت لفوق: الفيديو الأول وبعدين النص
+  const order = {video: 0, text: 1, audio: 9};
+  const tracks = [...doc.tracks].sort(
+    (a,b) => (order[a.kind] ?? 5) - (order[b.kind] ?? 5));
+
+  for (const tr of tracks) {
+    if (tr.kind === 'audio') continue;            // الصوت مالوش شكل
+    for (const c of tr.clips) {
+      const layer = document.createElement('div');
+      layer.className = 'layer';
+      layer.dataset.clip = c.id;
+      layer.style.display = 'none';
+
+      if (tr.kind === 'video') buildShot(layer, c);
+      else                     buildText(layer, c);
+
+      stage.insertBefore(layer, safeBox);
+      NODES.set(c.id, {layer, clip: c, kind: tr.kind});
+    }
+  }
+}
+
+function buildShot(layer, c) {
+  const url = c._url || c.src || '';
+  const isVid = /\.(mp4|mov|webm|m4v)$/i.test(url);
+  const media = document.createElement(isVid ? 'video' : 'img');
+  media.className = 'media';
+  if (isVid) { media.muted = true; media.preload = 'auto'; media.playsInline = true; }
+  media.src = url;
+
+  if ((c.fit || 'cover') === 'device') {
+    const sw = c.deviceW || Math.round(W * 0.94);
+    const sh = Math.round(sw * (c.srcH || 799) / (c.srcW || 1437));
+    const dev = document.createElement('div');
+    dev.className = 'dev';
+    dev.style.left = Math.round((W - sw) / 2 - 20) + 'px';
+    dev.style.top  = (c.deviceY ?? Math.round(H * 0.26)) + 'px';
+    dev.style.width = (sw + 40) + 'px';
+    const scr = document.createElement('div');
+    scr.className = 'screen';
+    scr.style.width = sw + 'px';
+    scr.style.height = sh + 'px';
+    scr.appendChild(media);
+    dev.appendChild(scr);
+    layer.appendChild(dev);
+    layer._win = {x: Math.round((W - sw) / 2), y: c.deviceY ?? Math.round(H*0.26),
+                  w: sw, h: sh};
+  } else {
+    media.style.width = W + 'px';
+    layer.appendChild(media);
+    layer._win = {x: 0, y: 0, w: W, h: H};
+  }
+  layer._media = media;
+  layer._isVid = isVid;
+}
+
+function buildText(layer, c) {
+  const el = document.createElement('div');
+  el.className = 'cap';
+  el.style.left  = (c.x ?? PAD) + 'px';
+  el.style.right = (c.x ?? PAD) + 'px';
+  el.style.fontSize = (c.size || 76) + 'px';
+  el.style.lineHeight = c.lh || 1.34;
+  el.innerHTML = markup(c.text);
+  layer.appendChild(el);
+  layer._el = el;
+}
+
+// ---------------------------------------------------- الرسم
+function render(t) {
+  if (!DOC) return;
+  for (const [, n] of NODES) {
+    const c = n.clip;
+    const t0 = +c.t, dur = +c.dur, t1 = t0 + dur;
+    const trIn = +(c.transIn ?? 0.22);
+    const vis = t > t0 - trIn && t < t1;
+    n.layer.style.display = vis ? 'block' : 'none';
+    if (!vis) continue;
+
+    // دخول/خروج
+    let dx = 0, op = 1, bl = 0, sc = 1;
+    const kind = c.trans || 'fade';
+    if (t < t0) {
+      const u = ease((t - (t0 - trIn)) / trIn);
+      op = u;
+      if (kind === 'whip') { dx = lerp(-360, 0, u); bl = lerp(16, 0, u); sc = lerp(1.05,1,u); }
+      if (kind === 'pop')  { sc = lerp(0.9, 1, u); }
+    } else if (t > t1 - trIn) {
+      const u = ease((t - (t1 - trIn)) / trIn);
+      op = 1 - u;
+      if (kind === 'whip') { dx = lerp(0, 360, u); bl = lerp(0,16,u); sc = lerp(1,0.96,u); }
+    }
+    n.layer.style.opacity = op;
+    n.layer.style.transform = `translateX(${dx}px) scale(${sc})`;
+    n.layer.style.filter = bl > .2 ? `blur(${bl}px)` : 'none';
+
+    const lt = t - t0;
+
+    if (n.kind === 'video') {
+      const win = n.layer._win;
+      const sw = c.srcW || W, sh = c.srcH || H;
+      const cam = camAt(c.cam, Math.max(0, lt));
+      if (cam) {
+        const [cx, cy, cw] = cam;
+        const ch = cw * win.h / win.w;
+        const k = win.w / cw;
+        n.layer._media.style.width = sw + 'px';
+        n.layer._media.style.transform =
+          `translate(${-(cx - cw/2)*k}px,${-(cy - ch/2)*k}px) scale(${k})`;
+      } else {
+        const k = Math.max(win.w / sw, win.h / sh);
+        n.layer._media.style.width = sw + 'px';
+        n.layer._media.style.transform =
+          `translate(${(win.w - sw*k)/2}px,${(win.h - sh*k)/2}px) scale(${k})`;
+      }
+      if (n.layer._isVid) {
+        const want = clamp((+c.in || 0) + lt, 0, 1e6);
+        const v = n.layer._media;
+        if (Math.abs(v.currentTime - want) > 0.06) {
+          try { v.currentTime = want; } catch (e) {}
+        }
+      }
+    } else {
+      // النص: مكانه حسب الموضع، مع صعود بسيط عند الدخول
+      const el = n.layer._el;
+      const place = c.place || 'bottom';
+      el.style.top = el.style.bottom = 'auto';
+      if (place === 'top')    el.style.top = (c.y ?? SAFE_T) + 'px';
+      else if (place === 'mid') { el.style.top = '50%'; el.style.transform = 'translateY(-50%)'; }
+      else el.style.bottom = (c.y ?? SAFE_B + 180) + 'px';
+      const u = ease(clamp((lt + trIn) / 0.36, 0, 1));
+      if (place !== 'mid') el.style.transform = `translateY(${lerp(44,0,u)}px)`;
+    }
+  }
+}
+
+// ---------------------------------------------------- الواجهة البرمجية
+async function load(doc) {
+  DOC = doc;
+  W = doc.w || 1080; H = doc.h || 1920;
+  document.documentElement.style.width = W + 'px';
+  document.documentElement.style.height = H + 'px';
+  safeBox.style.inset = `${SAFE_T}px ${PAD}px ${SAFE_B}px ${PAD}px`;
+  build(doc);
+  // نستنى الصور تحمّل — من غير كده أول فريم بيطلع فاضي
+  const media = [...stage.querySelectorAll('img,video')];
+  await Promise.all(media.map(m => new Promise(res => {
+    if (m.tagName === 'IMG') {
+      if (m.complete) return res();
+      m.onload = m.onerror = res;
+    } else {
+      if (m.readyState >= 2) return res();
+      m.onloadeddata = m.onerror = res;
+      setTimeout(res, 4000);
+    }
+  })));
+  render(0);
+  return true;
+}
+
+window.VW = {
+  ready: true,
+  load,
+  render,
+  showSafe(on) { safeBox.style.display = on ? 'block' : 'none'; },
+  get doc() { return DOC; },
+};
+
+// لما يبقى جوه iframe، الواجهة بتبعتله أوامر
+window.addEventListener('message', async (e) => {
+  const m = e.data || {};
+  if (m.vw === 'load')   { await load(m.doc); parent.postMessage({vw:'loaded'}, '*'); }
+  if (m.vw === 'seek')   render(m.t);
+  if (m.vw === 'safe')   window.VW.showSafe(m.on);
+});
+})();
+</script>
+</body>
+</html>

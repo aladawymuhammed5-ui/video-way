@@ -11,13 +11,16 @@
 | `make_reels.py` | `reels.json` | ريل MP4 من نص، ملف لكل hook |
 | `polish_reel.py` | `polish.json` | فيديو خام ← ريل جاهز |
 | `matte.py` | `polish.json` | قناع عزل الشخص في `_matte/` |
+| `edit.py` | `edits/*.json` | مونتاج كامل ← MP4 (تايم لاين) |
 
-**الواجهة:** أيقونة «فيديو واي» على سطح المكتب، أو `python app.py` ← `http://localhost:8760`. تلات شاشات (ريلز من نص · فيديو خام · عزل) + معرض الناتج. التفاصيل في `README-UI.md`.
+**الواجهة:** أيقونة «فيديو واي» على سطح المكتب، أو `python app.py` ← `http://localhost:8760`. أربع شاشات (ريلز من نص · فيديو خام · عزل · **المونتاج**) + معرض الناتج. التفاصيل في `README-UI.md` و`README-TIMELINE.md`.
 
 ```powershell
 python make_reels.py [اسم]
 python polish_reel.py polish.json
 python matte.py polish.json
+python -I edit.py --check اسم      # افحص قبل الرندر
+python -I edit.py --render اسم
 ```
 
 ## قواعد الشغل — دي بتوفّر توكنز
@@ -46,6 +49,12 @@ python matte.py polish.json
 6. **المنطقة الآمنة لإنستجرام: ٢٢٠px من فوق و٤٢٠px من تحت.**
    أي حاجة تحت ٤٢٠px بتغطيها واجهة إنستجرام. ما تحطش نص ولا مؤشرات هناك.
 
+7. **للمونتاج: ما ترندرش عشان تشوف الشكل — خالص.**
+   عدّل `edits/<اسم>.json`، شغّل `python -I edit.py --check <اسم>`،
+   وقول للمستخدم يفتح تبويب **المونتاج** ويسحب المؤشر. البريفيو عنده
+   هو نفسه محرّك الرندر (`ui/engine.html`)، فاللي بيشوفه هو اللي هيطلع.
+   الرندر لما الشكل يبقى متظبط بس. التفاصيل في `README-TIMELINE.md`.
+
 ## حاجات اتجرّبت وفشلت — ما تعيدهاش
 
 | الحاجة | المشكلة |
@@ -59,6 +68,8 @@ python matte.py polish.json
 | `drawtext` من غير `fontfile` | ffmpeg بيعمل segmentation fault. استخدم PIL للصور المرقّمة |
 | `print()` بعربي في سكربت | الكونسول cp1252 بيرمي UnicodeEncodeError. اعمل `reconfigure(encoding="utf-8")` |
 | `dst.exists()` كفحص نجاح | ffmpeg بيعمل ملف صفر بايت وقت الفشل. افحص `st_size` |
+| `iframe` متحجّم بـ`transform` في صفحة RTL | بيتزحلق برّه الكادر. لازم `position:absolute;left:0` |
+| كل الأصوات على تراك واحد في المونتاج | الفحص بيرفضهم كتداخل. كل صوت تراك لوحده |
 
 ## البيئة
 

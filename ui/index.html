@@ -7,6 +7,7 @@
 <link rel="icon" href="/assets/brand/videoway.ico">
 <link rel="stylesheet" href="/assets/fonts.css">
 <link rel="stylesheet" href="/app.css">
+<link rel="stylesheet" href="/timeline.css">
 </head>
 <body>
 
@@ -16,6 +17,7 @@
     <button class="tab on" data-view="reels">ريلز من نص</button>
     <button class="tab" data-view="raw">فيديو خام</button>
     <button class="tab" data-view="cut">عزل الشخص</button>
+    <button class="tab" data-view="edit">المونتاج</button>
     <button class="tab" data-view="out">الناتج</button>
   </nav>
   <div class="grow"></div>
@@ -165,6 +167,29 @@
 </main>
 
 <!-- ================================================= الناتج -->
+<main id="v-edit" class="view" hidden>
+  <div class="ed-top">
+    <select id="edPick"></select>
+    <span class="tc" id="tc">00:00.00</span>
+    <button type="button" class="mini" id="zoomOut">−</button>
+    <button type="button" class="mini" id="zoomIn">+</button>
+    <label style="font-size:13px;color:var(--dim)">
+      <input type="checkbox" id="safeT"> المنطقة الآمنة</label>
+    <span class="grow"></span>
+    <span id="edState" style="font-size:13px;color:var(--dim)"></span>
+    <button type="button" class="go" id="renderEdit">رندر المونتاج</button>
+  </div>
+
+  <div class="ed-mid">
+    <div id="stageWrap">
+      <iframe id="stageFrame" src="engine.html" scrolling="no"></iframe>
+    </div>
+    <div id="insp"><div class="empty">اختار مستند مونتاج من فوق.</div></div>
+  </div>
+
+  <div class="ed-tl" id="tl"><div class="tl-inner" id="tlInner"></div></div>
+</main>
+
 <main id="v-out" class="view" hidden>
   <div id="grid" class="grid"></div>
 </main>
@@ -183,5 +208,6 @@
 <div id="toast" hidden></div>
 
 <script src="/app.js"></script>
+<script src="/timeline.js"></script>
 </body>
 </html>

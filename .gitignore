@@ -7,6 +7,7 @@ models/
 _work/
 _matte/
 _thumbs/
+_strips/
 renders/
 out/
 *.mp4
@@ -34,3 +35,6 @@ venv/
 # ============ ويندوز ============
 Thumbs.db
 desktop.ini
+
+# نسخ احتياطية لمستندات المونتاج — الأصل بيتتبع، النسخة لأ
+*.backup.json

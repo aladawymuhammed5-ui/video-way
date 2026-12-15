@@ -1,0 +1,279 @@
+# -*- coding: utf-8 -*-
+"""
+edit.py — مستند المونتاج. ده قلب فيديو واي.
+
+ملف واحد بيوصف الفيديو كله: تراكات وكليبات ومواعيد.
+انت بتعدّله بالماوس من التايم لاين، والوكيل بيعدّله بالكود، والرندر بيقراه.
+**مصدر حقيقة واحد** — مفيش نسختين تختلفوا.
+
+    python -I edit.py --list                 # المستندات الموجودة
+    python -I edit.py --new اسم              # مستند فاضي
+    python -I edit.py --check اسم            # يفحص من غير رندر
+    python -I edit.py --render اسم           # MP4
+
+الشكل مأخوذ من OpenTimelineIO (معيار الصناعة) من غير المكتبة نفسها:
+tracks ← clips ← (t, dur) بالثواني.
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+HERE = pathlib.Path(__file__).parent
+EDITS = HERE / "edits"
+MEDIA_ROOTS = [HERE, pathlib.Path("E:/02_Media_Assets")]
+
+SCHEMA = "videoway.edit.1"
+KINDS = ("video", "text", "audio")
+FIT = ("device", "cover", "contain")
+
+BRAND = {"ground": "#1F1E1D", "ink": "#FAF7EF", "accent": "#ED6F5C"}
+
+
+# ------------------------------------------------------------ أساسيات
+def new_doc(name, w=1080, h=1920, fps=30):
+    return {
+        "schema": SCHEMA, "name": name,
+        "w": w, "h": h, "fps": fps, "duration": 0.0,
+        "style": dict(BRAND),
+        "tracks": [
+            {"id": "V1", "kind": "video", "name": "اللقطات", "clips": []},
+            {"id": "T1", "kind": "text", "name": "الكابشنز", "clips": []},
+            {"id": "A1", "kind": "audio", "name": "الصوت", "clips": []},
+        ],
+    }
+
+
+def doc_path(name):
+    return EDITS / f"{name}.json"
+
+
+def load(name):
+    f = doc_path(name)
+    if not f.exists():
+        raise SystemExit(f"مفيش مستند بالاسم ده: {f}")
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def save(doc):
+    EDITS.mkdir(exist_ok=True)
+    f = doc_path(doc["name"])
+    if f.exists():                                   # نسخة احتياطية قبل أي كتابة
+        (EDITS / f"{doc['name']}.backup.json").write_text(
+            f.read_text(encoding="utf-8"), encoding="utf-8")
+    doc["duration"] = round(doc_end(doc), 3)
+    f.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n",
+                 encoding="utf-8")
+    return f
+
+
+def doc_end(doc):
+    end = 0.0
+    for tr in doc["tracks"]:
+        for c in tr["clips"]:
+            end = max(end, float(c["t"]) + float(c["dur"]))
+    return end
+
+
+def clips_at(doc, t, kind=None):
+    """كل الكليبات الشغّالة عند لحظة معيّنة."""
+    out = []
+    for tr in doc["tracks"]:
+        if kind and tr["kind"] != kind:
+            continue
+        for c in tr["clips"]:
+            if float(c["t"]) <= t < float(c["t"]) + float(c["dur"]):
+                out.append((tr, c))
+    return out
+
+
+def resolve_media(src):
+    """مسار نسبي أو مطلق ← مسار حقيقي."""
+    p = pathlib.Path(src)
+    if p.is_absolute():
+        return p if p.exists() else None
+    for root in MEDIA_ROOTS:
+        q = (root / src)
+        if q.exists():
+            return q.resolve()
+    return None
+
+
+# ------------------------------------------------------------ الفحص
+def check(doc):
+    """بيرجّع ليستة مشاكل. فاضية = سليم."""
+    bad = []
+    if doc.get("schema") != SCHEMA:
+        bad.append(f"schema مش متوقّع: {doc.get('schema')}")
+    ids = set()
+    for tr in doc.get("tracks", []):
+        if tr.get("kind") not in KINDS:
+            bad.append(f"تراك {tr.get('id')}: نوع غريب {tr.get('kind')!r}")
+        prev_end, prev_id = -1.0, None
+        for c in sorted(tr.get("clips", []), key=lambda x: float(x["t"])):
+            cid = c.get("id")
+            if cid in ids:
+                bad.append(f"رقم كليب متكرّر: {cid}")
+            ids.add(cid)
+            t, dur = float(c["t"]), float(c["dur"])
+            if dur <= 0:
+                bad.append(f"{cid}: الطول لازم يبقى أكبر من صفر")
+            if t < 0:
+                bad.append(f"{cid}: بداية سالبة")
+            if t < prev_end - 1e-6:
+                bad.append(f"{cid} متداخل مع {prev_id} على نفس التراك {tr['id']}")
+            prev_end, prev_id = t + dur, cid
+            if c.get("fit") and c["fit"] not in FIT:
+                bad.append(f"{cid}: fit مش معروف {c['fit']!r}")
+            src = c.get("src")
+            if src and resolve_media(src) is None:
+                bad.append(f"{cid}: مش لاقي الملف {src}")
+            if tr["kind"] == "text" and not str(c.get("text", "")).strip():
+                bad.append(f"{cid}: كليب نص فاضي")
+    return bad
+
+
+# ------------------------------------------------------------ الرندر
+def render(name, out=None, fps=None, quiet=False):
+    """بيرسم كل فريم في كروم من نفس المحرّك اللي الواجهة بتعرضه."""
+    doc = load(name)
+    bad = check(doc)
+    if bad:
+        for b in bad:
+            print("  ✗", b)
+        raise SystemExit("المستند فيه مشاكل — اتصلّحت الأول.")
+
+    fps = fps or doc["fps"]
+    total = doc_end(doc)
+    if total <= 0:
+        raise SystemExit("المستند فاضي — مفيش حاجة ترندر.")
+
+    work = HERE / "_work" / f"edit_{name}"
+    frames = work / "frames"
+    if frames.exists():
+        import shutil
+        shutil.rmtree(frames)
+    frames.mkdir(parents=True)
+
+    from playwright.sync_api import sync_playwright
+    engine = (HERE / "ui" / "engine.html").resolve().as_uri()
+    n = int(round(total * fps))
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        pg = br.new_page(viewport={"width": doc["w"], "height": doc["h"]},
+                         device_scale_factor=1)
+        pg.goto(engine)
+        pg.wait_for_function("window.VW && window.VW.ready === true", timeout=20000)
+        pg.evaluate("doc => window.VW.load(doc)", _absolutise(doc))
+        pg.wait_for_timeout(500)
+        for i in range(n):
+            pg.evaluate(f"window.VW.render({i / fps})")
+            pg.screenshot(path=str(frames / f"f{i:05d}.jpg"),
+                          type="jpeg", quality=93)
+            if not quiet and i % 150 == 0:
+                print(f"   {i}/{n}", flush=True)
+        br.close()
+
+    out = pathlib.Path(out) if out else (HERE / "edits" / f"{name}.mp4")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    _mux(doc, frames, fps, out)
+    if out.stat().st_size < 10000:
+        raise SystemExit("الرندر طلّع ملف فاضي — ffmpeg وقع.")
+    return out
+
+
+def _absolutise(doc):
+    """المسارات تبقى file:// عشان كروم يقراها."""
+    d = json.loads(json.dumps(doc, ensure_ascii=False))
+    for tr in d["tracks"]:
+        for c in tr["clips"]:
+            if c.get("src"):
+                m = resolve_media(c["src"])
+                if m:
+                    c["_url"] = m.as_uri()
+    return d
+
+
+def _mux(doc, frames, fps, out):
+    """الفريمات + تراكات الصوت ← MP4."""
+    audio = [(tr, c) for tr in doc["tracks"] if tr["kind"] == "audio"
+             for c in tr["clips"] if resolve_media(c.get("src", ""))]
+    cmd = ["ffmpeg", "-y", "-v", "error",
+           "-framerate", str(fps), "-i", str(frames / "f%05d.jpg")]
+    for _, c in audio:
+        cmd += ["-i", str(resolve_media(c["src"]))]
+
+    if audio:
+        parts, labels = [], []
+        for i, (_, c) in enumerate(audio, start=1):
+            delay = int(float(c["t"]) * 1000)
+            gain = float(c.get("gain", 1.0))
+            parts.append(f"[{i}:a]atrim=start={float(c.get('in', 0)):.3f},"
+                         f"asetpts=PTS-STARTPTS,"
+                         f"adelay={delay}|{delay},volume={gain:.3f}[a{i}]")
+            labels.append(f"[a{i}]")
+        parts.append("".join(labels) +
+                     f"amix=inputs={len(labels)}:duration=longest:normalize=0,"
+                     f"loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
+        cmd += ["-filter_complex", ";".join(parts), "-map", "0:v:0",
+                "-map", "[aout]", "-c:a", "aac", "-b:a", "192k", "-ar", "44100"]
+    else:
+        cmd += ["-map", "0:v:0", "-an"]
+
+    cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "18",
+            "-pix_fmt", "yuv420p", "-profile:v", "high", "-level", "4.0",
+            "-movflags", "+faststart", "-t", f"{doc_end(doc):.3f}", str(out)]
+    subprocess.run(cmd, check=True)
+
+
+# ------------------------------------------------------------ CLI
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd = a[0]
+
+    if cmd == "--list":
+        EDITS.mkdir(exist_ok=True)
+        fs = [f for f in sorted(EDITS.glob("*.json"))
+              if not f.name.endswith(".backup.json")]
+        if not fs:
+            print("مفيش مستندات لسه.")
+        for f in fs:
+            d = json.loads(f.read_text(encoding="utf-8"))
+            nclips = sum(len(t["clips"]) for t in d["tracks"])
+            print(f"  {d['name']:28} {d.get('duration', 0):>6.1f}ث  {nclips} كليب")
+        return
+
+    if len(a) < 2:
+        raise SystemExit("ناقص اسم المستند.")
+    name = a[1]
+
+    if cmd == "--new":
+        f = save(new_doc(name))
+        print("اتعمل:", f)
+    elif cmd == "--check":
+        bad = check(load(name))
+        if not bad:
+            print("سليم ✓")
+        else:
+            for b in bad:
+                print("  ✗", b)
+            sys.exit(1)
+    elif cmd == "--render":
+        out = render(name)
+        mb = out.stat().st_size / 1e6
+        print(f"خلص: {out}  ({mb:.1f} ميجا)")
+    else:
+        raise SystemExit(f"أمر مش معروف: {cmd}")
+
+
+if __name__ == "__main__":
+    main()

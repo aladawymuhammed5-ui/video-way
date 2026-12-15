@@ -10,6 +10,7 @@ app.py — واجهة محلية لأداة الريلز.
     python app.py --no-open      من غير ما يفتح المتصفح
 """
 
+import hashlib
 import json
 import mimetypes
 import pathlib
@@ -40,7 +41,11 @@ UI = HERE / "ui"
 PORT = 8760
 
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
-SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs"]
+SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
+               HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة"]
+
+# مجلدات الميديا اللي المونتاج بيسحب منها
+MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")]
 
 JOBS = {}           # job_id -> dict
 JOB_LOCK = threading.Lock()
@@ -107,6 +112,82 @@ def presets():
     return items
 
 
+# ------------------------------------------------------- مستندات المونتاج
+def edit_mod():
+    """edit.py بيتحمّل عند الطلب — الواجهة بتشتغل من غيره لو مش موجود."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    return importlib.import_module("edit")
+
+
+def edits_list():
+    d = HERE / "edits"
+    d.mkdir(exist_ok=True)
+    out = []
+    for f in sorted(d.glob("*.json")):
+        if f.name.endswith(".backup.json"):
+            continue
+        try:
+            j = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        out.append({"name": j.get("name", f.stem),
+                    "duration": j.get("duration", 0),
+                    "clips": sum(len(t.get("clips", [])) for t in j.get("tracks", [])),
+                    "tracks": len(j.get("tracks", []))})
+    return out
+
+
+def edit_for_ui(name):
+    """المستند + روابط ميديا تعدّي من السيرفر المحلي (مش file://)."""
+    E = edit_mod()
+    doc = E.load(name)
+    for tr in doc["tracks"]:
+        for c in tr["clips"]:
+            if c.get("src"):
+                m = E.resolve_media(c["src"])
+                if m:
+                    c["_url"] = "/file?p=" + urllib.parse.quote(str(m))
+    return doc
+
+
+def filmstrip(src, count=10):
+    """شريط صور مصغّرة لكليب — زي اللي في أي برنامج مونتاج. بيتخزّن."""
+    E = edit_mod()
+    m = E.resolve_media(src)
+    if not m:
+        return []
+    sd = HERE / "_strips"
+    sd.mkdir(exist_ok=True)
+    key = hashlib.sha1(f"{m}|{m.stat().st_mtime_ns}|{count}".encode()).hexdigest()[:16]
+    outs = [sd / f"{key}_{i}.jpg" for i in range(count)]
+    if not all(o.exists() for o in outs):
+        if m.suffix.lower() in (".mp4", ".mov", ".webm", ".m4v"):
+            dur = media_seconds(m) or 1.0
+            for i, o in enumerate(outs):
+                t = dur * (i + 0.5) / count
+                subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}",
+                                "-i", str(m), "-map", "0:v:0", "-frames:v", "1",
+                                "-vf", "scale=160:-1", "-y", str(o)])
+        else:
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(m),
+                            "-vf", "scale=160:-1", "-y", str(outs[0])])
+            for o in outs[1:]:
+                if outs[0].exists():
+                    o.write_bytes(outs[0].read_bytes())
+    return ["/file?p=" + urllib.parse.quote(str(o)) for o in outs if o.exists()]
+
+
+def media_seconds(path):
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                            "format=duration", "-of", "csv=p=0", str(path)],
+                           capture_output=True, text=True)
+        return float(r.stdout.strip())
+    except Exception:
+        return None
+
+
 def thumb_for(mp4: pathlib.Path):
     """يطلّع صورة مصغّرة لأول فريم، ويخزّنها."""
     td = HERE / "_thumbs"
@@ -152,6 +233,9 @@ def start_job(kind, target):
     elif kind == "matte":
         cmd = [sys.executable, "-X", "utf8", "matte.py", "polish.json"]
         total_hint = "عزل"
+    elif kind == "edit":
+        cmd = [sys.executable, "-I", "-X", "utf8", "edit.py", "--render", target]
+        total_hint = "مونتاج"
     else:
         raise ValueError("نوع شغل مش معروف")
 
@@ -229,7 +313,8 @@ class H(BaseHTTPRequestHandler):
             if p in ("/", "/index.html"):
                 return self.send_file(UI / "index.html")
 
-            if p in ("/app.js", "/app.css"):
+            if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
+                     "/engine.html"):
                 return self.send_file(UI / p.lstrip("/"))
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):
@@ -248,6 +333,20 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/pick":
                 kind = (q.get("kind") or ["video"])[0]
                 return self.send_json({"path": pick_file(kind)})
+
+            if p == "/api/edits":
+                return self.send_json(edits_list())
+
+            if p == "/api/edit":
+                name = (q.get("name") or [""])[0]
+                if not name:
+                    return self.send_json({"error": "ناقص اسم المستند"}, 400)
+                return self.send_json(edit_for_ui(name))
+
+            if p == "/api/strip":
+                src = (q.get("src") or [""])[0]
+                n = int((q.get("n") or ["10"])[0])
+                return self.send_json({"frames": filmstrip(src, max(1, min(40, n)))})
 
             if p == "/api/presets":
                 return self.send_json(presets())
@@ -268,7 +367,8 @@ class H(BaseHTTPRequestHandler):
                 if not raw:
                     return self.send_error(400)
                 f = pathlib.Path(raw).resolve()
-                allowed = list(SERVE_ROOTS) + [out_dir().resolve()]
+                allowed = (list(SERVE_ROOTS) + list(MEDIA_ROOTS)
+                           + [out_dir().resolve()])
                 if not any(r == f or r in f.parents for r in allowed):
                     return self.send_error(403, "برّه المسارات المسموحة")
                 if not f.exists():
@@ -293,6 +393,24 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "البيانات مش JSON سليم"}, 400)
 
         try:
+            if u.path == "/api/edit":
+                E = edit_mod()
+                doc = data.get("doc")
+                if not doc or not doc.get("name"):
+                    return self.send_json({"error": "مستند مش سليم"}, 400)
+                bad = E.check(doc)
+                if bad:
+                    return self.send_json({"error": "المستند فيه مشاكل",
+                                           "problems": bad}, 400)
+                E.save(doc)
+                return self.send_json({"ok": True, "duration": doc["duration"]})
+
+            if u.path == "/api/render-edit":
+                name = data.get("name") or ""
+                if not (HERE / "edits" / f"{name}.json").exists():
+                    return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
+                return self.send_json(start_job("edit", name))
+
             if u.path == "/api/config":
                 # نسخة احتياطية قبل أي كتابة
                 bak = HERE / "reels.backup.json"

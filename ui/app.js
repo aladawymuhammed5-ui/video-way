@@ -121,7 +121,18 @@ async function drawOutputs() {
 }
 
 // ----------------------------------------------------------------- الرندر
-const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو', matte: 'بيعزل الشخص' };
+const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
+                 matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج' };
+
+/* التايم لاين بيبعت رقم الشغل هنا عشان نفس نافذة السجل تشتغل */
+window.watchJob = function (id) {
+  $('#overlay').hidden = false;
+  $('#jobLog').textContent = '';
+  $('#jobClose').disabled = true;
+  $('#jobTitle').textContent = 'بيرندر المونتاج…';
+  RENDER_KIND = 'edit';
+  poll(id);
+};
 
 async function render(target, kind = 'reels') {
   $('#overlay').hidden = false;
@@ -138,6 +149,11 @@ async function render(target, kind = 'reels') {
     body: JSON.stringify({ kind, target: target || null }),
   });
 
+  poll(id);
+}
+
+/* بيتابع شغل شغّال ويملا نافذة السجل. بيستخدمه الرندر والتايم لاين. */
+function poll(id) {
   const tick = setInterval(async () => {
     const j = await api('/api/jobs?id=' + id);
     const log = $('#jobLog');
@@ -297,10 +313,11 @@ async function init() {
 
   $$('.tab').forEach(t => t.onclick = () => {
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    ['reels', 'raw', 'cut', 'out'].forEach(v => {
+    ['reels', 'raw', 'cut', 'edit', 'out'].forEach(v => {
       $('#v-' + v).hidden = t.dataset.view !== v;
     });
     if (t.dataset.view === 'out') drawOutputs();
+    if (t.dataset.view === 'edit' && window.initTimeline) window.initTimeline();
   });
 
   await initRaw();
