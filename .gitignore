@@ -22,6 +22,8 @@ out/
 # ============ نسخ احتياطية ومحلّيات ============
 *.backup.json
 _server.log
+# مفتاح الدخول من الشبكة — لكل جهاز مفتاحه، وما يتشاركش
+_lan_key.txt
 _tutorial/reels.before-demo.json
 _tutorial/seg/
 _tutorial/bg/

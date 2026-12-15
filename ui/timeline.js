@@ -34,7 +34,9 @@ async function api(path, opts) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const why = j.problems ? j.problems.slice(0, 2).join(' · ') : '';
-    throw new Error((j.error || r.statusText) + (why ? ' — ' + why : ''));
+    const err = new Error((j.error || r.statusText) + (why ? ' — ' + why : ''));
+    err.code = r.status;
+    throw err;
   }
   return j;
 }
@@ -122,7 +124,13 @@ async function addClip(trackId) {
   const tr = DOC.tracks.find(t => t.id === trackId);
   if (!tr) return;
   const kind = tr.kind === 'audio' ? 'audio' : 'media';
-  const {path} = await api('/api/pick?kind=' + kind);
+  let path;
+  try {
+    path = (await api('/api/pick?kind=' + kind)).path;
+  } catch (e) {
+    if (e.code !== 403) throw e;              // داخل من الشبكة
+    path = prompt('مسار الملف على جهاز السيرفر:', '');
+  }
   if (!path) return;
   const info = await api('/api/probe?src=' + encodeURIComponent(path));
   if (info.error) return toast(info.error);
@@ -308,15 +316,22 @@ function queueSave() {
     try {
       const clean = JSON.parse(JSON.stringify(DOC));
       clean.tracks.forEach(t => t.clips.forEach(c => delete c._url));
+      clean.rev = DOC.rev || 0;
       const r = await api('/api/edit', {method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({doc: clean})});
+      DOC.rev = r.rev;
       DOC.duration = r.duration;
       $('#edState').textContent = 'اتحفظ ✓';
       reloadEngine();
     } catch (e) {
       $('#edState').textContent = '⚠ مااتحفظش';
-      toast('التعديل مااتحفظش: ' + e.message, 5000);
+      if (e.code === 409) {
+        toast('حد تاني عدّل نفس المونتاج — ببعد عن شغله وبفتح نسخته.', 7000);
+        openDoc(DOC.name);
+      } else {
+        toast('التعديل مااتحفظش: ' + e.message, 5000);
+      }
     }
   }, 420);
 }
@@ -390,6 +405,30 @@ function bindLane() {
   }
 }
 
+// ------------------------------------------------------- مين معانا
+function whoAmI() {
+  let n = localStorage.getItem('vw.who');
+  if (!n) {
+    n = (prompt('اسمك إيه؟ (عشان التيم يعرف مين فاتح المونتاج)', '') || '').trim();
+    if (n) localStorage.setItem('vw.who', n);
+  }
+  return n || 'حد';
+}
+
+async function beat() {
+  if (!DOC) return;
+  try {
+    const r = await api('/api/who', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: whoAmI(), doc: DOC.name})});
+    const el = $('#edWho');
+    if (el) el.textContent = r.others.length
+      ? '👥 ' + r.others.join(' · ') +
+        (r.others.length > 1 ? ' فاتحين ' : ' فاتح ') + 'نفس المونتاج'
+      : '';
+  } catch (e) { /* مش مهم لو فشل */ }
+}
+
 // ------------------------------------------------------- التحميل
 async function openDoc(name) {
   if (!name) { DOC = null; draw(); return; }
@@ -398,6 +437,7 @@ async function openDoc(name) {
   localStorage.setItem('vw.edit', name);
   draw(); inspect(); fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
+  beat();
 }
 
 async function refreshList() {
@@ -428,6 +468,7 @@ window.initTimeline = function () {
   window._tlDone = true;
   FRAME = $('#stageFrame');
   bindLane();
+  setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;
   $('#addV').onclick = () => DOC && addTrack('video');
@@ -437,7 +478,8 @@ window.initTimeline = function () {
     const b = e.target.closest('[data-add]');
     if (!b || !DOC) return;
     const tr = DOC.tracks.find(t => t.id === b.dataset.add);
-    (tr.kind === 'text' ? addTextClip : addClip)(tr.id);
+    Promise.resolve((tr.kind === 'text' ? addTextClip : addClip)(tr.id))
+      .catch(e => toast('ما اتضافش: ' + e.message, 5000));
   });
   $('#zoomIn').onclick  = () => { PPS = Math.min(260, PPS * 1.5); draw(); seek(T); };
   $('#zoomOut').onclick = () => { PPS = Math.max(8, PPS / 1.5); draw(); seek(T); };

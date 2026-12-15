@@ -15,6 +15,8 @@ import json
 import mimetypes
 import pathlib
 import re
+import secrets
+import socket
 import subprocess
 import sys
 import threading
@@ -49,6 +51,39 @@ MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")
 
 JOBS = {}           # job_id -> dict
 JOB_LOCK = threading.Lock()
+
+# ---------------------------------------------------- الوصول من الشبكة
+# --lan بيخلي السيرفر يسمع على الشبكة كلها بدل الجهاز ده بس.
+# ساعتها أي طلب من برّه الجهاز لازم يجيب مفتاح — عشان /file بيقدر
+# يوصل لمجلدات الميديا، فمن غير مفتاح أي حد على نفس الواي فاي يقراها.
+LAN = "--lan" in sys.argv
+KEY_FILE = HERE / "_lan_key.txt"
+COOKIE = "vwkey"
+WHO = {}            # اسم -> (اسم المستند، آخر وقت ظهر فيه)
+WHO_LOCK = threading.Lock()
+
+
+def lan_key():
+    """مفتاح الدخول — بيتولد مرة واحدة ويفضل في _lan_key.txt."""
+    if KEY_FILE.exists():
+        k = KEY_FILE.read_text(encoding="utf-8").strip()
+        if k:
+            return k
+    k = secrets.token_urlsafe(9)
+    KEY_FILE.write_text(k + "\n", encoding="utf-8")
+    return k
+
+
+def lan_ip():
+    """عنوان الجهاز على الشبكة المحلية — من غير ما نبعت أي حاجة."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))     # بيسأل جدول الراوتنج بس
+        return s.getsockname()[0]
+    except Exception:
+        return "127.0.0.1"
+    finally:
+        s.close()
 
 
 # ------------------------------------------------------------------ أدوات
@@ -339,11 +374,62 @@ class H(BaseHTTPRequestHandler):
             ctype += "; charset=utf-8"
         self.send_bytes(path.read_bytes(), ctype)
 
+    # ------------------------------------------------------------- الوصول
+    def is_local(self):
+        return self.client_address[0] in ("127.0.0.1", "::1")
+
+    def authed(self, q):
+        """محلي = مفتوح زي ما كان. من الشبكة = مفتاح لازم."""
+        if not LAN or self.is_local():
+            return True
+        k = lan_key()
+        if (q.get("k") or [""])[0] == k:
+            return True
+        return f"{COOKIE}={k}" in (self.headers.get("Cookie") or "")
+
+    def set_key_cookie(self, path):
+        """لينك فيه ?k= — بنحط الكوكي ونرجّع لنفس الصفحة من غيره،
+        عشان المفتاح ما يفضلش في شريط العنوان."""
+        self.send_response(303)
+        self.send_header("Set-Cookie", f"{COOKIE}={lan_key()}; Path=/; "
+                                       "Max-Age=2592000; SameSite=Lax")
+        self.send_header("Location", path or "/")
+        self.end_headers()
+
+    def deny(self, why):
+        """٤٠٣ برسالة عربية. send_error مابينفعش — بيحط الرسالة في سطر
+        الحالة اللي بيتكتب latin-1، فالاتصال كان بيتقفل من غير أي رد."""
+        b = ("<!doctype html><meta charset=utf-8>"
+             "<body style='background:#1F1E1D;color:#FAF7EF;font:16px system-ui;"
+             "padding:48px;text-align:center'><h2>فيديو واي</h2>"
+             f"<p>{why}</p>").encode("utf-8")
+        self.send_response(403)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    def host_only(self):
+        """نوافذ ويندوز (اختيار ملف، فتح مجلد) بتفتح على جهاز صاحب
+        السيرفر — فمالهاش معنى لحد داخل من الشبكة."""
+        if self.is_local():
+            return False
+        self.send_json({"error": "النافذة دي بتفتح على جهاز صاحب السيرفر — "
+                                 "اسحب الملف أو اكتب مساره."}, 403)
+        return True
+
     # ---------------------------------------------------------------- GET
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         p = u.path
+
+        if LAN and not self.is_local():
+            if (q.get("k") or [""])[0] == lan_key():
+                return self.set_key_cookie(p)
+            if not self.authed(q):
+                return self.deny("اللينك ناقصه مفتاح الدخول — "
+                                 "اطلبه من صاحب السيرفر.")
 
         try:
             if p == "/favicon.ico":
@@ -370,6 +456,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(load_polish())
 
             if p == "/api/pick":
+                if self.host_only():
+                    return
                 kind = (q.get("kind") or ["video"])[0]
                 return self.send_json({"path": pick_file(kind)})
 
@@ -412,7 +500,7 @@ class H(BaseHTTPRequestHandler):
                 allowed = (list(SERVE_ROOTS) + list(MEDIA_ROOTS)
                            + [out_dir().resolve()])
                 if not any(r == f or r in f.parents for r in allowed):
-                    return self.send_error(403, "برّه المسارات المسموحة")
+                    return self.deny("الملف ده برّه المسارات المسموحة.")
                 if not f.exists():
                     return self.send_error(404)
                 return self.send_file(f)
@@ -427,6 +515,8 @@ class H(BaseHTTPRequestHandler):
     # --------------------------------------------------------------- POST
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
+        if not self.authed(urllib.parse.parse_qs(u.query)):
+            return self.send_json({"error": "محتاج مفتاح الدخول"}, 403)
         n = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(n).decode("utf-8") if n else "{}"
         try:
@@ -444,8 +534,38 @@ class H(BaseHTTPRequestHandler):
                 if bad:
                     return self.send_json({"error": "المستند فيه مشاكل",
                                            "problems": bad}, 400)
+                # رقم النسخة: لو اللي على القرص أحدث يبقى فيه حد تاني
+                # حفظ قبلنا — نرفض بدل ما نمسح شغله.
+                cur = HERE / "edits" / f"{doc['name']}.json"
+                disk = 0
+                if cur.exists():
+                    try:
+                        disk = int(json.loads(
+                            cur.read_text(encoding="utf-8")).get("rev") or 0)
+                    except Exception:
+                        disk = 0
+                if int(doc.get("rev") or 0) < disk:
+                    return self.send_json(
+                        {"error": "حد تاني عدّل المونتاج ده — افتحه تاني",
+                         "rev": disk}, 409)
+                doc["rev"] = disk + 1
                 E.save(doc)
-                return self.send_json({"ok": True, "duration": doc["duration"]})
+                return self.send_json({"ok": True, "rev": doc["rev"],
+                                       "duration": doc["duration"]})
+
+            if u.path == "/api/who":
+                name = (str(data.get("name") or "حد")).strip()[:24] or "حد"
+                docn = (str(data.get("doc") or "")).strip()[:64]
+                now = time.time()
+                with WHO_LOCK:
+                    WHO[name] = (docn, now)
+                    for n2 in [k for k, (d, ts) in WHO.items()
+                               if now - ts > 120]:
+                        WHO.pop(n2, None)
+                    others = sorted(n2 for n2, (d, ts) in WHO.items()
+                                    if n2 != name and d == docn and docn
+                                    and now - ts < 25)
+                return self.send_json({"others": others})
 
             if u.path == "/api/render-edit":
                 name = data.get("name") or ""
@@ -479,6 +599,8 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"id": jid})
 
             if u.path == "/api/reveal":
+                if self.host_only():
+                    return
                 d = out_dir()
                 if d.exists():
                     subprocess.Popen(["explorer", str(d)])
@@ -539,12 +661,13 @@ def main():
             raise SystemExit(f"ناقص ui/{f} — الواجهة مش كاملة.")
 
     url = f"http://localhost:{PORT}"
+    host = "0.0.0.0" if LAN else "127.0.0.1"
     app_mode = "--app" in sys.argv
 
     # لو فيه نسخة شغّالة، ما نقومش تانية — نفتح نافذة عليها وخلاص.
     # فحص المنفذ ده موثوق، على عكس طلب HTTP اللي ممكن يعدّي على بروكسي ويندوز.
     try:
-        srv = Server(("127.0.0.1", PORT), H)
+        srv = Server((host, PORT), H)
     except OSError:
         print("فيه نسخة شغّالة — بفتح نافذة عليها.")
         if "--no-open" not in sys.argv:
@@ -552,6 +675,15 @@ def main():
         return
 
     print(f"فيديو واي شغّال على {url}")
+    if LAN:
+        print("")
+        print("  للتيم — ابعت اللينك ده:")
+        print(f"  http://{lan_ip()}:{PORT}/?k={lan_key()}")
+        print("")
+        print("  المفتاح في _lan_key.txt. أول ما حد يفتح اللينك بيتسجّل")
+        print("  في متصفحه فمش هيحتاجه تاني. لو عايز توقف حد، امسح الملف")
+        print("  وشغّل تاني — اللينك القديم ما يبقاش شغّال.")
+        print("  لو مفتحش عنده، اسمح لبايثون في فايروول ويندوز.")
     print("اقفل بـ Ctrl+C")
     if app_mode:
         threading.Timer(0.5, lambda: open_app_window(url)).start()
