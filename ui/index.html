@@ -21,7 +21,7 @@
     <button class="tab" data-view="out">الناتج</button>
   </nav>
   <div class="grow"></div>
-  <button id="folder" class="ghost">افتح الفولدر</button>
+  <button id="folder" class="ghost">شوف الناتج</button>
   <button id="renderAll" class="go">رندر الكل</button>
 </header>
 
@@ -171,6 +171,8 @@
 <main id="v-edit" class="view" hidden>
   <div class="ed-top">
     <select id="edPick"></select>
+    <button type="button" class="go" id="addMedia"
+            title="فيديو أو صورة أو صوت">＋ ضيف ملف</button>
     <button type="button" class="mini play" id="playBtn" title="مسطرة">▶</button>
     <span class="tc" id="tc">00:00.00</span>
     <button type="button" class="mini" id="zoomOut">−</button>
@@ -197,9 +199,18 @@
   </div>
 
   <div class="ed-tl" id="tl"><div class="tl-inner" id="tlInner"></div></div>
+  <div id="dropHint"><span>ارمي الملفات هنا — فيديو · صورة · صوت</span></div>
 </main>
 
 <main id="v-out" class="view" hidden>
+  <div class="pad" style="padding-bottom:0">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">الريلز الجاهزة</h2>
+      <span class="grow"></span>
+      <button type="button" id="folderWin" class="mini">افتح الفولدر في ويندوز</button>
+    </div>
+    <p class="note" id="outPath" style="margin:8px 0 0"></p>
+  </div>
   <div id="grid" class="grid"></div>
 </main>
 

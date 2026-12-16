@@ -245,3 +245,17 @@ textarea{
   #list{width:100%; border-left:0; border-bottom:var(--bd); max-height:190px}
   #reelList{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 }
+
+/* منطقة الإفلات — بتغطي شاشة المونتاج كلها وقت السحب بس */
+#dropHint{
+  position:absolute; inset:0; z-index:8; display:none;
+  place-items:center; background:#faf7efe6;
+  border:4px dashed var(--coral); border-radius:12px;
+}
+#v-edit.dropping #dropHint{display:grid}
+#dropHint span{
+  background:var(--coral); color:var(--ink); border:var(--bd);
+  border-radius:var(--r); box-shadow:var(--sh-lg);
+  padding:16px 26px; font-size:19px; font-weight:800;
+}
+#v-edit{position:relative}

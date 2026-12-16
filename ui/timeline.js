@@ -206,7 +206,11 @@ function addTrack(kind) {
 // ------------------------------------------------------- رسم التايم لاين
 function draw() {
   const inner = $('#tlInner');
-  if (!DOC) { inner.innerHTML = '<div class="tl-empty">اختار مستند مونتاج من فوق.</div>'; return; }
+  if (!DOC) {
+    inner.innerHTML = '<div class="tl-empty">اختار مستند مونتاج من فوق،' +
+      ' وبعدين اضغط <b>＋ ضيف ملف</b> أو اسحب ملفاتك ورميها هنا.</div>';
+    return;
+  }
 
   const W = Math.max(600, DOC.duration * PPS + 160);
   let h = `<div class="tl-ruler" style="width:${W}px">`;
@@ -733,31 +737,18 @@ function bindLane() {
 /* المتصفح مابيديش مسار الملف المسحوب — بايتاته بس. فبنرفعه للسيرفر
    في _drops/ وبنستعمل المسار اللي راجع. ده كمان بيخلي اللي داخل من
    الشبكة يقدر يضيف ملفاته. */
-async function dropFile(file, trackId, at) {
-  const info = await new Promise((res, rej) => {
-    const x = new XMLHttpRequest();
-    x.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
-    x.onload = () => {
-      const j = JSON.parse(x.responseText || '{}');
-      x.status === 200 ? res(j) : rej(new Error(j.error || x.statusText));
-    };
-    x.onerror = () => rej(new Error('الرفع فشل'));
-    x.upload.onprogress = e => e.lengthComputable &&
-      toast(`${file.name} — ${Math.round(e.loaded / e.total * 100)}%`, 1200);
-    x.send(file);
-  });
-  if (info.error) throw new Error(info.error);
-
-  // التراك: اللي وقع عليه، وإلا أول تراك من نفس النوع
+/* بيحط ملف (بعد ما نعرف نوعه وطوله) على التراك المناسب */
+function addInfo(info, trackId, at) {
   const want = info.kind === 'audio' ? 'audio' : 'video';
   let tr = trackId && DOC.tracks.find(t => t.id === trackId);
   if (!tr || (tr.kind !== want && tr.kind !== 'sticker'))
     tr = DOC.tracks.find(t => t.kind === want);
-  if (!tr) { tr = {id: (want === 'audio' ? 'A' : 'V') +
-                       (DOC.tracks.filter(t => t.kind === want).length + 1),
-                   kind: want, name: want === 'audio' ? 'صوت' : 'لقطات', clips: []};
-             DOC.tracks.push(tr); }
-
+  if (!tr) {
+    tr = {id: (want === 'audio' ? 'A' : 'V') +
+              (DOC.tracks.filter(t => t.kind === want).length + 1),
+          kind: want, name: want === 'audio' ? 'صوت' : 'لقطات', clips: []};
+    DOC.tracks.push(tr);
+  }
   const id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
   const c = {id, src: info.src, t: snap(Math.max(0, at)), dur: snap(info.dur || 4)};
   if (tr.kind === 'sticker') {
@@ -773,21 +764,58 @@ async function dropFile(file, trackId, at) {
   if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
   tr.clips.push(c);
   SELC = c.id;
+  draw(); inspect(); queueSave();
   return c;
+}
+
+/* زرار «ضيف ملف»: نافذة اختيار عادية، والأداة بتحط الملف في مكانه */
+async function addMediaAuto() {
+  if (!DOC) return toast('اختار مستند مونتاج من فوق الأول.', 5000);
+  let path;
+  try {
+    path = (await api('/api/pick?kind=media')).path;
+  } catch (e) {
+    if (e.code !== 403) throw e;
+    path = prompt('مسار الملف على جهاز السيرفر:', '');
+  }
+  if (!path) return;
+  const info = await api('/api/probe?src=' + encodeURIComponent(path));
+  if (info.error) return toast(info.error, 5000);
+  const c = addInfo(info, null, T);
+  seek(c.t);
+  toast(`اتضاف عند ${c.t.toFixed(1)}ث — اسحبه لمكانه`);
+}
+
+async function dropFile(file, trackId, at) {
+  const info = await new Promise((res, rej) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
+    x.onload = () => {
+      const j = JSON.parse(x.responseText || '{}');
+      x.status === 200 ? res(j) : rej(new Error(j.error || x.statusText));
+    };
+    x.onerror = () => rej(new Error('الرفع فشل'));
+    x.upload.onprogress = e => e.lengthComputable &&
+      toast(`${file.name} — ${Math.round(e.loaded / e.total * 100)}%`, 1200);
+    x.send(file);
+  });
+  if (info.error) throw new Error(info.error);
+  return addInfo(info, trackId, at);
 }
 
 function bindDrop() {
   const tl = $('#tl');
-  const show = on => tl.classList.toggle('dropping', on);
+  const zone = $('#v-edit');          // الشاشة كلها، مش الشريط بس
+  const show = on => zone.classList.toggle('dropping', on);
 
-  tl.addEventListener('dragover', e => {
-    if (!DOC) return;
+  zone.addEventListener('dragover', e => {
+    if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
     e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; show(true);
   });
-  tl.addEventListener('dragleave', e => {
-    if (!tl.contains(e.relatedTarget)) show(false);
+  zone.addEventListener('dragleave', e => {
+    if (!zone.contains(e.relatedTarget)) show(false);
   });
-  tl.addEventListener('drop', async e => {
+  zone.addEventListener('drop', async e => {
     e.preventDefault(); show(false);
     if (!DOC) return toast('اختار مستند مونتاج الأول.');
     const files = [...(e.dataTransfer.files || [])];
@@ -795,8 +823,12 @@ function bindDrop() {
 
     const lane = e.target.closest('.tl-lane');
     const trackId = lane && lane.dataset.track;
-    const r = (lane || tl).getBoundingClientRect();
-    let at = snap(Math.max(0, (r.right - e.clientX) / PPS));   // الواجهة RTL
+    // وقع على الشريط؟ ياخد مكانه بالظبط. وقع في أي مكان تاني؟ عند المؤشر.
+    let at = T;
+    if (lane) {
+      const r = lane.getBoundingClientRect();
+      at = snap(Math.max(0, (r.right - e.clientX) / PPS));     // الواجهة RTL
+    }
 
     for (const f of files) {
       try {
@@ -882,6 +914,8 @@ window.initTimeline = function () {
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;
+  $('#addMedia').onclick = () => Promise.resolve(addMediaAuto())
+    .catch(e => toast('ما اتضافش: ' + e.message, 6000));
   $('#addV').onclick = () => DOC && addTrack('video');
   $('#addT').onclick = () => DOC && addTrack('text');
   $('#addA').onclick = () => DOC && addTrack('audio');

@@ -527,7 +527,8 @@ class H(BaseHTTPRequestHandler):
 
             if p == "/api/env":
                 # الواجهة بتسأل: أنا على جهاز السيرفر ولا داخل من الشبكة؟
-                return self.send_json({"local": self.is_local(), "lan": LAN})
+                return self.send_json({"local": self.is_local(), "lan": LAN,
+                                       "out": str(out_dir())})
 
             if p == "/api/edits":
                 return self.send_json(edits_list())

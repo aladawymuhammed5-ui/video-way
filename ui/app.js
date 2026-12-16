@@ -401,21 +401,25 @@ async function init() {
   };
   $('#renderAll').onclick = () => render(null);
   $('#jobClose').onclick = () => { $('#overlay').hidden = true; };
-  // الزرار ده كان ساكت تمامًا: لا بيقول نجح ولا بيقول فشل.
-  $('#folder').onclick = async () => {
+  // فتح نافذة ويندوز كان بيغطّي الأداة ويوديك بعيد. الزرار ده بقى
+  // بيوديك لتبويب «الناتج» جوه الأداة، وفتح ويندوز بقى اختيار هناك.
+  $('#folder').onclick = () => $('.tab[data-view=out]').click();
+
+  $('#folderWin').onclick = async () => {
     try {
       const r = await api('/api/reveal', {method: 'POST'});
-      toast('فتحت ' + (r.path || 'الفولدر'));
+      toast('فتحت ' + (r.path || 'الفولدر') + ' — الأداة لسه مفتوحة وراه');
     } catch (e) { /* api() بيقول السبب بنفسه */ }
   };
 
   // اللي داخل من الشبكة: نوافذ ويندوز بتفتح على جهاز السيرفر مش عنده
   fetch('/api/env').then(r => r.json()).then(env => {
+    const op = $('#outPath');
+    if (op && env.out) op.innerHTML = 'الملفات بتتحفظ في <code>' + env.out + '</code>';
     if (env.local) return;
-    const b = $('#folder');
+    const b = $('#folderWin');
     b.disabled = true;
-    b.title = 'الفولدر بيتفتح على جهاز السيرفر — افتح تبويب «الناتج»';
-    b.style.opacity = .45;
+    b.title = 'الفولدر بيتفتح على جهاز السيرفر، مش على جهازك';
   }).catch(() => {});
 
   $$('.tab').forEach(t => t.onclick = () => {
