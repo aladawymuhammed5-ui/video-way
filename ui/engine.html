@@ -202,6 +202,57 @@ function cropBox(c, sw, sh) {
   return {w: sw, h, x: 0, y: (sh - h) / 2};
 }
 
+/* الكادر الأساسي قبل الزووم: القص للنسبة، وبعدين ملى الكادر أو كامل */
+function baseFit(c, win, sw, sh) {
+  const b = cropBox(c, sw, sh);
+  const pick = (c.fit || 'cover') === 'contain' ? Math.min : Math.max;
+  return {b, k0: pick(win.w / b.w, win.h / b.h)};
+}
+
+/* بيحط الميديا في مكانها بزووم وإزاحة معيّنين */
+function placeMedia(media, c, win, sw, sh, zoom, panX, panY) {
+  const {b, k0} = baseFit(c, win, sw, sh);
+  const k = k0 * (+zoom || 1);
+  const tx = (win.w - b.w * k) / 2 - b.x * k + (+panX || 0) * win.w;
+  const ty = (win.h - b.h * k) / 2 - b.y * k + (+panY || 0) * win.h;
+  media.style.width = sw + 'px';
+  media.style.transform = `translate(${tx}px,${ty}px) scale(${k})`;
+}
+
+/* camk = [{t, zoom, panX, panY}, …] — نفس أرقام الإنسبكتور بالظبط، بس
+   مع الوقت. الشكل ده هو اللي الواجهة بتعدّله.
+   قبل التدرّج بنحوّلها لنفس تمثيل cam (cx, cy, w جوه الصورة) ونعدّي على
+   camAt — عشان الحركة تطلع واحدة بالظبط في الشكلين، والتحويل ما يغيّرش
+   منظر أي مستند قديم. */
+function camkTriples(c, win, sw, sh) {
+  const {b, k0} = baseFit(c, win, sw, sh);
+  return [...(c.camk || [])].sort((x, y) => x.t - y.t).map(p => {
+    const k = k0 * (+p.zoom || 1);
+    const cw = win.w / k, ch = cw * win.h / win.w;
+    const tx = (win.w - b.w * k) / 2 - b.x * k + (+p.panX || 0) * win.w;
+    const ty = (win.h - b.h * k) / 2 - b.y * k + (+p.panY || 0) * win.h;
+    return [+p.t, -tx / k + cw / 2, -ty / k + ch / 2, cw];
+  });
+}
+
+/* cam القديمة (cx, cy, w جوه الصورة) ← زووم وإزاحة.
+   التحويل مظبوط رياضيًا، فالشكل ما بيتغيّرش. */
+function legacyToCamk(c, win, sw, sh) {
+  if (!c.cam || !c.cam.length) return [];
+  const {b, k0} = baseFit(c, win, sw, sh);
+  return c.cam.map(([t, cx, cy, cw]) => {
+    const k = win.w / cw;
+    const ch = cw * win.h / win.w;
+    const tx = -(cx - cw / 2) * k, ty = -(cy - ch / 2) * k;
+    return {
+      t: +(+t).toFixed(3),
+      zoom: +(k / k0).toFixed(6),
+      panX: +((tx - ((win.w - b.w * k) / 2 - b.x * k)) / win.w).toFixed(6),
+      panY: +((ty - ((win.h - b.h * k) / 2 - b.y * k)) / win.h).toFixed(6),
+    };
+  });
+}
+
 /* مؤثرات الصورة — نفس الفلاتر بتشتغل في البريفيو وفي الرندر */
 function fxFilter(c, blur) {
   const f = c.fx || {};
@@ -276,7 +327,8 @@ function render(t) {
     if (n.kind === 'video') {
       const win = n.layer._win;
       const sw = c.srcW || W, sh = c.srcH || H;
-      const cam = camAt(c.cam, Math.max(0, lt));
+      const cam = camAt((c.camk || []).length
+        ? camkTriples(c, win, sw, sh) : c.cam, Math.max(0, lt));
       if (cam) {
         const [cx, cy, cw] = cam;
         const ch = cw * win.h / win.w;
@@ -285,15 +337,7 @@ function render(t) {
         n.layer._media.style.transform =
           `translate(${-(cx - cw/2)*k}px,${-(cy - ch/2)*k}px) scale(${k})`;
       } else {
-        // القص لنسبة، وبعدين ملى الكادر (أو كامل)، وبعدين الزووم والإزاحة
-        const b = cropBox(c, sw, sh);
-        const pick = (c.fit || 'cover') === 'contain' ? Math.min : Math.max;
-        const k = pick(win.w / b.w, win.h / b.h) * (+c.zoom || 1);
-        const tx = (win.w - b.w * k) / 2 - b.x * k + (+c.panX || 0) * win.w;
-        const ty = (win.h - b.h * k) / 2 - b.y * k + (+c.panY || 0) * win.h;
-        n.layer._media.style.width = sw + 'px';
-        n.layer._media.style.transform =
-          `translate(${tx}px,${ty}px) scale(${k})`;
+        placeMedia(n.layer._media, c, win, sw, sh, c.zoom, c.panX, c.panY);
       }
       if (n.layer._isVid) {
         const want = clamp((+c.in || 0) + lt, 0, 1e6);
@@ -395,6 +439,14 @@ window.VW = {
       err: a.error ? a.error.code : null}));
   },
   showSafe(on) { safeBox.style.display = on ? 'block' : 'none'; },
+  /* الواجهة بتنادي عليها عشان تحوّل cam القديمة لنقط تتعدّل بالإيد.
+     حسابات الكادر كلها هنا، فما فيش رقمين في مكانين. */
+  camkFromLegacy(id) {
+    const n = NODES.get(id);
+    if (!n || n.kind !== 'video') return [];
+    const c = n.clip;
+    return legacyToCamk(c, n.layer._win, c.srcW || W, c.srcH || H);
+  },
   get doc() { return DOC; },
 };
 

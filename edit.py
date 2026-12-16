@@ -137,6 +137,14 @@ def check(doc):
                 bad.append(f"{cid}: نسبة مش معروفة {c['ratio']!r}")
             if c.get("zoom") is not None and not 0.05 <= float(c["zoom"]) <= 12:
                 bad.append(f"{cid}: زووم غريب {c['zoom']}")
+            for i, k in enumerate(c.get("camk") or []):
+                if not isinstance(k, dict) or "t" not in k:
+                    bad.append(f"{cid}: نقطة كاميرا {i} مش سليمة")
+                    continue
+                if float(k["t"]) < -1e-6 or float(k["t"]) > dur + 1e-6:
+                    bad.append(f"{cid}: نقطة كاميرا عند {k['t']}ث برّه الكليب")
+                if not 0.05 <= float(k.get("zoom", 1)) <= 12:
+                    bad.append(f"{cid}: زووم غريب في نقطة الكاميرا {k.get('zoom')}")
             src = c.get("src")
             if src and resolve_media(src) is None:
                 bad.append(f"{cid}: مش لاقي الملف {src}")

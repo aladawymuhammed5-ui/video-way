@@ -310,6 +310,91 @@ function fxRows(c) {
     </div>`;
 }
 
+/* نقط الكاميرا: نفس أرقام الزووم والإزاحة، بس مع الوقت.
+   النقطة اللي المؤشر واقف عليها هي اللي السلايدرات بتعدّلها. */
+function kfHere(c) {
+  if (!c.camk || !c.camk.length) return null;
+  const tol = 0.6 / (DOC ? DOC.fps : 30);
+  const lt = T - c.t;
+  return c.camk.find(p => Math.abs(p.t - lt) <= tol) || null;
+}
+
+function camRows(c) {
+  if (!c.camk || !c.camk.length) {
+    return `<div class="fxbox"><b>حركة الكاميرا</b>
+      <div class="hint">زووم أو تمشية مع الوقت — تظبط الكادر وتثبّته
+        في لحظات، والباقي بيتحسب لوحده.</div>
+      <button type="button" class="mini" id="camStart">ابدأ حركة</button>
+      ${(c.cam || []).length ? `<button type="button" class="mini"
+        id="camConv">حوّل الحركة القديمة (${c.cam.length} نقطة)</button>` : ''}
+      </div>`;
+  }
+  const here = kfHere(c);
+  const pts = [...c.camk].sort((a, b) => a.t - b.t).map(p => {
+    const on = here === p;
+    return `<div class="row kf${on ? ' on' : ''}">
+      <button type="button" class="mini go" data-kf="${p.t}">${
+        p.t.toFixed(2)}ث</button>
+      <span class="fxv">×${(+p.zoom || 1).toFixed(2)}</span>
+      <button type="button" class="mini del" data-kfdel="${p.t}">✖</button>
+    </div>`;
+  }).join('');
+  return `<div class="fxbox"><b>حركة الكاميرا — ${c.camk.length} نقطة</b>
+    ${pts}
+    <button type="button" class="mini" id="camPin">📌 ثبّت الكادر عند المؤشر</button>
+    <button type="button" class="mini" id="camClear">امسح الحركة</button>
+    <div class="hint">${here
+      ? 'المؤشر على نقطة — الزووم والإزاحة فوق بيعدّلوها.'
+      : '<b>المؤشر مش على نقطة.</b> اظبط الكادر واضغط «ثبّت» عشان تعمل واحدة، أو اضغط على وقت نقطة عشان تروح لها.'}</div>
+    </div>`;
+}
+
+function camBind(c, tr) {
+  const re = () => { draw(); inspect(); patchClip(c); queueSave(); };
+  const st = $('#camStart');
+  if (st) st.onclick = () => {
+    c.camk = [{t: 0, zoom: +c.zoom || 1, panX: +c.panX || 0, panY: +c.panY || 0}];
+    seek(c.t); re();
+    toast('نقطة أولى عند بداية الكليب. روح لمكان تاني، اظبط الزووم، واضغط ثبّت.', 6000);
+  };
+  const cv = $('#camConv');
+  if (cv) cv.onclick = () => {
+    const k = FRAME.contentWindow.VW.camkFromLegacy(c.id);
+    if (!k || !k.length) return toast('مالقيتش حركة أحوّلها.');
+    c.camk = k; delete c.cam;
+    re(); toast(`اتحوّلت ${k.length} نقطة — دلوقتي تقدر تعدّلها.`);
+  };
+  const pin = $('#camPin');
+  if (pin) pin.onclick = () => {
+    const lt = +(T - c.t).toFixed(3);
+    if (lt < -0.001 || lt > c.dur + 0.001)
+      return toast('حط المؤشر جوه الكليب الأول.');
+    const tol = 0.6 / DOC.fps;
+    const old = c.camk.find(p => Math.abs(p.t - lt) <= tol);
+    const val = {t: Math.max(0, lt), zoom: +c.zoom || 1,
+                 panX: +c.panX || 0, panY: +c.panY || 0};
+    if (old) Object.assign(old, val); else c.camk.push(val);
+    c.camk.sort((a, b) => a.t - b.t);
+    re(); toast(old ? 'النقطة اتظبطت' : 'نقطة جديدة');
+  };
+  const cl = $('#camClear');
+  if (cl) cl.onclick = () => {
+    delete c.camk;
+    re(); toast('الحركة اتمسحت — الكادر رجع ثابت.');
+  };
+  $$('#insp [data-kf]').forEach(b => b.onclick = () => {
+    const p = c.camk.find(x => x.t === +b.dataset.kf);
+    if (!p) return;
+    c.zoom = p.zoom; c.panX = p.panX; c.panY = p.panY;
+    seek(c.t + p.t); inspect();
+  });
+  $$('#insp [data-kfdel]').forEach(b => b.onclick = () => {
+    c.camk = c.camk.filter(x => x.t !== +b.dataset.kfdel);
+    if (!c.camk.length) delete c.camk;
+    re();
+  });
+}
+
 const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', sat: 'التشبّع',
             bright: 'السطوع', contrast: 'التباين', blur: 'البلور',
             vignette: 'تغميق الحواف'};
@@ -357,9 +442,10 @@ function inspect() {
     h += row('يمين/شمال', num('panX', c.panX ?? 0, '0.01'));
     h += row('فوق/تحت',  num('panY', c.panY ?? 0, '0.01'));
     h += `<div class="hint">الزووم ١ = ملى الكادر. الإزاحة بالنسبة لعرض
-      الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length
-        ? ` الكليب ده عليه كاميرا متحرّكة (${c.cam.length} نقطة) —
-            وهي بتغلب الزووم والإزاحة.` : ''}</div>`;
+      الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length && !(c.camk || []).length
+        ? ` الكليب ده عليه حركة كاميرا قديمة (${c.cam.length} نقطة) —
+            وهي بتغلب الزووم والإزاحة لحد ما تحوّلها.` : ''}</div>`;
+    h += camRows(c);
     h += fxRows(c);
   } else if (tr.kind === 'sticker') {
     h += row(c.src ? 'الملف' : 'الإيموچي', c.src
@@ -391,6 +477,12 @@ function inspect() {
     else if (el.tagName === 'SELECT' && el.value === '') delete c[k];
     else c[k] = el.value;
     if (k === 't' || k === 'dur') draw();
+    // فيه حركة كاميرا؟ يبقى الأرقام دي بتخص النقطة اللي المؤشر عليها
+    if (['zoom', 'panX', 'panY'].includes(k) && c.camk && c.camk.length) {
+      const p = kfHere(c);
+      if (p) p[k] = c[k];
+      else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
+    }
     if (k === 'src' || k === 'emoji') reloadEngine(); else patchClip(c);
     queueSave();
   }));
@@ -407,6 +499,8 @@ function inspect() {
   }));
   const fxr = $('#fxReset');
   if (fxr) fxr.onclick = () => { delete c.fx; inspect(); reloadEngine(); queueSave(); };
+
+  camBind(c, tr);
 
   $('#splitC').onclick = () => splitAt(c, tr);
   $('#delC').onclick = () => {
