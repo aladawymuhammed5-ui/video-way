@@ -148,11 +148,16 @@ def presets():
             j = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             j = {}
-        prev = HERE / "templates" / "previews" / f"{f.stem}.png"
+        prev = None
+        for ext in (".jpg", ".png", ".webp"):
+            cand = HERE / "templates" / "previews" / f"{f.stem}{ext}"
+            if cand.exists():
+                prev = cand
+                break
         items.append({
             "id": f.stem,
             "name": j.get("name_ar") or j.get("name") or f.stem,
-            "preview": f"/file?p={urllib.parse.quote(str(prev))}" if prev.exists() else None,
+            "preview": f"/file?p={urllib.parse.quote(str(prev))}" if prev else None,
         })
     return items
 
@@ -412,18 +417,21 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
-    def send_bytes(self, b, ctype):
+    def send_bytes(self, b, ctype, no_store=False):
         self.send_response(200)
+        if no_store:
+            # نافذة الأداة بتفضل مفتوحة أيام — من غير ده التعديل ما يظهرش
+            self.send_header("Cache-Control", "no-store, must-revalidate")
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
 
-    def send_file(self, path: pathlib.Path):
+    def send_file(self, path: pathlib.Path, no_store=False):
         ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
         if ctype.startswith("text/") or ctype == "application/javascript":
             ctype += "; charset=utf-8"
-        self.send_bytes(path.read_bytes(), ctype)
+        self.send_bytes(path.read_bytes(), ctype, no_store=no_store)
 
     # ------------------------------------------------------------- الوصول
     def is_local(self):
@@ -487,11 +495,11 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(HERE / "assets" / "brand" / "videoway.ico")
 
             if p in ("/", "/index.html"):
-                return self.send_file(UI / "index.html")
+                return self.send_file(UI / "index.html", no_store=True)
 
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
                      "/engine.html"):
-                return self.send_file(UI / p.lstrip("/"))
+                return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):
                 f = (HERE / p.lstrip("/")).resolve()

@@ -50,6 +50,7 @@
 
       <label>القالب
         <select name="template"><option value="">(الافتراضي)</option></select>
+        <div class="tpl-grid" id="tplGrid"></div>
       </label>
 
       <fieldset>
@@ -206,6 +207,8 @@
 <div id="overlay" hidden>
   <div class="panel">
     <h2 id="jobTitle">بيرندر…</h2>
+    <div id="jobBar" class="wait"><i></i></div>
+    <p id="jobNow"></p>
     <pre id="jobLog"></pre>
     <div class="row end">
       <button id="jobClose" class="ghost" disabled>اقفل</button>

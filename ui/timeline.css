@@ -177,3 +177,101 @@
 .fxbox .row.kf.on{outline:1px solid var(--accent);border-radius:7px}
 .fxbox .row.kf .del{flex:0 0 32px;opacity:.7}
 .fxbox .row.kf .del:hover{opacity:1;color:var(--accent)}
+/* ===== هوية كوبي واي — نيو-بروتالزم =====================================
+   الشريط والخصائص والتايم لاين بقوا كريمي بحدود حبر.
+   منطقة المعاينة وحدها فضلت داكنة عشان ألوان الفيديو تبان صح.
+   الملف فوق مكتوب بالوضع الداكن القديم، والبلوك ده بيغلبه. */
+
+.ed-top{
+  background:var(--clay); border-bottom:var(--bd); padding:10px 18px; gap:10px;
+  flex-wrap:wrap;
+}
+.ed-top select, .ed-top .tc{
+  background:var(--cream); color:var(--ink); border:var(--bd);
+  border-radius:var(--r); padding:7px 11px; font-weight:700;
+}
+.ed-top select:focus, .ed-top .tc:focus{
+  outline:3px solid var(--coral); outline-offset:2px; background:var(--coral-soft);
+}
+.ed-top label{flex-direction:row; align-items:center; gap:6px; font-weight:700}
+.ed-top .sep{width:2px; align-self:stretch; background:var(--ink); margin:0 4px}
+.ed-top .play{min-width:44px; font-size:15px}
+
+/* ---------- المعاينة: دي اللي بتفضل داكنة */
+#stageWrap{
+  background:#0b0b0a; border:var(--bd); border-radius:10px;
+  box-shadow:var(--sh);
+}
+#stageWrap .noDoc{color:#9b948c}
+
+/* ---------- خصائص الكليب */
+#insp{
+  background:var(--clay); border:var(--bd); border-radius:10px;
+  box-shadow:var(--sh);
+}
+#insp h4{color:var(--ink); font-weight:800; font-size:14px;
+  background:var(--cream); border:var(--bd); border-radius:6px;
+  padding:5px 9px; display:inline-block}
+#insp label{color:var(--ink); font-weight:700}
+#insp input, #insp textarea, #insp select{
+  background:var(--cream); color:var(--ink); border:var(--bd);
+  border-radius:6px; font-weight:600;
+}
+#insp input:focus, #insp textarea:focus, #insp select:focus{
+  outline:3px solid var(--coral); outline-offset:2px; background:var(--coral-soft);
+}
+#insp .hint{color:var(--dim)}
+#insp .empty{color:var(--dim)}
+#insp .keys{color:var(--dim); border-top:var(--bd); margin-top:12px; padding-top:10px}
+#insp .keys b{color:var(--ink)}
+
+.fxbox{
+  background:var(--cream); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh);
+}
+.fxbox > b{color:var(--ink); font-weight:800}
+.fxbox .row label{color:var(--dim)}
+.fxbox .fxv{color:var(--ink); font-weight:700}
+.fxbox .row.kf.on{outline:3px solid var(--coral); outline-offset:1px}
+
+/* ---------- التايم لاين */
+.ed-tl{background:var(--clay); border-top:var(--bd)}
+.tl-ruler{
+  background:var(--clay); border-bottom:var(--bd); height:28px;
+}
+.tl-ruler .tick{
+  border-right:1px solid #bfb49a; color:var(--dim); font-weight:700;
+}
+.tl-track{border-bottom:2px solid var(--ink); background:#F3EEE1}
+.tl-track.audio{background:#EDE7D8}
+.tl-track.sticker{background:#F0EAF3}
+.tl-name{
+  background:var(--cream); border-left:var(--bd); color:var(--ink);
+  font-weight:700; width:112px;
+}
+.tl-name b{color:var(--ink); opacity:1; font-weight:800}
+.tl-name .addc{
+  background:var(--cream); color:var(--ink); border:var(--bd);
+  opacity:1; width:22px; height:22px; font-weight:800; box-shadow:none;
+  border-radius:5px; padding:0;
+}
+.tl-name .addc:hover{background:var(--coral); color:var(--ink);
+  border-color:var(--ink)}
+.tl-name .addc:focus-visible{outline:3px solid var(--coral); outline-offset:2px}
+.tl-empty{color:var(--dim); padding:28px; text-align:center; font-weight:700}
+
+/* الكليبات: ألوانها بتفضل زي ما هي عشان تتفرّق بالنوع، بس بحدود حبر */
+.clip{border:2px solid var(--ink); box-shadow:-2px 2px 0 #1f1e1d55}
+.clip .lab{color:#fff}
+.clip.sel{outline:3px solid var(--coral); outline-offset:0; z-index:2}
+.clip .h{background:linear-gradient(#ffffff55,#ffffff22)}
+
+#head{background:var(--ink); width:2px; box-shadow:none}
+#head::before{border-top-color:var(--coral)}
+#tl.dropping{outline:3px dashed var(--coral)}
+
+/* ---------- نافذة أصغر */
+@media (max-width:1100px){
+  .ed-mid{flex-direction:column; gap:12px}
+  #insp{max-height:230px}
+}

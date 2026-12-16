@@ -2,6 +2,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
 let CFG = null;
+let PRESETS = [], JOB_T0 = 0;
 let SEL = -1;
 let SAVE_T = null;
 
@@ -91,6 +92,7 @@ function drawForm() {
   f.duration.value = r.duration || 30;
   f.cta.value = r.cta || '';
   f.template.value = r.template || '';
+  drawTemplates();
 
   const hs = $('#hooks'); hs.innerHTML = '';
   (r.hooks || []).forEach((h, i) => hs.appendChild(lineRow('hook', h, i)));
@@ -154,16 +156,66 @@ async function render(target, kind = 'reels') {
 
 /* بيتابع شغل شغّال ويملا نافذة السجل. بيستخدمه الرندر والتايم لاين. */
 function poll(id) {
+  JOB_T0 = Date.now();
+  const bar = $('#jobBar'), fill = bar.querySelector('i'), now = $('#jobNow');
+  bar.className = 'wait'; fill.style.width = '0';
+  now.textContent = 'بيشتغل…';
+
   const tick = setInterval(async () => {
     const j = await api('/api/jobs?id=' + id);
     const log = $('#jobLog');
     log.textContent = j.lines.join('\n');
     log.scrollTop = log.scrollHeight;
+
+    // آخر سطر فيه i/n من المحرّك = تقدم حقيقي. مفيش؟ يبقى «شغّال» وبس.
+    const secs = Math.round((Date.now() - JOB_T0) / 1000);
+    let pct = null, what = '';
+    for (let i = j.lines.length - 1; i >= 0 && i > j.lines.length - 14; i--) {
+      const L = j.lines[i];
+      // المونتاج بيطبع رقم الفريم لوحده في السطر
+      let m = /^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(L);
+      if (m && +m[2] > 0) {
+        pct = Math.min(100, +m[1] / +m[2] * 100);
+        what = `فريم ${m[1]} من ${m[2]}`;
+        break;
+      }
+      // الريلز بتطبع [n/N] أول ما تبدأ الملف ده — يعني n-1 خلصوا
+      m = /\[(\d+)\/(\d+)\]/.exec(L);
+      if (m && +m[2] > 0) {
+        pct = Math.min(100, (+m[1] - 1) / +m[2] * 100);
+        what = `ملف ${m[1]} من ${m[2]}`;
+        break;
+      }
+    }
+    if (pct === null) {
+      bar.className = 'wait';
+      fill.style.width = '';          // الستايل السطري بيغلب الكلاس
+      now.textContent = `بيشتغل… ${secs}ث`;
+    } else {
+      bar.className = pct > 0 ? '' : 'wait';
+      fill.style.width = pct.toFixed(1) + '%';
+      now.textContent = `${what} · ${Math.round(pct)}٪ · ${secs}ث`;
+    }
+
     if (j.done) {
       clearInterval(tick);
       $('#jobClose').disabled = false;
-      $('#jobTitle').textContent = j.ok ? 'خلص ✓' : 'فشل — شوف السبب تحت';
-      if (j.ok) { drawOutputs(); if (RENDER_KIND === 'matte') drawCut(); }
+      bar.className = '';
+      fill.style.width = '100%';
+      if (j.ok) {
+        $('#jobTitle').textContent = 'خلص ✓';
+        const made = j.lines.filter(l => /\.mp4/i.test(l)).slice(-1)[0] || '';
+        now.innerHTML = `خلص في ${secs}ث. الملف في فولدر الناتج — ` +
+          `افتح تبويب <b>الناتج</b> أو زرار <b>افتح الفولدر</b> فوق.` +
+          (made ? ` <span class="where">${made.trim()}</span>` : '');
+        drawOutputs();
+        if (RENDER_KIND === 'matte') drawCut();
+      } else {
+        $('#jobTitle').textContent = 'فشل';
+        fill.style.background = '#a8362a';
+        const why = j.lines.filter(l => l.trim()).slice(-1)[0] || 'من غير سبب واضح';
+        now.textContent = 'وقف: ' + why.trim();
+      }
     }
   }, 900);
 }
@@ -262,17 +314,53 @@ async function initRaw() {
   $('#runCut').onclick = () => render(null, 'matte');
 }
 
+/* مكتبة القوالب — كروت بمعاينة حقيقية من templates/previews/.
+   الكارت بيحرّك نفس الـ<select> القديم، فمفيش حاجة تانية اتغيّرت. */
+function drawTemplates() {
+  const g = $('#tplGrid');
+  if (!g) return;
+  const cur = $('#form').template.value || '';
+  const cards = [{id: '', name: 'الافتراضي', preview: null}, ...PRESETS];
+  g.innerHTML = cards.map(p => `
+    <button type="button" class="tpl${p.id === cur ? ' on' : ''}"
+            data-tpl="${p.id}" aria-pressed="${p.id === cur}">
+      ${p.preview ? `<img src="${p.preview}" alt="" loading="lazy">`
+                  : `<span class="none">—</span>`}
+      <span class="nm">${p.name}</span>
+    </button>`).join('');
+  g.querySelectorAll('[data-tpl]').forEach(b => b.onclick = () => {
+    const sel = $('#form').template;
+    sel.value = b.dataset.tpl;
+    sel.dispatchEvent(new Event('change', {bubbles: true}));
+    drawTemplates();
+  });
+}
+
+/* رسالة خطأ جنب الزرار اللي سبّبها، مش في مكان تاني */
+function errNear(btn, msg) {
+  if (!btn) return toast(msg, 6000);
+  const host = btn.parentElement;
+  let box = host.querySelector('.err');
+  if (!box) { box = document.createElement('div'); box.className = 'err';
+              host.appendChild(box); }
+  box.textContent = msg;
+  clearTimeout(box._t);
+  box._t = setTimeout(() => box.remove(), 9000);
+}
+
 // ----------------------------------------------------------------- البداية
 async function init() {
   CFG = await api('/api/config');
   if (!CFG.reels) CFG.reels = [];
 
   const sel = $('#form').template;
-  (await api('/api/presets')).forEach(p => {
+  PRESETS = await api('/api/presets');
+  PRESETS.forEach(p => {
     const o = document.createElement('option');
     o.value = p.id; o.textContent = p.name;
     sel.appendChild(o);
   });
+  drawTemplates();
 
   ['id', 'cta'].forEach(k => {
     $('#form')[k].oninput = e => { reel()[k] = e.target.value; queueSave(); drawList(); };
@@ -306,7 +394,11 @@ async function init() {
     drawList(); drawForm(); queueSave();
   };
 
-  $('#renderOne').onclick = () => reel() && render(reel().id);
+  $('#renderOne').onclick = async () => {
+    if (!reel()) return;
+    try { await render(reel().id); }
+    catch (e) { errNear($('#renderOne'), 'ما بدأش: ' + e.message); }
+  };
   $('#renderAll').onclick = () => render(null);
   $('#jobClose').onclick = () => { $('#overlay').hidden = true; };
   // الزرار ده كان ساكت تمامًا: لا بيقول نجح ولا بيقول فشل.
