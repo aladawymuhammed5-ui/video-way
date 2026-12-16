@@ -173,6 +173,8 @@
     <select id="edPick"></select>
     <button type="button" class="go" id="addMedia"
             title="فيديو أو صورة أو صوت">＋ ضيف ملف</button>
+    <button type="button" class="mini" id="binBtn"
+            title="كل ملفات المشروع">📁 الملفات</button>
     <button type="button" class="mini play" id="playBtn" title="مسطرة">▶</button>
     <span class="tc" id="tc">00:00.00</span>
     <button type="button" class="mini" id="zoomOut">−</button>
@@ -213,6 +215,37 @@
   </div>
   <div id="grid" class="grid"></div>
 </main>
+
+<!-- ================================================= ملفات المشروع -->
+<div id="binOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">ملفات المشروع</h2>
+      <span class="grow"></span>
+      <button type="button" id="binUpload" class="mini">ارفع ملفات</button>
+      <button type="button" id="binClose" class="mini">اقفل</button>
+    </div>
+    <p class="note" id="binNote">اضغط «ضيف» عشان الملف ينزل على التايم لاين
+      عند المؤشر. اللي بترفعه بيتحفظ في <code>_drops/</code> جنب الأداة.</p>
+    <div id="binList" class="binlist"></div>
+    <input type="file" id="binFiles" multiple hidden
+           accept="video/*,audio/*,image/*">
+  </div>
+</div>
+
+<!-- ================================================= مشغّل الناتج -->
+<div id="playOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0" id="playName">—</h2>
+      <span class="grow"></span>
+      <button type="button" id="playReveal" class="mini">افتح مكانه</button>
+      <button type="button" id="playClose" class="mini">اقفل</button>
+    </div>
+    <video id="playVid" controls playsinline></video>
+    <p class="note" id="playPath"></p>
+  </div>
+</div>
 
 <!-- ================================================= الرندر -->
 <div id="overlay" hidden>

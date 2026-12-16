@@ -259,3 +259,29 @@ textarea{
   padding:16px 26px; font-size:19px; font-weight:800;
 }
 #v-edit{position:relative}
+
+/* ملفات المشروع ومشغّل الناتج */
+#binOv, #playOv{
+  position:fixed; inset:0; background:#1f1e1dcc; display:grid;
+  place-items:center; z-index:12;
+}
+#binOv .panel{width:min(760px,94vw)}
+#playOv .panel{width:min(520px,94vw)}
+#playVid{
+  width:100%; max-height:62vh; display:block; background:#000;
+  border:var(--bd); border-radius:8px;
+}
+.binlist{max-height:52vh; overflow:auto; display:grid; gap:8px; margin-top:4px}
+.binrow{
+  display:flex; align-items:center; gap:10px; padding:8px 10px;
+  border:var(--bd); border-radius:var(--r); background:var(--cream);
+}
+.binrow .nm{flex:1; min-width:0; font-weight:700; font-size:13px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.binrow .tag{
+  font-size:11px; font-weight:700; padding:2px 7px; border:var(--bd);
+  border-radius:5px; background:var(--clay); flex:none;
+}
+.binrow .sz{font-size:12px; color:var(--dim); flex:none}
+.card{cursor:pointer}
+.card:hover{background:var(--coral-soft)}

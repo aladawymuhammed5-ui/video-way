@@ -114,10 +114,15 @@ async function drawOutputs() {
   list.forEach(o => {
     const c = document.createElement('div');
     c.className = 'card';
+    c.tabIndex = 0;
+    c.title = 'اضغط عشان تتفرّج';
     c.innerHTML =
       (o.thumb ? `<img src="${o.thumb}" alt="">` : '<img alt="">') +
       `<div class="meta"><div class="nm">${o.name}</div>
        <div class="sub">${o.mb} ميجا · ${o.when}</div></div>`;
+    const open = () => playOut(o);
+    c.onclick = open;
+    c.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { open(); e.preventDefault(); } };
     g.appendChild(c);
   });
 }
@@ -348,6 +353,22 @@ function errNear(btn, msg) {
   box._t = setTimeout(() => box.remove(), 9000);
 }
 
+/* مشغّل الناتج — الكارت كان صورة وبس، دلوقتي بتتفرّج على الريل جوه الأداة */
+function playOut(o) {
+  const v = $('#playVid');
+  v.src = '/file?p=' + encodeURIComponent(o.path);
+  $('#playName').textContent = o.name;
+  $('#playPath').innerHTML = '<code>' + o.path + '</code>';
+  $('#playOv').hidden = false;
+  v.play().catch(() => {});
+}
+
+function closePlayer() {
+  const v = $('#playVid');
+  v.pause(); v.removeAttribute('src'); v.load();
+  $('#playOv').hidden = true;
+}
+
 // ----------------------------------------------------------------- البداية
 async function init() {
   CFG = await api('/api/config');
@@ -404,6 +425,15 @@ async function init() {
   // فتح نافذة ويندوز كان بيغطّي الأداة ويوديك بعيد. الزرار ده بقى
   // بيوديك لتبويب «الناتج» جوه الأداة، وفتح ويندوز بقى اختيار هناك.
   $('#folder').onclick = () => $('.tab[data-view=out]').click();
+
+  $('#playClose').onclick = closePlayer;
+  $('#playOv').onclick = e => { if (e.target.id === 'playOv') closePlayer(); };
+  $('#playReveal').onclick = () => $('#folderWin').click();
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('#playOv').hidden) closePlayer();
+    else if (!$('#binOv').hidden) $('#binOv').hidden = true;
+  });
 
   $('#folderWin').onclick = async () => {
     try {

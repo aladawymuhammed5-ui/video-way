@@ -41,6 +41,12 @@ async function api(path, opts) {
   return j;
 }
 
+/* المحرّك بيقرا الميديا عن طريق السيرفر، مش من مسار ويندوز.
+   من غير ده أي ملف بتضيفه دلوقتي يفضل أسود لحد ما تعيد فتح المستند. */
+function fileUrl(src) {
+  return '/file?p=' + encodeURIComponent(src);
+}
+
 function clipsAll() {
   if (!DOC) return [];
   return DOC.tracks.flatMap(tr => tr.clips.map(c => ({tr, c})));
@@ -136,7 +142,8 @@ async function addClip(trackId) {
   if (info.error) return toast(info.error);
 
   const id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
-  const c = {id, src: info.src, t: snap(T), dur: snap(info.dur || 4), in: 0};
+  const c = {id, src: info.src, _url: fileUrl(info.src),
+             t: snap(T), dur: snap(info.dur || 4), in: 0};
   if (tr.kind === 'video') {
     c.srcW = info.srcW || DOC.w; c.srcH = info.srcH || DOC.h;
     c.fit = 'cover'; c.trans = 'fade'; c.transIn = 0.22;
@@ -185,6 +192,7 @@ async function addSticker(trackId) {
     const info = await api('/api/probe?src=' + encodeURIComponent(path));
     if (info.error) return toast(info.error);
     c.src = info.src;
+    c._url = fileUrl(info.src);
     c.size = 320;
   }
   const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
@@ -429,15 +437,38 @@ function inspect() {
         `<option value="${v}"${(c.place||'bottom')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('المقاس', num('size', c.size || 76, '1'));
     h += row('المسافة', num('y', c.y ?? 600, '1'));
-    h += `<div class="hint">*كلمة* بين نجمتين بتطلع بلون البراند.</div>`;
+    h += row('الاصطفاف', `<select data-k="align">${
+      [['center','نص'],['right','يمين'],['left','شمال']].map(([v,n]) =>
+        `<option value="${v}"${(c.align||'center')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('الخلفية', `<select data-k="box">${
+      [['','من غير'],['dim','تغميق'],['ink','غامق'],['coral','مرجاني'],
+       ['cream','كريمي']].map(([v,n]) =>
+        `<option value="${v}"${(c.box||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('الحركة', `<select data-k="anim">${
+      [['up','من تحت'],['down','من فوق'],['side','من الجنب'],
+       ['pop','نطّة'],['none','من غير']].map(([v,n]) =>
+        `<option value="${v}"${(c.anim||'up')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('الميل', num('rot', c.rot ?? 0, '1'));
+    h += row('التخانة', `<select data-k="weight">${
+      [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدًا']].map(([v,n]) =>
+        `<option value="${v}"${String(c.weight||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('اللون', `<select data-k="color">${
+      [['','بتاع القالب'],['#FAF7EF','كريمي'],['#1F1E1D','حبر'],
+       ['#ED6F5C','مرجاني'],['#FFFFFF','أبيض']].map(([v,n]) =>
+        `<option value="${v}"${(c.color||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('تباعد السطور', num('lh', c.lh ?? 1.34, '0.02'));
+    h += `<div class="hint">*كلمة* بين نجمتين بتطلع بلون البراند.
+      الخلفية بتخلي الكلام مقروء فوق أي لقطة.</div>`;
   } else if (tr.kind === 'video') {
     h += row('الملف', `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`);
     h += row('الإطار', `<select data-k="fit">${
       [['device','جهاز'],['cover','ملى الكادر'],['contain','كامل']].map(([v,n]) =>
         `<option value="${v}"${(c.fit||'cover')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الانتقال', `<select data-k="trans">${
-      [['whip','سحب'],['fade','تلاشي'],['pop','نطّة']].map(([v,n]) =>
+      [['fade','تلاشي'],['whip','سحب'],['pop','نطّة'],['slide','زحلقة'],
+       ['zoom','زووم'],['blur','بلور']].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'fade')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('طول الانتقال', num('transIn', c.transIn ?? 0.22, '0.02'));
     h += row('النسبة', `<select data-k="ratio">${
       [['','زي ما هي'],['9:16','٩:١٦ طولي'],['4:5','٤:٥'],['1:1','مربع'],
        ['4:3','٤:٣'],['3:4','٣:٤'],['16:9','١٦:٩ عرضي']].map(([v,n]) =>
@@ -460,11 +491,13 @@ function inspect() {
     h += row('فوق/تحت',  num('y', c.y ?? 0.5, '0.01'));
     h += row('الدوران',  num('rot', c.rot ?? 0, '1'));
     h += row('الشفافية', num('alpha', c.alpha ?? 1, '0.05'));
+    h += row('النسبة', num('ar', c.ar ?? 0, '0.05'));
     h += row('الانتقال', `<select data-k="trans">${
-      [['pop','نطّة'],['fade','تلاشي'],['whip','سحب']].map(([v,n]) =>
+      [['pop','نطّة'],['fade','تلاشي'],['whip','سحب'],['slide','زحلقة'],
+       ['zoom','زووم']].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'pop')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += `<div class="hint">المكان من ٠ لـ١ — ٠.٥ يعني النص. الملصق
-      بيتحط فوق كل حاجة.</div>`;
+      بيتحط فوق كل حاجة. النسبة ٠ = زي ما هي، و١ = مربع، و٠.٥٦ = طولي.</div>`;
   } else {
     h += row('الملف', `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`);
     h += row('الصوت', num('gain', c.gain ?? 1, '0.05'));
@@ -487,7 +520,9 @@ function inspect() {
       if (p) p[k] = c[k];
       else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
     }
-    if (k === 'src' || k === 'emoji') reloadEngine(); else patchClip(c);
+    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh']
+        .includes(k)) reloadEngine();
+    else patchClip(c);
     queueSave();
   }));
   $$('#insp [data-fx]').forEach(el => el.addEventListener('input', () => {
@@ -750,7 +785,8 @@ function addInfo(info, trackId, at) {
     DOC.tracks.push(tr);
   }
   const id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
-  const c = {id, src: info.src, t: snap(Math.max(0, at)), dur: snap(info.dur || 4)};
+  const c = {id, src: info.src, _url: fileUrl(info.src),
+             t: snap(Math.max(0, at)), dur: snap(info.dur || 4)};
   if (tr.kind === 'sticker') {
     Object.assign(c, {x: .5, y: .5, size: 320, rot: 0, dur: 2});
   } else if (tr.kind === 'video') {
@@ -786,21 +822,77 @@ async function addMediaAuto() {
   toast(`اتضاف عند ${c.t.toFixed(1)}ث — اسحبه لمكانه`);
 }
 
-async function dropFile(file, trackId, at) {
-  const info = await new Promise((res, rej) => {
+function uploadFile(file) {
+  return new Promise((res, rej) => {
     const x = new XMLHttpRequest();
     x.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
     x.onload = () => {
       const j = JSON.parse(x.responseText || '{}');
-      x.status === 200 ? res(j) : rej(new Error(j.error || x.statusText));
+      x.status === 200 && !j.error ? res(j)
+                                   : rej(new Error(j.error || x.statusText));
     };
     x.onerror = () => rej(new Error('الرفع فشل'));
     x.upload.onprogress = e => e.lengthComputable &&
       toast(`${file.name} — ${Math.round(e.loaded / e.total * 100)}%`, 1200);
     x.send(file);
   });
-  if (info.error) throw new Error(info.error);
-  return addInfo(info, trackId, at);
+}
+
+async function dropFile(file, trackId, at) {
+  return addInfo(await uploadFile(file), trackId, at);
+}
+
+// ------------------------------------------------------- ملفات المشروع
+async function openBin() {
+  $('#binOv').hidden = false;
+  const box = $('#binList');
+  box.innerHTML = '<div class="empty">بيحمّل…</div>';
+  let list;
+  try { list = await api('/api/bin'); }
+  catch (e) { box.innerHTML = '<div class="empty">ما عرفتش أقرا الملفات.</div>'; return; }
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">مفيش ملفات لسه — اضغط «ارفع ملفات».</div>';
+    return;
+  }
+  const icon = {video: '🎬', audio: '🔊', image: '🖼'};
+  box.innerHTML = list.map((f, i) => `
+    <div class="binrow">
+      <span>${icon[f.kind] || '📄'}</span>
+      <span class="nm" title="${f.src}">${f.name}</span>
+      <span class="tag">${f.where}</span>
+      <span class="sz">${f.mb} م</span>
+      <button type="button" class="mini" data-bin="${i}">ضيف</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-bin]').forEach(b => b.onclick = async () => {
+    const f = list[+b.dataset.bin];
+    if (!DOC) return toast('اختار مستند مونتاج الأول.', 5000);
+    try {
+      const info = await api('/api/probe?src=' + encodeURIComponent(f.src));
+      if (info.error) return toast(info.error, 5000);
+      const c = addInfo(info, null, T);
+      $('#binOv').hidden = true;
+      seek(c.t);
+      toast(`${f.name} اتضاف عند ${c.t.toFixed(1)}ث`);
+    } catch (e) { toast('ما اتضافش: ' + e.message, 6000); }
+  });
+}
+
+function bindBin() {
+  const btn = $('#binBtn');
+  if (!btn) return;
+  btn.onclick = () => openBin();
+  $('#binClose').onclick = () => { $('#binOv').hidden = true; };
+  $('#binOv').onclick = e => { if (e.target.id === 'binOv') $('#binOv').hidden = true; };
+  $('#binUpload').onclick = () => $('#binFiles').click();
+  $('#binFiles').onchange = async e => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    for (const f of files) {
+      try { await uploadFile(f); toast('اترفع: ' + f.name); }
+      catch (err) { toast('ما اترفعش ' + f.name + ': ' + err.message, 6000); }
+    }
+    openBin();
+  };
 }
 
 function bindDrop() {
@@ -911,6 +1003,7 @@ window.initTimeline = function () {
   FRAME = $('#stageFrame');
   bindLane();
   bindDrop();
+  bindBin();
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;

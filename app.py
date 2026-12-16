@@ -50,6 +50,7 @@ SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
 
 # الملفات اللي بتتسحب على التايم لاين بتتحفظ هنا
 DROPS = HERE / "_drops"
+EDITS_DIR = HERE / "edits"
 
 # مجلدات الميديا اللي المونتاج بيسحب منها
 MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")]
@@ -333,6 +334,83 @@ def thumb_for(mp4: pathlib.Path):
     return jpg if jpg.exists() else None
 
 
+def project_files():
+    """ملفات المشروع اللي المونتاج يقدر يسحب منها: اللي اترفعت بالسحب،
+    والفيديو الخام وصوته، وأي حاجة في فولدر الناتج."""
+    E = edit_mod()
+    seen, items = set(), []
+
+    def add(f, where):
+        try:
+            f = pathlib.Path(f).resolve()
+        except Exception:
+            return
+        if not f.is_file() or str(f).lower() in seen:
+            return
+        ext = f.suffix.lower()
+        kind = ("audio" if ext in (".mp3", ".wav", ".m4a", ".aac", ".ogg")
+                else "image" if ext in (".jpg", ".jpeg", ".png", ".webp")
+                else "video" if ext in (".mp4", ".mov", ".webm", ".m4v")
+                else None)
+        if not kind:
+            return
+        seen.add(str(f).lower())
+        try:
+            rel = f.relative_to(HERE).as_posix()
+        except ValueError:
+            rel = str(f)
+        items.append({"name": f.name, "src": rel, "kind": kind, "where": where,
+                      "mb": round(f.stat().st_size / 1048576, 2),
+                      "mtime": int(f.stat().st_mtime)})
+
+    for f in sorted(DROPS.glob("*")) if DROPS.exists() else []:
+        add(f, "اترفع هنا")
+
+    try:                                    # اللي مكتوب في شاشة فيديو خام
+        pj = json.loads(polish_path().read_text(encoding="utf-8"))
+        for k in ("in", "input", "src", "video", "audio", "music", "vo"):
+            if isinstance(pj.get(k), str):
+                add(pj[k], "فيديو خام")
+    except Exception:
+        pass
+
+    d = out_dir()
+    if d.exists():
+        for f in sorted(d.glob("*.mp4"), key=lambda x: -x.stat().st_mtime)[:30]:
+            add(f, "الناتج")
+
+    items.sort(key=lambda x: -x["mtime"])
+    return items
+
+
+def named_files():
+    """الملفات اللي المشروع نفسه شاور عليها بالاسم — دول بس المسموحين
+    من برّه المجلدات المعلنة، كل ملف لوحده مش الفولدر اللي حواليه."""
+    out = set()
+    for f in list(EDITS_DIR.glob("*.json")) if EDITS_DIR.exists() else []:
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for tr in d.get("tracks", []):
+            for c in tr.get("clips", []):
+                if c.get("src"):
+                    m = edit_mod().resolve_media(c["src"])
+                    if m:
+                        out.add(str(pathlib.Path(m).resolve()))
+    try:
+        pj = json.loads(polish_path().read_text(encoding="utf-8"))
+        for k in ("in", "input", "src", "video", "audio", "music", "vo", "out"):
+            v = pj.get(k)
+            if isinstance(v, str) and v:
+                q = pathlib.Path(v)
+                if q.exists():
+                    out.add(str(q.resolve()))
+    except Exception:
+        pass
+    return out
+
+
 def outputs():
     d = out_dir()
     if not d.exists():
@@ -426,6 +504,41 @@ class H(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
+
+    def send_ranged(self, path: pathlib.Path):
+        """زي send_file بس بيفهم Range — عشان الفيديو يشتغل ويتلف فيه."""
+        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype == "application/javascript":
+            ctype += "; charset=utf-8"
+        size = path.stat().st_size
+        rng = (self.headers.get("Range") or "").strip()
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng) if rng else None
+        if not m:
+            return self.send_bytes(path.read_bytes(), ctype)
+
+        a, b = m.group(1), m.group(2)
+        if a == "":                              # آخر N بايت
+            n = int(b or 0)
+            start, end = max(0, size - n), size - 1
+        else:
+            start = int(a)
+            end = int(b) if b else size - 1
+        end = min(end, size - 1)
+        if start > end or start >= size:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.end_headers()
+            return
+        with path.open("rb") as fh:
+            fh.seek(start)
+            data = fh.read(end - start + 1)
+        self.send_response(206)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def send_file(self, path: pathlib.Path, no_store=False):
         ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
@@ -550,6 +663,9 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/presets":
                 return self.send_json(presets())
 
+            if p == "/api/bin":
+                return self.send_json(project_files())
+
             if p == "/api/outputs":
                 return self.send_json(outputs())
 
@@ -568,11 +684,16 @@ class H(BaseHTTPRequestHandler):
                 f = pathlib.Path(raw).resolve()
                 allowed = (list(SERVE_ROOTS) + list(MEDIA_ROOTS)
                            + [out_dir().resolve()])
-                if not any(r == f or r in f.parents for r in allowed):
+                ok = any(r == f or r in f.parents for r in allowed)
+                if not ok:
+                    # الفيديو الخام ممكن يكون في أي مكان على الجهاز. بنسمح
+                    # بالملف نفسه اللي المشروع شاوره — مش بالفولدر كله.
+                    ok = str(f) in named_files()
+                if not ok:
                     return self.deny("الملف ده برّه المسارات المسموحة.")
                 if not f.exists():
                     return self.send_error(404)
-                return self.send_file(f)
+                return self.send_ranged(f)
 
             return self.send_error(404)
 
