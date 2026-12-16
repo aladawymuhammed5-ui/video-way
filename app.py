@@ -10,6 +10,7 @@ app.py — واجهة محلية لأداة الريلز.
     python app.py --no-open      من غير ما يفتح المتصفح
 """
 
+import array
 import hashlib
 import json
 import mimetypes
@@ -220,6 +221,46 @@ def filmstrip(src, count=10):
                 if outs[0].exists():
                     o.write_bytes(outs[0].read_bytes())
     return ["/file?p=" + urllib.parse.quote(str(o)) for o in outs if o.exists()]
+
+
+def waveform(src, count=220):
+    """قمم الصوت للرسم على الكليب. بتتحسب مرة وبتتخزّن في _strips/."""
+    E = edit_mod()
+    m = E.resolve_media(src)
+    if not m:
+        return []
+    count = max(20, min(600, int(count)))
+    sd = HERE / "_strips"
+    sd.mkdir(exist_ok=True)
+    key = hashlib.sha1(f"wave|{m}|{m.stat().st_mtime_ns}|{count}".encode()
+                       ).hexdigest()[:16]
+    cache = sd / f"{key}.json"
+    if cache.exists():
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    # مونو ٨ كيلو، ١٦ بت — كفاية للرسم وسريعة
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(m),
+                        "-map", "0:a:0", "-ac", "1", "-ar", "8000",
+                        "-f", "s16le", "-"], capture_output=True)
+    raw = r.stdout
+    if len(raw) < 4:
+        return []
+    a = array.array("h")
+    a.frombytes(raw[:len(raw) // 2 * 2])
+    step = max(1, len(a) // count)
+    peaks = []
+    for i in range(0, len(a), step):
+        chunk = a[i:i + step]
+        peaks.append(round(max(abs(min(chunk)), abs(max(chunk))) / 32768, 3))
+        if len(peaks) >= count:
+            break
+    top = max(peaks) or 1.0
+    peaks = [round(v / top, 3) for v in peaks]        # نطبّع عشان الشكل يبان
+    cache.write_text(json.dumps(peaks), encoding="utf-8")
+    return peaks
 
 
 def media_seconds(path):
@@ -470,6 +511,11 @@ class H(BaseHTTPRequestHandler):
                     return
                 kind = (q.get("kind") or ["video"])[0]
                 return self.send_json({"path": pick_file(kind)})
+
+            if p == "/api/wave":
+                src = (q.get("src") or [""])[0]
+                n = int((q.get("n") or ["220"])[0])
+                return self.send_json({"peaks": waveform(src, n)})
 
             if p == "/api/env":
                 # الواجهة بتسأل: أنا على جهاز السيرفر ولا داخل من الشبكة؟

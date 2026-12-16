@@ -228,7 +228,8 @@ function draw() {
       h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}"
              data-clip="${c.id}"
              style="right:${c.t*PPS}px;width:${Math.max(14, c.dur*PPS)}px">
-             <div class="strip" data-src="${c.src ? encodeURIComponent(c.src) : ''}"></div>
+             <div class="${tr.kind === 'audio' ? 'wave' : 'strip'}"
+                  data-src="${c.src ? encodeURIComponent(c.src) : ''}"></div>
              <div class="lab">${lab.replace(/[<>&]/g, '')}</div>
              <div class="h start"></div><div class="h end"></div></div>`;
     }
@@ -238,6 +239,7 @@ function draw() {
   inner.innerHTML = h;
   inner.style.width = (W + 104) + 'px';
   loadStrips();
+  loadWaves();
 }
 
 /* الصور المصغّرة بتتحمّل بعد الرسم عشان ما تأخّرش الواجهة */
@@ -255,12 +257,35 @@ async function loadStrips() {
   }
 }
 
+/* موجة الصوت: السيرفر بيحسب القمم مرة ويخزّنها، والرسم SVG خفيف */
+async function loadWaves() {
+  for (const el of $$('.clip .wave')) {
+    const src = el.dataset.src;
+    if (!src || el.dataset.done) continue;
+    el.dataset.done = '1';
+    const n = Math.max(30, Math.min(400,
+      Math.round(el.parentElement.offsetWidth / 2)));
+    try {
+      const j = await api(`/api/wave?n=${n}&src=${src}`);
+      const pk = j.peaks || [];
+      if (!pk.length) continue;
+      const w = pk.length, h = 40;
+      const up = pk.map((v, i) => `${i},${(1 - v) * h / 2}`).join(' ');
+      const dn = pk.map((v, i) => `${i},${(1 + v) * h / 2}`).reverse().join(' ');
+      el.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+        <polygon points="${up} ${dn}"></polygon></svg>`;
+    } catch (e) { /* مفيش موجة — الكليب بيفضل بلونه */ }
+  }
+}
+
 const KEYS = `<div class="keys">
   <b>مسطرة</b> تشغيل ووقف ·
   <b>أسهم</b> فريم فريم · <b>Shift+سهم</b> ثانية ·
   <b>Home</b> الأول<br>
   <b>S</b> قص عند المؤشر · <b>Delete</b> حذف ·
   <b>Alt</b> وانت بتسحب يوقّف الالتصاق<br>
+  <b>Ctrl+Z</b> تراجع · <b>Ctrl+Y</b> إعادة ·
+  <b>Ctrl+C/V</b> نسخ ولصق · <b>Ctrl+D</b> تكرار<br>
   <b>+</b> جنب اسم التراك بيضيف كليب جديد
 </div>`;
 
@@ -405,19 +430,119 @@ function splitAt(c, tr) {
   SELC = right.id; draw(); inspect(); queueSave();
 }
 
+// ------------------------------------------------------- التراجع
+/* لقطة من المستند قبل كل تعديل مستقر. الحفظ متأخّر ٤٢٠ملّي، فحركة
+   السلايدر الواحدة بتتجمّع في خطوة تراجع واحدة بدل عشرين. */
+const UNDO = [], REDO = [];
+let SNAP = null;                 // آخر حالة مستقرة (نص JSON)
+let REV = 0;                     // رقم نسخة السيرفر — لازم مع كل حفظ
+
+function snapshot() { return JSON.stringify(stripDoc(DOC)); }
+
+function stripDoc(d) {
+  const x = JSON.parse(JSON.stringify(d));
+  x.tracks.forEach(t => t.clips.forEach(c => delete c._url));
+  delete x.rev;
+  return x;
+}
+
+function pushUndo() {
+  const now = snapshot();
+  if (SNAP === null) { SNAP = now; return; }
+  if (SNAP === now) return;
+  UNDO.push(SNAP);
+  if (UNDO.length > 60) UNDO.shift();
+  REDO.length = 0;
+  SNAP = now;
+}
+
+function applyDoc(txt) {
+  const keep = DOC.name;
+  DOC = JSON.parse(txt);
+  DOC.name = keep;
+  DOC.rev = REV;
+  SNAP = txt;
+  SELC = null;
+  draw(); inspect(); reloadEngine();
+  saveNow();
+}
+
+function undo() {
+  if (!DOC) return;
+  if (!UNDO.length) return toast('مفيش حاجة ترجع فيها.');
+  REDO.push(snapshot());
+  applyDoc(UNDO.pop());
+  toast('رجعت خطوة · Ctrl+Y يعيدها');
+}
+
+function redo() {
+  if (!DOC) return;
+  if (!REDO.length) return toast('مفيش حاجة تعيدها.');
+  UNDO.push(snapshot());
+  applyDoc(REDO.pop());
+  toast('عدت الخطوة');
+}
+
+// ------------------------------------------------------- نسخ ولصق
+let CLIP = null;                 // الكليب المنسوخ
+
+function copyClip() {
+  const h = SELC && findClip(SELC);
+  if (!h) return toast('اختار كليب الأول.');
+  CLIP = {kind: h.tr.kind, c: JSON.parse(JSON.stringify(h.c))};
+  delete CLIP.c._url;
+  toast('اتنسخ · Ctrl+V يلزقه عند المؤشر');
+}
+
+/* بيحط نسخة من كليب على تراك، عند وقت معيّن، وبيزحزحها لو المكان مشغول */
+function put(tr, src, at) {
+  const c = JSON.parse(JSON.stringify(src));
+  delete c._url;
+  c.id = tr.id.toLowerCase() + '_' + Math.random().toString(36).slice(2, 6);
+  c.t = snap(Math.max(0, at));
+  const clash = tr.clips.find(x => c.t < x.t + x.dur && x.t < c.t + c.dur);
+  if (clash) c.t = snap(Math.max(...tr.clips.map(x => x.t + x.dur)));
+  tr.clips.push(c);
+  SELC = c.id;
+  draw(); inspect(); queueSave();
+  return c;
+}
+
+function pasteClip() {
+  if (!DOC) return;
+  if (!CLIP) return toast('مفيش حاجة منسوخة.');
+  // نفس التراك اللي واقف عليه لو نوعه مظبوط، وإلا أول تراك من نوعه
+  const sel = SELC && findClip(SELC);
+  let tr = sel && sel.tr.kind === CLIP.kind ? sel.tr
+         : DOC.tracks.find(t => t.kind === CLIP.kind);
+  if (!tr) return toast('مفيش تراك من النوع ده.');
+  put(tr, CLIP.c, T);
+}
+
+function dupClip() {
+  const h = SELC && findClip(SELC);
+  if (!h) return toast('اختار كليب الأول.');
+  put(h.tr, h.c, h.c.t + h.c.dur);
+}
+
 // ------------------------------------------------------- الحفظ
 function queueSave() {
   clearTimeout(SAVE_T);
   $('#edState').textContent = 'بيحفظ…';
-  SAVE_T = setTimeout(async () => {
+  SAVE_T = setTimeout(saveNow, 420);
+}
+
+async function saveNow() {
+  clearTimeout(SAVE_T);
+  {
     try {
-      const clean = JSON.parse(JSON.stringify(DOC));
-      clean.tracks.forEach(t => t.clips.forEach(c => delete c._url));
-      clean.rev = DOC.rev || 0;
+      pushUndo();
+      const clean = stripDoc(DOC);
+      clean.rev = REV;
       const r = await api('/api/edit', {method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({doc: clean})});
-      DOC.rev = r.rev;
+      REV = DOC.rev = r.rev;
       DOC.duration = r.duration;
       $('#edState').textContent = 'اتحفظ ✓';
       reloadEngine();
@@ -430,7 +555,7 @@ function queueSave() {
         toast('التعديل مااتحفظش: ' + e.message, 5000);
       }
     }
-  }, 420);
+  }
 }
 
 /* تغيير رقم أو اختيار على كليب واحد — بنبعته للمحرّك على طول
@@ -622,6 +747,9 @@ async function openDoc(name) {
   if (!name) { DOC = null; draw(); return; }
   DOC = await api('/api/edit?name=' + encodeURIComponent(name));
   SELC = null; T = 0;
+  REV = DOC.rev || 0;
+  UNDO.length = REDO.length = 0;
+  SNAP = snapshot();
   localStorage.setItem('vw.edit', name);
   draw(); inspect(); fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
@@ -697,6 +825,14 @@ window.initTimeline = function () {
     if (e.key === 'ArrowRight') { seek(T - (e.shiftKey ? 1 : f)); e.preventDefault(); }
     if (e.key === 'Home') seek(0);
     if (e.key === ' ') { playPause(); e.preventDefault(); }
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key.toLowerCase() === 'z') {
+      e.shiftKey ? redo() : undo(); e.preventDefault(); return; }
+    if (ctrl && e.key.toLowerCase() === 'y') { redo(); e.preventDefault(); return; }
+    if (ctrl && e.key.toLowerCase() === 'c') { copyClip(); e.preventDefault(); return; }
+    if (ctrl && e.key.toLowerCase() === 'v') { pasteClip(); e.preventDefault(); return; }
+    if (ctrl && e.key.toLowerCase() === 'd') { dupClip(); e.preventDefault(); return; }
+    if (ctrl) return;
     if (e.key === 's' && SELC) { const h = findClip(SELC); if (h) splitAt(h.c, h.tr); }
     if ((e.key === 'Delete' || e.key === 'Backspace') && SELC) {
       const h = findClip(SELC);
