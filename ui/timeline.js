@@ -806,7 +806,6 @@ function addInfo(info, trackId, at) {
 
 /* زرار «ضيف ملف»: نافذة اختيار عادية، والأداة بتحط الملف في مكانه */
 async function addMediaAuto() {
-  if (!DOC) return toast('اختار مستند مونتاج من فوق الأول.', 5000);
   let path;
   try {
     path = (await api('/api/pick?kind=media')).path;
@@ -817,6 +816,7 @@ async function addMediaAuto() {
   if (!path) return;
   const info = await api('/api/probe?src=' + encodeURIComponent(path));
   if (info.error) return toast(info.error, 5000);
+  if (!DOC) { await newDoc(info.src); return toast('مشروع جديد بالملف ده.'); }
   const c = addInfo(info, null, T);
   seek(c.t);
   toast(`اتضاف عند ${c.t.toFixed(1)}ث — اسحبه لمكانه`);
@@ -865,10 +865,14 @@ async function openBin() {
     </div>`).join('');
   box.querySelectorAll('[data-bin]').forEach(b => b.onclick = async () => {
     const f = list[+b.dataset.bin];
-    if (!DOC) return toast('اختار مستند مونتاج الأول.', 5000);
     try {
       const info = await api('/api/probe?src=' + encodeURIComponent(f.src));
       if (info.error) return toast(info.error, 5000);
+      if (!DOC) {
+        await newDoc(info.src);
+        $('#binOv').hidden = true;
+        return toast(`مشروع جديد فيه ${f.name}`);
+      }
       const c = addInfo(info, null, T);
       $('#binOv').hidden = true;
       seek(c.t);
@@ -909,9 +913,18 @@ function bindDrop() {
   });
   zone.addEventListener('drop', async e => {
     e.preventDefault(); show(false);
-    if (!DOC) return toast('اختار مستند مونتاج الأول.');
     const files = [...(e.dataTransfer.files || [])];
     if (!files.length) return;
+    if (!DOC) {
+      try {
+        toast('بيرفع ' + files[0].name + '…', 60000);
+        const info = await uploadFile(files[0]);
+        await newDoc(info.src);
+        toast('مشروع جديد فيه ' + files[0].name);
+        files.shift();
+      } catch (err) { return toast('ما اتعملش: ' + err.message, 6000); }
+      if (!files.length) return;
+    }
 
     const lane = e.target.closest('.tl-lane');
     const trackId = lane && lane.dataset.track;
@@ -960,9 +973,33 @@ async function beat() {
   } catch (e) { /* مش مهم لو فشل */ }
 }
 
+// ------------------------------------------------------- مشروع جديد
+/* أي حاجة بتضيفها وانت مش فاتح مشروع بتعمل واحد لوحدها بدل ما توقف. */
+async function newDoc(src, name) {
+  const j = await api('/api/edit-new', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({src: src || null, name: name || null})});
+  await refreshList();
+  $('#edPick').value = j.name;
+  await openDoc(j.name);
+  return j.name;
+}
+
+async function needDoc() {
+  if (DOC) return true;
+  toast('عملت لك مشروع مونتاج جديد.', 4000);
+  await newDoc();
+  return !!DOC;
+}
+
+function showStart() {
+  const el = $('#edStart');
+  if (el) el.hidden = !!DOC;
+}
+
 // ------------------------------------------------------- التحميل
 async function openDoc(name) {
-  if (!name) { DOC = null; draw(); return; }
+  if (!name) { DOC = null; draw(); showStart(); return; }
   DOC = await api('/api/edit?name=' + encodeURIComponent(name));
   SELC = null; T = 0;
   REV = DOC.rev || 0;
@@ -971,6 +1008,7 @@ async function openDoc(name) {
   localStorage.setItem('vw.edit', name);
   draw(); inspect(); fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
+  showStart();
   beat();
 }
 
@@ -982,6 +1020,8 @@ async function refreshList() {
       d.duration.toFixed(1)}ث · ${d.clips} كليب</option>`).join('');
   const want = localStorage.getItem('vw.edit');
   if (want && list.some(d => d.name === want)) { sel.value = want; await openDoc(want); }
+  else if (!DOC && list.length) { sel.value = list[0].name; await openDoc(list[0].name); }
+  showStart();
 }
 
 function toast(m, ms = 2600) {
@@ -997,6 +1037,12 @@ window.addEventListener('message', e => {
   if (e.data.vw === 'at') headAt(e.data.t, e.data.playing);
 });
 
+/* شاشة «فيديو خام» بتنادي عليها عشان تفتح نفس الفيديو في المونتاج */
+window.vwNewEdit = async function (src, name) {
+  if (!window._tlDone) window.initTimeline();
+  return newDoc(src, name);
+};
+
 window.initTimeline = function () {
   if (window._tlDone) { refreshList(); return; }
   window._tlDone = true;
@@ -1009,6 +1055,27 @@ window.initTimeline = function () {
   $('#playBtn').onclick = playPause;
   $('#addMedia').onclick = () => Promise.resolve(addMediaAuto())
     .catch(e => toast('ما اتضافش: ' + e.message, 6000));
+  const mk = () => Promise.resolve(newDoc())
+    .then(() => toast('مشروع جديد جاهز — ضيف ملفاتك.'))
+    .catch(e => toast('ما اتعملش: ' + e.message, 6000));
+  $('#edNew').onclick = mk;
+  $('#edDel').onclick = async () => {
+    if (!DOC) return;
+    const n = DOC.name;
+    if (!confirm(`أخبّي «${n}»؟ الملف بيفضل على القرص باسم ${n}.deleted.json`))
+      return;
+    try {
+      await api('/api/edit-del', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: n})});
+      DOC = null; localStorage.removeItem('vw.edit');
+      draw(); inspect(); showStart();
+      await refreshList();
+      toast(`«${n}» اتخبّى`);
+    } catch (e) { toast('ما اتخبّاش: ' + e.message, 6000); }
+  };
+  if ($('#startNew')) $('#startNew').onclick = mk;
+  if ($('#startBin')) $('#startBin').onclick = async () => { await mk(); openBin(); };
   $('#addV').onclick = () => DOC && addTrack('video');
   $('#addT').onclick = () => DOC && addTrack('text');
   $('#addA').onclick = () => DOC && addTrack('audio');
@@ -1063,6 +1130,7 @@ window.initTimeline = function () {
   });
   window.addEventListener('resize', fitStage);
   draw();
+  showStart();
   refreshList();
 };
 })();

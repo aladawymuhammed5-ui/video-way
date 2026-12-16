@@ -426,6 +426,19 @@ async function init() {
   // بيوديك لتبويب «الناتج» جوه الأداة، وفتح ويندوز بقى اختيار هناك.
   $('#folder').onclick = () => $('.tab[data-view=out]').click();
 
+  // من «فيديو خام» للمونتاج على طول — ده كان الطريق الناقص بينهم
+  const r2e = $('#rawToEdit');
+  if (r2e) r2e.onclick = async () => {
+    const src = ($('#rawForm') && $('#rawForm').in ? $('#rawForm').in.value : '').trim();
+    if (!src) return toast('اختار الفيديو الخام الأول.', 5000);
+    try {
+      $('.tab[data-view=edit]').click();
+      await new Promise(r => setTimeout(r, 120));
+      const name = await window.vwNewEdit(src);
+      toast('اتعمل مشروع مونتاج «' + name + '» فيه الفيديو ده.', 6000);
+    } catch (e) { toast('ما اتعملش: ' + e.message, 6000); }
+  };
+
   $('#playClose').onclick = closePlayer;
   $('#playOv').onclick = e => { if (e.target.id === 'playOv') closePlayer(); };
   $('#playReveal').onclick = () => $('#folderWin').click();

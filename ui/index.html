@@ -144,6 +144,7 @@
       </details>
 
       <div class="row end">
+        <button type="button" id="rawToEdit" class="mini">افتحه في المونتاج</button>
         <button type="button" id="runRaw" class="go">جهّز الريل</button>
       </div>
     </form>
@@ -171,6 +172,10 @@
 <main id="v-edit" class="view" hidden>
   <div class="ed-top">
     <select id="edPick"></select>
+    <button type="button" class="mini" id="edNew"
+            title="يعمل مشروع مونتاج جديد">＋ مونتاج جديد</button>
+    <button type="button" class="mini" id="edDel"
+            title="يخبّي المشروع المفتوح">🗑</button>
     <button type="button" class="go" id="addMedia"
             title="فيديو أو صورة أو صوت">＋ ضيف ملف</button>
     <button type="button" class="mini" id="binBtn"
@@ -201,6 +206,18 @@
   </div>
 
   <div class="ed-tl" id="tl"><div class="tl-inner" id="tlInner"></div></div>
+  <div id="edStart" hidden>
+    <div class="startbox">
+      <h2>ابدأ مونتاج</h2>
+      <p>المونتاج مشروع لوحده: بتحط فيه لقطات وكابشنز وصوت وتظبطهم،
+         وبعدين ترندر.</p>
+      <div class="steps">
+        <button type="button" class="go" id="startNew">＋ مونتاج جديد</button>
+        <button type="button" class="mini" id="startBin">📁 من ملفات المشروع</button>
+      </div>
+      <p class="note">أو اسحب فيديو من جهازك وارميه هنا على طول.</p>
+    </div>
+  </div>
   <div id="dropHint"><span>ارمي الملفات هنا — فيديو · صورة · صوت</span></div>
 </main>
 

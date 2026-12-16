@@ -260,7 +260,7 @@ def main():
     if cmd == "--list":
         EDITS.mkdir(exist_ok=True)
         fs = [f for f in sorted(EDITS.glob("*.json"))
-              if not f.name.endswith(".backup.json")]
+              if not f.name.endswith((".backup.json", ".deleted.json"))]
         if not fs:
             print("مفيش مستندات لسه.")
         for f in fs:

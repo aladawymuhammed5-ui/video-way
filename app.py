@@ -176,7 +176,7 @@ def edits_list():
     d.mkdir(exist_ok=True)
     out = []
     for f in sorted(d.glob("*.json")):
-        if f.name.endswith(".backup.json"):
+        if f.name.endswith((".backup.json", ".deleted.json")):
             continue
         try:
             j = json.loads(f.read_text(encoding="utf-8"))
@@ -797,6 +797,51 @@ class H(BaseHTTPRequestHandler):
                                     if n2 != name and d == docn and docn
                                     and now - ts < 25)
                 return self.send_json({"others": others})
+
+            if u.path == "/api/edit-new":
+                E = edit_mod()
+                base = (str(data.get("name") or "")).strip() or \
+                    time.strftime("مونتاج-%m-%d")
+                base = re.sub(r'[\\/:*?"<>|]', "-", base)[:60]
+                name, i = base, 2
+                while (HERE / "edits" / f"{name}.json").exists():
+                    name = f"{base}-{i}"
+                    i += 1
+                doc = E.new_doc(name)
+                # لو جه معاه ملف، ننزّله على التراك المناسب على طول
+                src = data.get("src")
+                if src:
+                    info = probe(src)
+                    if not info.get("error"):
+                        kind = info.get("kind")
+                        tid = "A1" if kind == "audio" else "V1"
+                        c = {"id": tid.lower() + "_1", "src": info["src"],
+                             "t": 0, "dur": round(float(info.get("dur") or 4), 2)}
+                        if kind == "audio":
+                            c["gain"] = 1
+                            c["in"] = 0
+                        else:
+                            c["srcW"] = info.get("srcW") or 1080
+                            c["srcH"] = info.get("srcH") or 1920
+                            c["fit"] = "cover"
+                            c["trans"] = "fade"
+                            if kind == "video":
+                                c["in"] = 0
+                        for tr in doc["tracks"]:
+                            if tr["id"] == tid:
+                                tr["clips"].append(c)
+                doc["rev"] = 1
+                E.save(doc)
+                return self.send_json({"name": name})
+
+            if u.path == "/api/edit-del":
+                name = (str(data.get("name") or "")).strip()
+                f = HERE / "edits" / f"{name}.json"
+                if not name or not f.exists():
+                    return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
+                # مش بنمسح: بنخبّيه، فلو غلطت ترجّعه بإعادة التسمية
+                f.rename(f.with_suffix(".deleted.json"))
+                return self.send_json({"ok": True})
 
             if u.path == "/api/render-edit":
                 name = data.get("name") or ""
