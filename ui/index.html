@@ -17,6 +17,7 @@
     <button class="tab on" data-view="reels">ريلز من نص</button>
     <button class="tab" data-view="raw">فيديو خام</button>
     <button class="tab" data-view="cut">عزل الشخص</button>
+    <button class="tab" data-view="voice">صوت ← نص</button>
     <button class="tab" data-view="edit">المونتاج</button>
     <button class="tab" data-view="out">الناتج</button>
   </nav>
@@ -169,6 +170,50 @@
 </main>
 
 <!-- ================================================= الناتج -->
+<main id="v-voice" class="view" hidden>
+  <section class="pad">
+    <h2>صوت ← نص</h2>
+    <p class="note">
+      عميل باعت لك رسالة صوتية؟ حطها هنا. الأداة بتفرّغها <b>على جهازك</b> —
+      مفيش نت ولا اشتراك ولا الصوت بيطلع برّه — وبتطلّع لك السطور
+      <b>بمواعيدها</b>، جاهزة تبقى ريل أو مونتاج.
+    </p>
+
+    <label>ملف الصوت
+      <div class="line">
+        <input id="vcSrc" placeholder="اختار ملف صوت أو فيديو">
+        <button type="button" class="mini" id="vcPick">اختار…</button>
+        <button type="button" class="mini" id="vcUp">ارفع…</button>
+      </div>
+    </label>
+    <input type="file" id="vcFile" accept="audio/*,video/*" hidden>
+
+    <div class="row" style="margin-top:14px; align-items:flex-end">
+      <label style="max-width:150px">اللغة
+        <select id="vcLang">
+          <option value="ar">عربي</option>
+          <option value="en">إنجليزي</option>
+          <option value="auto">يكتشفها</option>
+        </select>
+      </label>
+      <span class="grow"></span>
+      <button type="button" class="go" id="vcRun">فرّغ الصوت</button>
+    </div>
+
+    <div id="vcOut" hidden style="margin-top:20px">
+      <div class="row" style="align-items:center">
+        <h2 style="margin:0" id="vcSum">—</h2>
+        <span class="grow"></span>
+        <button type="button" class="mini" id="vcCopy">انسخ النص</button>
+        <button type="button" class="mini" id="vcToReel">اعمل منه ريل</button>
+        <button type="button" class="go" id="vcToEdit">اعمل منه مونتاج</button>
+      </div>
+      <p class="note">عدّل أي سطر غلط قبل ما تعمله ريل أو مونتاج.</p>
+      <div id="vcLines" class="stack"></div>
+    </div>
+  </section>
+</main>
+
 <main id="v-edit" class="view" hidden>
   <div class="ed-top">
     <select id="edPick"></select>

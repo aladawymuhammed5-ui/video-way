@@ -129,7 +129,9 @@ async function drawOutputs() {
 
 // ----------------------------------------------------------------- الرندر
 const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
-                 matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج' };
+                 matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
+                 transcribe: 'بيفرّغ الصوت' };
+let VC = null;             // آخر تفريغ
 
 /* التايم لاين بيبعت رقم الشغل هنا عشان نفس نافذة السجل تشتغل */
 window.watchJob = function (id) {
@@ -213,8 +215,11 @@ function poll(id) {
         now.innerHTML = `خلص في ${secs}ث. الملف في فولدر الناتج — ` +
           `افتح تبويب <b>الناتج</b> أو زرار <b>افتح الفولدر</b> فوق.` +
           (made ? ` <span class="where">${made.trim()}</span>` : '');
-        drawOutputs();
-        if (RENDER_KIND === 'matte') drawCut();
+        if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
+        else {
+          drawOutputs();
+          if (RENDER_KIND === 'matte') drawCut();
+        }
       } else {
         $('#jobTitle').textContent = 'فشل';
         fill.style.background = '#a8362a';
@@ -369,6 +374,36 @@ function closePlayer() {
   $('#playOv').hidden = true;
 }
 
+/* ------------------------------------------------------ صوت ← نص */
+function vcDraw() {
+  const box = $('#vcLines');
+  $('#vcOut').hidden = !VC;
+  if (!VC) return;
+  $('#vcSum').textContent =
+    `${VC.lines.length} سطر · ${VC.seconds.toFixed(1)}ث`;
+  box.innerHTML = VC.lines.map((l, i) => `
+    <div class="line">
+      <input type="number" step="0.1" value="${l.t}" data-vt="${i}"
+             style="width:86px" title="بيظهر إمتى">
+      <input type="text" value="${l.text.replace(/"/g, '&quot;')}" data-vx="${i}">
+      <button type="button" class="x" data-vd="${i}" title="شيل السطر">×</button>
+    </div>`).join('');
+  box.querySelectorAll('[data-vt]').forEach(el => el.oninput =
+    () => { VC.lines[+el.dataset.vt].t = parseFloat(el.value) || 0; });
+  box.querySelectorAll('[data-vx]').forEach(el => el.oninput =
+    () => { VC.lines[+el.dataset.vx].text = el.value; });
+  box.querySelectorAll('[data-vd]').forEach(el => el.onclick =
+    () => { VC.lines.splice(+el.dataset.vd, 1); vcDraw(); });
+}
+
+async function vcLoadResult() {
+  try {
+    VC = await api('/api/transcript');
+    VC.src = $('#vcSrc').value.trim();
+    vcDraw();
+  } catch (e) { toast('التفريغ ما طلعش: ' + e.message, 6000); }
+}
+
 // ----------------------------------------------------------------- البداية
 async function init() {
   CFG = await api('/api/config');
@@ -439,6 +474,70 @@ async function init() {
     } catch (e) { toast('ما اتعملش: ' + e.message, 6000); }
   };
 
+  // ---- صوت ← نص
+  $('#vcPick').onclick = async () => {
+    const { path } = await api('/api/pick?kind=audio');
+    if (path) $('#vcSrc').value = path;
+  };
+  $('#vcUp').onclick = () => $('#vcFile').click();
+  $('#vcFile').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      toast('بيرفع ' + f.name + '…', 60000);
+      const info = await window.vwUpload(f);
+      $('#vcSrc').value = info.src;
+      toast('اترفع: ' + f.name);
+    } catch (err) { toast('ما اترفعش: ' + err.message, 6000); }
+  };
+  $('#vcRun').onclick = async () => {
+    const src = $('#vcSrc').value.trim();
+    if (!src) return errNear($('#vcRun'), 'اختار ملف صوت الأول.');
+    try {
+      $('#overlay').hidden = false;
+      $('#jobLog').textContent = '';
+      $('#jobClose').disabled = true;
+      $('#jobTitle').textContent = 'بيفرّغ الصوت…';
+      RENDER_KIND = 'transcribe';
+      const j = await api('/api/transcribe', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({src, lang: $('#vcLang').value})});
+      poll(j.id);
+    } catch (e) { errNear($('#vcRun'), 'ما بدأش: ' + e.message); }
+  };
+  $('#vcToEdit').onclick = async () => {
+    if (!VC || !VC.lines.length) return;
+    try {
+      $('.tab[data-view=edit]').click();
+      await new Promise(r => setTimeout(r, 120));
+      const name = await window.vwFromTranscript(VC.src, VC.lines);
+      toast('مشروع «' + name + '» فيه الصوت والكابشنز في مواعيدها.', 7000);
+    } catch (e) { toast('ما اتعملش: ' + e.message, 6000); }
+  };
+
+  $('#vcToReel').onclick = () => {
+    if (!VC || !VC.lines.length) return;
+    const id = 'من-صوت-' + (CFG.reels.length + 1);
+    CFG.reels.push({
+      id,
+      hooks: [VC.lines[0] ? VC.lines[0].text : ''],
+      beats: VC.lines.slice(1).map(l => ({t: +l.t.toFixed(1), text: l.text})),
+      cta: '',
+      duration: Math.ceil(VC.seconds),
+    });
+    SEL = CFG.reels.length - 1;
+    queueSave(); drawList(); select(SEL);
+    $('.tab[data-view=reels]').click();
+    toast('اتعمل ريل «' + id + '» — ظبّط القالب واعمل رندر.', 7000);
+  };
+
+  $('#vcCopy').onclick = () => {
+    if (!VC) return;
+    navigator.clipboard.writeText(VC.lines.map(l => l.text).join('\n'))
+      .then(() => toast('اتنسخ')).catch(() => toast('مانسخش'));
+  };
+
   $('#playClose').onclick = closePlayer;
   $('#playOv').onclick = e => { if (e.target.id === 'playOv') closePlayer(); };
   $('#playReveal').onclick = () => $('#folderWin').click();
@@ -467,7 +566,7 @@ async function init() {
 
   $$('.tab').forEach(t => t.onclick = () => {
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    ['reels', 'raw', 'cut', 'edit', 'out'].forEach(v => {
+    ['reels', 'raw', 'cut', 'voice', 'edit', 'out'].forEach(v => {
       $('#v-' + v).hidden = t.dataset.view !== v;
     });
     if (t.dataset.view === 'out') drawOutputs();

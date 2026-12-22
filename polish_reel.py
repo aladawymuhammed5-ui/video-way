@@ -128,8 +128,9 @@ def transcribe(src, workdir, model_name, lang="ar", max_len=42):
     # ffmpeg بيكسر على النقطتين في مسار ويندوز، فبنشتغل جوه الفولدر
     shutil.copy(model, workdir / "model.bin")
     run(["ffmpeg", "-hide_banner", "-v", "error", "-i", str(src.resolve()),
+         # use_gpu الافتراضي true، وبيعلّق للأبد هنا — لازم 0
          "-af", (f"whisper=model=model.bin:language={lang}:format=srt:"
-                 f"destination=out.srt:queue=10:max_len={max_len}"),
+                 f"destination=out.srt:queue=10:use_gpu=0:max_len={max_len}"),
          "-f", "null", "-"], cwd=str(workdir))
 
     f = workdir / "out.srt"

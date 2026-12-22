@@ -1037,6 +1037,30 @@ window.addEventListener('message', e => {
   if (e.data.vw === 'at') headAt(e.data.t, e.data.playing);
 });
 
+window.vwUpload = f => uploadFile(f);
+
+/* صوت + سطوره المفرّغة ← مشروع مونتاج كامل:
+   الصوت على A1، وكل سطر كابشن في وقته على T1. */
+window.vwFromTranscript = async function (src, lines, name) {
+  if (!window._tlDone) window.initTimeline();
+  await newDoc(src, name);                 // بيحط الصوت على تراك الصوت
+  if (!DOC) throw new Error('ما اتعملش مشروع');
+  const tr = DOC.tracks.find(t => t.kind === 'text');
+  if (!tr) throw new Error('مفيش تراك كابشنز');
+  const sorted = [...lines].sort((a, b) => a.t - b.t);
+  sorted.forEach((l, i) => {
+    const nxt = sorted[i + 1];
+    // الكابشن بيفضل لحد ما اللي بعده يبدأ — من غير تداخل
+    const end = nxt ? Math.min(l.t + (l.dur || 3), nxt.t) : l.t + (l.dur || 3);
+    tr.clips.push({
+      id: 'cap_' + i, t: snap(l.t), dur: snap(Math.max(0.4, end - l.t)),
+      text: l.text, place: 'bottom', size: 72, y: 600,
+    });
+  });
+  draw(); inspect(); reloadEngine(); queueSave();
+  return DOC.name;
+};
+
 /* شاشة «فيديو خام» بتنادي عليها عشان تفتح نفس الفيديو في المونتاج */
 window.vwNewEdit = async function (src, name) {
   if (!window._tlDone) window.initTimeline();

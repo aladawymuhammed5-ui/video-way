@@ -444,6 +444,10 @@ def start_job(kind, target):
     elif kind == "edit":
         cmd = [sys.executable, "-I", "-X", "utf8", "edit.py", "--render", target]
         total_hint = "مونتاج"
+    elif kind == "transcribe":
+        cmd = [sys.executable, "-I", "-X", "utf8", "transcribe.py", target,
+               "--json", str(HERE / "_work" / "transcribe.json")]
+        total_hint = "تفريغ"
     else:
         raise ValueError("نوع شغل مش معروف")
 
@@ -663,6 +667,13 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/presets":
                 return self.send_json(presets())
 
+            if p == "/api/transcript":
+                f = HERE / "_work" / "transcribe.json"
+                if not f.exists():
+                    return self.send_json({"error": "مفيش تفريغ لسه"}, 404)
+                return self.send_json(
+                    json.loads(f.read_text(encoding="utf-8")))
+
             if p == "/api/bin":
                 return self.send_json(project_files())
 
@@ -797,6 +808,16 @@ class H(BaseHTTPRequestHandler):
                                     if n2 != name and d == docn and docn
                                     and now - ts < 25)
                 return self.send_json({"others": others})
+
+            if u.path == "/api/transcribe":
+                src = (str(data.get("src") or "")).strip()
+                E = edit_mod()
+                if not src or not E.resolve_media(src):
+                    return self.send_json({"error": "مش لاقي ملف الصوت"}, 404)
+                f = HERE / "_work" / "transcribe.json"
+                f.unlink(missing_ok=True)
+                return self.send_json(start_job("transcribe",
+                                                str(E.resolve_media(src))))
 
             if u.path == "/api/edit-new":
                 E = edit_mod()
