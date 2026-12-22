@@ -58,6 +58,7 @@ def fetch(url, audio=False, quiet=False):
         "outtmpl": str(DROPS / "%(title).60s [%(id)s].%(ext)s"),
         "noplaylist": True,
         "quiet": True,
+        "noprogress": True,     # سطور yt-dlp بتتلخبط مع سطورنا
         "no_warnings": True,
         "progress_hooks": [hook],
         "restrictfilenames": False,
