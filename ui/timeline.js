@@ -417,6 +417,33 @@ function camBind(c, tr) {
   });
 }
 
+const GR = {exposure: 'التعريض', temp: 'الحرارة', tint: 'الصبغة',
+            lift: 'رفع الظلال', gamma: 'جاما'};
+const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1};
+
+/* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
+   لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
+function gradeRows(c) {
+  const g = c.grade || {};
+  const sl = (k, v, lo, hi, st) =>
+    `<div class="row"><label>${GR[k]}</label>
+     <input type="range" data-gr="${k}" min="${lo}" max="${hi}" step="${st}"
+            value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
+  return `<div class="fxbox"><b>التدريج</b>
+    ${sl('exposure', g.exposure ?? 1, 0.6, 1.6, 0.01)}
+    ${sl('temp',     g.temp     ?? 0, -0.6, 0.6, 0.01)}
+    ${sl('tint',     g.tint     ?? 0, -0.4, 0.4, 0.01)}
+    ${sl('lift',     g.lift     ?? 0, -0.1, 0.2, 0.005)}
+    ${sl('gamma',    g.gamma    ?? 1, 0.6, 1.6, 0.01)}
+    <div class="row" style="margin-top:8px; gap:6px">
+      <button type="button" class="mini" id="grReset">صفّر</button>
+      <button type="button" class="go" id="grMatch">🎨 وحّد اللقطات</button>
+    </div>
+    <div class="hint">«وحّد اللقطات» بيقيس كل لقطة ويقرّبها من المتوسط —
+      اللي من قاعة باردة واللي من صالة دافية يبقوا على نغمة واحدة.</div>
+    </div>`;
+}
+
 const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', hue: 'ميل اللون',
             sat: 'التشبّع', bright: 'السطوع', contrast: 'التباين',
             blur: 'البلور', vignette: 'تغميق الحواف'};
@@ -515,6 +542,7 @@ function inspect() {
         <button type="button" class="mini" id="cutOne">✂ اعزل الشخص</button>
       </div></div>`;
     h += camRows(c);
+    h += gradeRows(c);
     h += fxRows(c);
   } else if (tr.kind === 'sticker') {
     h += row(c.src ? 'الملف' : 'الإيموچي', c.src
@@ -559,6 +587,28 @@ function inspect() {
     else patchClip(c);
     queueSave();
   }));
+  $$('#insp [data-gr]').forEach(el => el.addEventListener('input', () => {
+    c.grade = c.grade || {};
+    c.grade[el.dataset.gr] = parseFloat(el.value);
+    el.nextElementSibling.textContent = (+el.value).toFixed(2);
+    for (const [k, v] of Object.entries(GR_DEF))
+      if (c.grade[k] === v) delete c.grade[k];
+    if (!Object.keys(c.grade).length) delete c.grade;
+    patchClip(c); queueSave();
+  }));
+  const grr = $('#grReset');
+  if (grr) grr.onclick = () => { delete c.grade; inspect(); patchClip(c); queueSave(); };
+  const grm = $('#grMatch');
+  if (grm) grm.onclick = async () => {
+    if (!DOC) return;
+    try {
+      const j = await api('/api/match', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: DOC.name})});
+      if (window.watchJob) window.watchJob(j.id, 'match', 'بيوحّد اللقطات…');
+    } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
+  };
+
   $$('#insp [data-fx]').forEach(el => el.addEventListener('input', () => {
     c.fx = c.fx || {};
     c.fx[el.dataset.fx] = parseFloat(el.value);
@@ -1046,6 +1096,15 @@ async function cutoutClip(c, tr) {
 }
 
 let CUT_FOR = null;
+
+/* بعد ما التوحيد يخلص، المستند على القرص اتغيّر — نفتحه تاني */
+window.vwReopen = async function () {
+  if (!DOC) return;
+  const n = DOC.name;
+  DOC = null;
+  await openDoc(n);
+  toast('اللقطات اتوحّدت — بص على الفرق في المعاينة.', 7000);
+};
 
 /* الواجهة بتنادي عليها لما شغل العزل يخلص */
 window.vwCutoutDone = async function () {

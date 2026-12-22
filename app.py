@@ -462,6 +462,10 @@ def start_job(kind, target, extra=None):
                "--width", str(e.get("width", 720)),
                "--json", str(HERE / "_work" / "cutout.json")]
         total_hint = "عزل"
+    elif kind == "match":
+        cmd = [sys.executable, "-I", "-X", "utf8", "match.py", target,
+               "--apply"]
+        total_hint = "توحيد"
     elif kind == "analyze":
         cmd = [sys.executable, "-I", "-X", "utf8", "analyze.py", target,
                "--sens", str((extra or {}).get("sens", 0.3)),
@@ -922,6 +926,12 @@ class H(BaseHTTPRequestHandler):
                     "start": float(data.get("start") or 0),
                     "dur": float(data.get("dur") or 5),
                     "width": int(data.get("width") or 720)})})
+
+            if u.path == "/api/match":
+                name = (str(data.get("name") or "")).strip()
+                if not (HERE / "edits" / f"{name}.json").exists():
+                    return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
+                return self.send_json({"id": start_job("match", name)})
 
             if u.path == "/api/analyze":
                 E = edit_mod()

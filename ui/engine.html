@@ -34,6 +34,10 @@
   /* ملصق: صورة أو إيموچي بيتحط في أي مكان على الكادر */
   .stk{position:absolute;left:0;top:0;line-height:1;display:block;
     transform-origin:50% 50%;user-select:none}
+  /* ضوء ناعم على اللقطة — بيتحط فوقها بمزج ضوئي */
+  .lit{position:absolute;inset:0;pointer-events:none;opacity:0;
+    mix-blend-mode:screen}
+
   /* تغميق الحواف — بيتحط فوق الصورة جوه نفس الطبقة */
   .vig{position:absolute;inset:0;pointer-events:none;opacity:0;
     background:radial-gradient(ellipse at center,
@@ -61,6 +65,11 @@
 </style>
 </head>
 <body>
+<!-- فلاتر التدريج: CSS مابيعملش توازن أبيض ولا ظلال، فبنولّد
+     feColorMatrix + gamma لكل لقطة عليها grade -->
+<svg id="grades" width="0" height="0" style="position:absolute"
+     aria-hidden="true"><defs></defs></svg>
+
 <div id="stage"><div id="safe"></div></div>
 
 <script>
@@ -148,6 +157,45 @@ function build(doc) {
   }
 }
 
+const GDEFS = () => document.querySelector('#grades defs');
+
+/* grade = {temp, tint, exposure, lift, gamma}
+   temp موجب = أدفى · سالب = أبرد · tint موجب = أخضر
+   lift بيرفع الظلال · gamma بيفتح النص · exposure بيضرب الكل */
+function gradeFilter(c) {
+  const g = c.grade;
+  if (!g) return '';
+  const id = 'gr_' + c.id;
+  let f = document.getElementById(id);
+  if (!f) {
+    f = document.createElementNS('http://www.w3.org/2000/svg', 'filter');
+    f.id = id;
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+    GDEFS().appendChild(f);
+  }
+  const ex = +g.exposure || 1;
+  const t = +g.temp || 0, ti = +g.tint || 0;
+  const r = ex * (1 + t * 0.30);
+  const gg = ex * (1 + ti * 0.30);
+  const b = ex * (1 - t * 0.30);
+  const lift = +g.lift || 0;
+  const gam = +g.gamma || 1;
+  f.innerHTML =
+    `<feColorMatrix type="matrix" values="
+      ${r} 0 0 0 ${lift}
+      0 ${gg} 0 0 ${lift}
+      0 0 ${b} 0 ${lift}
+      0 0 0 1 0"/>` +
+    (gam !== 1
+      ? `<feComponentTransfer>
+           <feFuncR type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+           <feFuncG type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+           <feFuncB type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+         </feComponentTransfer>`
+      : '');
+  return `url(#${id}) `;
+}
+
 function buildShot(layer, c) {
   const url = c._url || c.src || '';
   const isVid = /\.(mp4|mov|webm|m4v)$/i.test(url);
@@ -178,6 +226,11 @@ function buildShot(layer, c) {
     layer.appendChild(media);
     layer._win = {x: 0, y: 0, w: W, h: H};
   }
+  const lit = document.createElement('div');
+  lit.className = 'lit';
+  layer.appendChild(lit);
+  layer._lit = lit;
+
   const vig = document.createElement('div');
   vig.className = 'vig';
   layer.appendChild(vig);
@@ -385,9 +438,26 @@ function render(t) {
     }
     n.layer.style.opacity = op;
     n.layer.style.transform = `translateX(${dx}px) scale(${sc})`;
-    n.layer.style.filter = fxFilter(c, bl);
+    // `filter: url(#x) none` غير صالح وبيلغي السطر كله
+    const gf = gradeFilter(c), ff = fxFilter(c, bl);
+    n.layer.style.filter =
+      gf ? (ff === 'none' ? gf.trim() : gf + ff) : ff;
     if (n.layer._vig)
       n.layer._vig.style.opacity = clamp(+((c.fx || {}).vignette) || 0, 0, 1);
+    if (n.layer._lit) {
+      const L = c.light;
+      if (L && +L.power) {
+        const x = (L.x ?? 0.5) * 100, y = (L.y ?? 0.25) * 100;
+        const sz = (L.size ?? 0.7) * 100;
+        n.layer._lit.style.background =
+          `radial-gradient(circle ${sz}% at ${x}% ${y}%, ` +
+          `${L.color || '#FFE9C8'} 0%, transparent 70%)`;
+        n.layer._lit.style.mixBlendMode = L.mode || 'screen';
+        n.layer._lit.style.opacity = clamp(+L.power, 0, 1);
+      } else {
+        n.layer._lit.style.opacity = 0;
+      }
+    }
 
     const lt = t - t0;
 

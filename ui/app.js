@@ -177,7 +177,7 @@ const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
                  matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
                  transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
                  convert: 'بيحوّل', analyze: 'بيحلّل المونتاج',
-                 cutout: 'بيعزل الشخص' };
+                 cutout: 'بيعزل الشخص', match: 'بيوحّد اللقطات' };
 let VC = null;             // آخر تفريغ
 let GB = null;             // آخر ملف اتجاب أو اتحوّل
 
@@ -266,13 +266,15 @@ function poll(id) {
           transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
           analyze: 'التحليل خلص — الأرقام والصورة تحت.',
           cutout: 'العزل خلص — نزل على تراك جديد فوق اللقطة الأصلية.',
+          match: 'اللقطات اتوحّدت — التعريض والحرارة اتظبطوا على كل لقطة.',
         }[RENDER_KIND] ||
           'الملف في فولدر الناتج — افتح تبويب <b>الناتج</b> أو زرار ' +
           '<b>شوف الناتج</b> فوق.';
         now.innerHTML = `خلص في ${secs}ث. ` + where +
           (RENDER_KIND === 'reels' && made
             ? ` <span class="where">${made.trim()}</span>` : '');
-        if (RENDER_KIND === 'cutout') { window.vwCutoutDone?.(); }
+        if (RENDER_KIND === 'match') { window.vwReopen?.(); }
+        else if (RENDER_KIND === 'cutout') { window.vwCutoutDone?.(); }
         else if (RENDER_KIND === 'times') { fillTimes(); }
         else if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
         else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
