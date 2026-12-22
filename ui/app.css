@@ -321,4 +321,7 @@ textarea{
   color:#9b948c; font-size:13px; text-align:center; padding:16px;
 }
 #prevNote{margin:0; font-size:12px}
-@media (max-width:1100px){ #prev{display:none} }
+/* النافذة الضيقة: المعاينة بتصغّر بدل ما تختفي */
+@media (max-width:1250px){ #prev{width:260px} }
+@media (max-width:1000px){ #prev{width:200px} }
+@media (max-width:780px){ #prev{display:none} }
