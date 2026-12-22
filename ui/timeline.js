@@ -310,9 +310,19 @@ function fxRows(c) {
     `<div class="row"><label>${FX[k]}</label>
      <input type="range" data-fx="${k}" min="${lo}" max="${hi}" step="${st}"
             value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
-  return `<div class="fxbox"><b>مؤثرات الصورة</b>
+  const looks = LOOKS.map(([name], i) =>
+    `<button type="button" class="mini look" data-look="${i}">${name}</button>`
+  ).join('');
+  return `<div class="fxbox"><b>اللوك</b>
+    <div class="looks">${looks}</div>
+    <div class="row" style="margin:8px 0 2px">
+      <button type="button" class="mini" id="lookAll">على كل اللقطات</button>
+    </div>
+    </div>
+    <div class="fxbox"><b>مؤثرات الصورة</b>
     ${sl('bw',       f.bw       ?? 0, 0, 1, 0.05)}
     ${sl('sepia',    f.sepia    ?? 0, 0, 1, 0.05)}
+    ${sl('hue',      f.hue      ?? 0, -60, 60, 2)}
     ${sl('sat',      f.sat      ?? 1, 0, 3, 0.05)}
     ${sl('bright',   f.bright   ?? 1, 0.2, 2, 0.05)}
     ${sl('contrast', f.contrast ?? 1, 0.2, 2, 0.05)}
@@ -407,11 +417,28 @@ function camBind(c, tr) {
   });
 }
 
-const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', sat: 'التشبّع',
-            bright: 'السطوع', contrast: 'التباين', blur: 'البلور',
-            vignette: 'تغميق الحواف'};
-const FX_DEF = {bw: 0, sepia: 0, sat: 1, bright: 1, contrast: 1,
+const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', hue: 'ميل اللون',
+            sat: 'التشبّع', bright: 'السطوع', contrast: 'التباين',
+            blur: 'البلور', vignette: 'تغميق الحواف'};
+const FX_DEF = {bw: 0, sepia: 0, hue: 0, sat: 1, bright: 1, contrast: 1,
                 blur: 0, vignette: 0};
+
+/* لوكات جاهزة — ضغطة واحدة بدل ما تلعب في سبع سلايدرات */
+const LOOKS = [
+  ['زي ما هي',  null],
+  ['سينمائي',   {contrast: 1.2, sat: 0.9, vignette: 0.45}],
+  ['دافي',      {sepia: 0.25, bright: 1.06, sat: 1.12}],
+  ['بارد',      {hue: -12, sat: 1.1, bright: 1.03, contrast: 1.08}],
+  ['ناصع',      {bright: 1.1, contrast: 1.15, sat: 1.25}],
+  ['خافت',      {sat: 0.72, contrast: 0.94, vignette: 0.3}],
+  ['فيلم قديم', {sepia: 0.55, contrast: 1.18, vignette: 0.6, sat: 0.8}],
+  ['أبيض وأسود', {bw: 1, contrast: 1.12}],
+];
+
+function applyLook(c, fx) {
+  if (!fx) delete c.fx;
+  else c.fx = JSON.parse(JSON.stringify(fx));
+}
 
 function inspect() {
   const box = $('#insp');
@@ -536,6 +563,23 @@ function inspect() {
     if (!Object.keys(c.fx).length) delete c.fx;
     queueSave();
   }));
+  $$('#insp [data-look]').forEach(b => b.onclick = () => {
+    applyLook(c, LOOKS[+b.dataset.look][1]);
+    inspect(); patchClip(c); queueSave();
+    toast('اللوك: ' + LOOKS[+b.dataset.look][0]);
+  });
+  const la = $('#lookAll');
+  if (la) la.onclick = () => {
+    const fx = c.fx ? JSON.parse(JSON.stringify(c.fx)) : null;
+    let n = 0;
+    for (const tr2 of DOC.tracks) {
+      if (tr2.kind !== 'video') continue;
+      for (const x of tr2.clips) { applyLook(x, fx); n++; }
+    }
+    reloadEngine(); queueSave();
+    toast(`نفس اللوك على ${n} لقطة`);
+  };
+
   const fxr = $('#fxReset');
   if (fxr) fxr.onclick = () => { delete c.fx; inspect(); reloadEngine(); queueSave(); };
 

@@ -275,3 +275,8 @@
   .ed-mid{flex-direction:column; gap:12px}
   #insp{max-height:230px}
 }
+
+/* اللوكات الجاهزة */
+.fxbox .looks{display:flex; flex-wrap:wrap; gap:6px}
+.fxbox .looks .look{box-shadow:none; padding:4px 9px; font-size:12px}
+.fxbox .looks .look:hover{background:var(--coral)}

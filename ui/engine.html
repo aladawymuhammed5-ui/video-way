@@ -261,6 +261,7 @@ function fxFilter(c, blur) {
   if (+f.blur)     out.push(`blur(${(+f.blur).toFixed(2)}px)`);
   if (+f.bw)       out.push(`grayscale(${clamp(+f.bw, 0, 1)})`);
   if (+f.sepia)    out.push(`sepia(${clamp(+f.sepia, 0, 1)})`);
+  if (+f.hue)      out.push(`hue-rotate(${(+f.hue).toFixed(0)}deg)`);
   if (f.sat      != null && +f.sat      !== 1) out.push(`saturate(${+f.sat})`);
   if (f.bright   != null && +f.bright   !== 1) out.push(`brightness(${+f.bright})`);
   if (f.contrast != null && +f.contrast !== 1) out.push(`contrast(${+f.contrast})`);
