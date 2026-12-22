@@ -683,6 +683,17 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/presets":
                 return self.send_json(presets())
 
+            # صفحة المعاينة وملفاتها — نفس اللي الرندر بيستعمله
+            if p == "/preview/" or p.startswith("/preview/"):
+                rel = p[len("/preview/"):] or "index.html"
+                f = (HERE / "_work" / "preview" / rel).resolve()
+                base = (HERE / "_work" / "preview").resolve()
+                if base not in f.parents and f != base:
+                    return self.deny("برّه فولدر المعاينة.")
+                if not f.exists():
+                    return self.send_error(404)
+                return self.send_file(f, no_store=True)
+
             if p == "/api/analysis":
                 f = HERE / "_work" / "analyze.json"
                 if not f.exists():
@@ -868,6 +879,21 @@ class H(BaseHTTPRequestHandler):
                 (HERE / "_work" / "convert.json").unlink(missing_ok=True)
                 return self.send_json({"id": start_job("convert", str(m),
                                                  {"fmt": fmt})})
+
+            if u.path == "/api/preview":
+                rid = (str(data.get("id") or "")).strip()
+                hook = int(data.get("hook") or 1)
+                if not rid:
+                    return self.send_json({"error": "مفيش اسم ريل"}, 400)
+                r = subprocess.run(
+                    [sys.executable, "-X", "utf8", "make_reels.py",
+                     "--preview", rid, "--hook", str(hook)],
+                    cwd=str(HERE), capture_output=True, text=True,
+                    encoding="utf-8", errors="replace")
+                if r.returncode != 0:
+                    return self.send_json(
+                        {"error": (r.stderr or r.stdout or "")[-300:]}, 500)
+                return self.send_json({"ok": True, "url": "/preview/index.html"})
 
             if u.path == "/api/analyze":
                 E = edit_mod()

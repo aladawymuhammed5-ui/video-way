@@ -221,6 +221,39 @@ def build_html(reel, hook, compid):
     return out
 
 
+PREVIEW = HERE / "_work" / "preview"
+
+
+def build_preview(reel, hook):
+    """بيبني نفس الصفحة اللي الرندر بيستعملها، في فولدر لوحده.
+    يعني اللي بتشوفه في المعاينة هو اللي هيطلع — نفس القالب ونفس الكود."""
+    global WORK
+    old = WORK
+    PREVIEW.mkdir(parents=True, exist_ok=True)
+    WORK = PREVIEW                      # build_html بينسخ الصور جوه WORK
+    try:
+        prepare_work()
+        compid = reel.get("id", "r").replace("-", "_")
+        html_text = build_html(reel, hook, compid)
+        # التايم لاين بيتعمل paused عشان الرندر بيسحبه فريم فريم.
+        # في المعاينة بس بنشغّله ونكرّره.
+        html_text = html_text.replace("</body>", f"""<script>
+(function () {{
+  function go() {{
+    var t = window.__timelines && window.__timelines["{compid}"];
+    if (!t) return setTimeout(go, 60);
+    t.repeat(-1).repeatDelay(0.8).play(0);
+  }}
+  go();
+}})();
+</script>
+</body>""")
+        (PREVIEW / "index.html").write_text(html_text, encoding="utf-8")
+    finally:
+        WORK = old
+    return PREVIEW / "index.html"
+
+
 def prepare_work():
     """فولدر شغل نضيف، مشروع هايبرفريمز صالح."""
     WORK.mkdir(exist_ok=True)
@@ -234,6 +267,57 @@ def prepare_work():
     shutil.copy(ASSETS / "fonts.css", wa / "fonts.css")
     if not (wa / "fonts").exists():
         shutil.copytree(ASSETS / "fonts", wa / "fonts")
+
+
+def mix_audio(video, reel):
+    """بيحط التعليق والإيقاع على الريل. من غير ده الريل بيطلع ساكت."""
+    vo = reel.get("vo")
+    beat = reel.get("beat")
+    tracks = []
+    for key, src, gain in (("vo", vo, reel.get("vo_gain", 1.0)),
+                           ("beat", beat, reel.get("beat_gain", 0.25))):
+        if not src:
+            continue
+        f = pathlib.Path(src)
+        if not f.is_absolute():
+            f = HERE / src
+        if not f.exists():
+            print(f"      (مش لاقي {key}: {src})", flush=True)
+            continue
+        tracks.append((f, float(gain)))
+    if not tracks:
+        return video
+
+    cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(video)]
+    for f, _ in tracks:
+        cmd += ["-i", str(f)]
+    parts, labels = [], ""
+    for i, (_, g) in enumerate(tracks, start=1):
+        parts.append(f"[{i}:a]volume={g:.3f}[a{i}]")
+        labels += f"[a{i}]"
+    if len(tracks) > 1:
+        parts.append(labels + f"amix=inputs={len(tracks)}:duration=longest:"
+                              "normalize=0[mix]")
+        last = "[mix]"
+    else:
+        last = "[a1]"
+    parts.append(f"{last}loudnorm=I=-14:TP=-1.5:LRA=11[aout]")
+
+    dst = video.with_name(video.stem + "-صوت" + video.suffix)
+    cmd += ["-filter_complex", ";".join(parts),
+            "-map", "0:v:0", "-map", "[aout]",
+            "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+            "-shortest", "-movflags", "+faststart", str(dst)]
+    r = subprocess.run(cmd, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    # ffmpeg بيعمل ملف صفر بايت وقت الفشل
+    if r.returncode != 0 or not dst.exists() or dst.stat().st_size < 10000:
+        dst.unlink(missing_ok=True)
+        print("      (الصوت ما اتركبش — الريل اتساب من غير صوت)", flush=True)
+        return video
+    video.unlink(missing_ok=True)
+    dst.rename(video)
+    return video
 
 
 TRIES = 3        # كروم بيفشل أحيانًا وسط باتش طويل — نعيد بدل ما الملف يسقط
@@ -267,7 +351,20 @@ def main():
     parser.add_argument("filter", nargs="?", help="Filter by reel ID")
     parser.add_argument("--list-templates", action="store_true")
     parser.add_argument("--template", choices=TEMPLATES, help="Override the layout for this run")
+    parser.add_argument("--preview", metavar="ID",
+                        help="يبني صفحة معاينة بس، من غير رندر")
+    parser.add_argument("--hook", type=int, default=1, help="رقم الهوك للمعاينة")
     args = parser.parse_args()
+    if args.preview:
+        reels = [r for r in CFG.get("reels", [])
+                 if r.get("id") == args.preview]
+        if not reels:
+            raise SystemExit(f"مفيش ريل اسمه {args.preview}")
+        reel = reels[0]
+        hooks = reel.get("hooks") or [""]
+        hook = hooks[min(max(1, args.hook), len(hooks)) - 1]
+        print(build_preview(reel, hook))
+        return
     if args.list_templates:
         for name, description in TEMPLATES.items():
             print(f"{name}: {description}")
@@ -298,6 +395,7 @@ def main():
             (WORK / "index.html").write_text(
                 build_html(reel, hook, rid.replace("-", "_")), encoding="utf-8")
             dest = render_one(name)
+            dest = mix_audio(dest, reel)
             mb = dest.stat().st_size / 1024 / 1024
             print(f"تمام — {time.time()-t0:.0f} ثانية · {mb:.1f} ميجا")
             done.append(dest)

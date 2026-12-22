@@ -92,6 +92,10 @@ function drawForm() {
   f.duration.value = r.duration || 30;
   f.cta.value = r.cta || '';
   f.template.value = r.template || '';
+  f.vo.value = r.vo || '';
+  f.beat.value = r.beat || '';
+  f.vo_gain.value = r.vo_gain ?? 1;
+  f.beat_gain.value = r.beat_gain ?? 0.25;
   drawTemplates();
 
   const hs = $('#hooks'); hs.innerHTML = '';
@@ -99,6 +103,47 @@ function drawForm() {
 
   const bs = $('#beats'); bs.innerHTML = '';
   (r.beats || []).forEach((b, i) => bs.appendChild(lineRow('beat', b, i)));
+
+  const hk = $('#prevHook');
+  hk.innerHTML = (r.hooks || ['']).map((h, i) =>
+    `<option value="${i + 1}">هوك ${i + 1}</option>`).join('');
+  previewSoon();
+}
+
+/* ---------------------------------------------- المعاينة الحية
+   بتبني نفس الصفحة اللي الرندر بيستعملها، فاللي بتشوفه هو اللي هيطلع.
+   من غيرها كنت بتستنى ٩٠ ثانية رندر عشان تشوف شكل جملة. */
+let PREV_T = 0;
+
+function previewSoon() {
+  clearTimeout(PREV_T);
+  PREV_T = setTimeout(previewNow, 700);
+}
+
+async function previewNow() {
+  const r = reel();
+  const wrap = $('#prevWrap');
+  if (!r || !r.id) {
+    wrap.innerHTML = '<div class="noDoc">اختار ريل من على اليمين.</div>';
+    return;
+  }
+  try {
+    await api('/api/preview', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({id: r.id, hook: +($('#prevHook').value || 1)})});
+  } catch (e) {
+    wrap.innerHTML = '<div class="noDoc">ما عرفتش أبني المعاينة:<br>'
+      + e.message + '</div>';
+    return;
+  }
+  const box = wrap.getBoundingClientRect();
+  const avail = Math.max(180, ($('#prev').clientWidth || 300) - 24);
+  const k = avail / 1080;
+  wrap.style.width = Math.round(1080 * k) + 'px';
+  wrap.style.height = Math.round(1920 * k) + 'px';
+  wrap.innerHTML = `<iframe id="prevFrame" src="/preview/index.html?v=${Date.now()}"
+     style="width:1080px;height:1920px;transform:scale(${k})"
+     scrolling="no"></iframe>`;
 }
 
 // ----------------------------------------------------------------- الناتج
@@ -225,7 +270,8 @@ function poll(id) {
         now.innerHTML = `خلص في ${secs}ث. ` + where +
           (RENDER_KIND === 'reels' && made
             ? ` <span class="where">${made.trim()}</span>` : '');
-        if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
+        if (RENDER_KIND === 'times') { fillTimes(); }
+        else if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
         else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
         else if (RENDER_KIND === 'convert') { gbLoad('converted'); }
         else if (RENDER_KIND === 'analyze') { anLoad(); }
@@ -320,8 +366,17 @@ async function initRaw() {
   $$('[data-pick]').forEach(b => b.onclick = async () => {
     const which = b.dataset.pick;
     toast('افتح نافذة الاختيار…', 1500);
-    const { path } = await api('/api/pick?kind=' + (which === 'out' ? 'save' : 'video'));
-    if (path) { $('#rawForm').elements[which].value = path; readRaw(); }
+    const audio = which === 'vo' || which === 'beat';
+    const { path } = await api('/api/pick?kind=' +
+      (which === 'out' ? 'save' : audio ? 'audio' : 'video'));
+    if (!path) return;
+    if (audio) {
+      const f = $('#form');
+      f[which].value = path;
+      f[which].dispatchEvent(new Event('input', {bubbles: true}));
+    } else {
+      $('#rawForm').elements[which].value = path; readRaw();
+    }
   });
 
   $('#applyJson').onclick = () => {
@@ -385,6 +440,23 @@ function closePlayer() {
   const v = $('#playVid');
   v.pause(); v.removeAttribute('src'); v.load();
   $('#playOv').hidden = true;
+}
+
+/* السطور من التفريغ ← هوك + بيتس في مواعيدها */
+async function fillTimes() {
+  const r = reel();
+  if (!r) return;
+  let t;
+  try { t = await api('/api/transcript'); }
+  catch (e) { return toast('التفريغ ما طلعش: ' + e.message, 6000); }
+  const lines = t.lines || [];
+  if (!lines.length) return toast('مالقيتش كلام في الصوت.', 6000);
+
+  r.hooks = [lines[0].text];
+  r.beats = lines.slice(1).map(l => ({t: +l.t.toFixed(1), text: l.text}));
+  r.duration = Math.ceil(t.seconds);
+  queueSave(); drawList(); select(SEL);
+  toast(`${lines.length} سطر في مواعيدها · الطول ${r.duration}ث`, 7000);
 }
 
 /* ------------------------------------------------- استورد وحوّل */
@@ -488,8 +560,44 @@ async function init() {
   drawTemplates();
 
   ['id', 'cta'].forEach(k => {
-    $('#form')[k].oninput = e => { reel()[k] = e.target.value; queueSave(); drawList(); };
+    $('#form')[k].oninput = e => { reel()[k] = e.target.value; queueSave(); drawList(); previewSoon(); };
   });
+
+  ['vo', 'beat'].forEach(k => {
+    $('#form')[k].oninput = e => {
+      const r = reel(); if (!r) return;
+      if (e.target.value.trim()) r[k] = e.target.value.trim(); else delete r[k];
+      queueSave();
+    };
+  });
+  ['vo_gain', 'beat_gain'].forEach(k => {
+    $('#form')[k].oninput = e => {
+      const r = reel(); if (!r) return;
+      r[k] = parseFloat(e.target.value) || 0; queueSave();
+    };
+  });
+
+  $('#prevGo').onclick = previewNow;
+  $('#prevHook').onchange = previewNow;
+
+  // ⏱ التوقيتات: بيفرّغ التعليق ويحط السطور في مواعيدها
+  $('#voTimes').onclick = async () => {
+    const r = reel();
+    const src = ($('#form').vo.value || '').trim();
+    if (!r) return;
+    if (!src) return errNear($('#voTimes'), 'حط ملف التعليق الأول.');
+    try {
+      $('#overlay').hidden = false;
+      $('#jobLog').textContent = '';
+      $('#jobClose').disabled = true;
+      $('#jobTitle').textContent = 'بيفرّغ التعليق…';
+      RENDER_KIND = 'times';
+      const j = await api('/api/transcribe', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({src})});
+      poll(j.id);
+    } catch (e) { errNear($('#voTimes'), 'ما بدأش: ' + e.message); }
+  };
   $('#form').duration.oninput = e => {
     reel().duration = parseInt(e.target.value) || 0; queueSave(); drawList();
   };

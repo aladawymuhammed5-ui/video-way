@@ -37,6 +37,18 @@
     <ol id="reelList"></ol>
   </aside>
 
+  <aside id="prev">
+    <div class="prev-head">
+      <b>المعاينة</b>
+      <span class="grow"></span>
+      <select id="prevHook" title="الهوك"></select>
+      <button type="button" class="mini" id="prevGo">▶ شغّل</button>
+    </div>
+    <div id="prevWrap"><div class="noDoc">اختار ريل من على اليمين.</div></div>
+    <p class="note" id="prevNote">نفس القالب اللي هيترندر — اللي بتشوفه
+      هنا هو اللي هيطلع.</p>
+  </aside>
+
   <section id="editor">
     <div class="empty" id="noSel">اختار ريل من على اليمين، أو ضيف واحد جديد.</div>
 
@@ -49,6 +61,28 @@
           <input name="duration" type="number" min="5" max="120" step="1">
         </label>
       </div>
+
+      <fieldset>
+        <legend>الصوت <small>من غيره الريل بيطلع ساكت</small></legend>
+        <label>التعليق
+          <div class="line">
+            <input name="vo" placeholder="ملف صوت التعليق">
+            <input name="vo_gain" type="number" step="0.05" value="1"
+                   style="width:84px" title="مستواه">
+            <button type="button" class="mini" data-pick="vo">اختار…</button>
+            <button type="button" class="mini" id="voTimes"
+                    title="يفرّغ الصوت ويحط السطور في مواعيدها">⏱ التوقيتات</button>
+          </div>
+        </label>
+        <label style="margin-top:10px">الإيقاع
+          <div class="line">
+            <input name="beat" placeholder="بيت بوكس أو إيقاع (اختياري)">
+            <input name="beat_gain" type="number" step="0.05" value="0.25"
+                   style="width:84px" title="مستواه">
+            <button type="button" class="mini" data-pick="beat">اختار…</button>
+          </div>
+        </label>
+      </fieldset>
 
       <label>القالب
         <select name="template"><option value="">(الافتراضي)</option></select>
