@@ -130,8 +130,10 @@ async function drawOutputs() {
 // ----------------------------------------------------------------- الرندر
 const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
                  matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
-                 transcribe: 'بيفرّغ الصوت' };
+                 transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
+                 convert: 'بيحوّل' };
 let VC = null;             // آخر تفريغ
+let GB = null;             // آخر ملف اتجاب أو اتحوّل
 
 /* التايم لاين بيبعت رقم الشغل هنا عشان نفس نافذة السجل تشتغل */
 window.watchJob = function (id) {
@@ -212,10 +214,19 @@ function poll(id) {
       if (j.ok) {
         $('#jobTitle').textContent = 'خلص ✓';
         const made = j.lines.filter(l => /\.mp4/i.test(l)).slice(-1)[0] || '';
-        now.innerHTML = `خلص في ${secs}ث. الملف في فولدر الناتج — ` +
-          `افتح تبويب <b>الناتج</b> أو زرار <b>افتح الفولدر</b> فوق.` +
-          (made ? ` <span class="where">${made.trim()}</span>` : '');
+        const where = {
+          fetch: 'الملف نزل في <code>_drops/</code> — تحت تقدر تحوّله أو تضيفه للمونتاج.',
+          convert: 'الملف اتحوّل — تحت تقدر تضيفه للمونتاج.',
+          transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
+        }[RENDER_KIND] ||
+          'الملف في فولدر الناتج — افتح تبويب <b>الناتج</b> أو زرار ' +
+          '<b>شوف الناتج</b> فوق.';
+        now.innerHTML = `خلص في ${secs}ث. ` + where +
+          (RENDER_KIND === 'reels' && made
+            ? ` <span class="where">${made.trim()}</span>` : '');
         if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
+        else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
+        else if (RENDER_KIND === 'convert') { gbLoad('converted'); }
         else {
           drawOutputs();
           if (RENDER_KIND === 'matte') drawCut();
@@ -374,6 +385,37 @@ function closePlayer() {
   $('#playOv').hidden = true;
 }
 
+/* ------------------------------------------------- استورد وحوّل */
+function gbShow(r) {
+  GB = r;
+  $('#gbOut').hidden = false;
+  $('#gbName').textContent = r.name || r.src;
+  const bits = [];
+  if (r.site) bits.push(r.site);
+  if (r.uploader) bits.push(r.uploader);
+  if (r.dur) bits.push(r.dur.toFixed(0) + 'ث');
+  if (r.mb) bits.push(r.mb + ' ميجا');
+  $('#gbInfo').textContent = bits.join(' · ') || '—';
+  $('#gbSrc').value = r.src;
+}
+
+function gbJob(kind, body, title) {
+  $('#overlay').hidden = false;
+  $('#jobLog').textContent = '';
+  $('#jobClose').disabled = true;
+  $('#jobTitle').textContent = title;
+  RENDER_KIND = kind;
+  return api(kind === 'fetch' ? '/api/fetch' : '/api/convert', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(body),
+  }).then(j => poll(j.id));
+}
+
+async function gbLoad(which) {
+  try { gbShow(await api('/api/' + which)); }
+  catch (e) { toast('ما طلعش ملف: ' + e.message, 6000); }
+}
+
 /* ------------------------------------------------------ صوت ← نص */
 function vcDraw() {
   const box = $('#vcLines');
@@ -474,6 +516,42 @@ async function init() {
     } catch (e) { toast('ما اتعملش: ' + e.message, 6000); }
   };
 
+  // ---- استورد وحوّل
+  $('#gbGet').onclick = () => {
+    const url = $('#gbUrl').value.trim();
+    if (!/^https?:\/\//.test(url))
+      return errNear($('#gbGet'), 'حط لينك يبدأ بـhttp.');
+    gbJob('fetch', {url, audio: $('#gbAudio').checked}, 'بينزّل الفيديو…')
+      .catch(e => errNear($('#gbGet'), 'ما بدأش: ' + e.message));
+  };
+  $('#gbPick').onclick = async () => {
+    const { path } = await api('/api/pick?kind=media');
+    if (path) { $('#gbSrc').value = path; gbShow({src: path, name: path}); }
+  };
+  const conv = fmt => {
+    const src = ($('#gbSrc').value || '').trim();
+    if (!src) return errNear($('#gbConv'), 'اختار ملف الأول.');
+    gbJob('convert', {src, fmt}, 'بيحوّل لـ' + fmt + '…')
+      .catch(e => errNear($('#gbConv'), 'ما بدأش: ' + e.message));
+  };
+  $('#gbConv').onclick = () => conv($('#gbFmt').value);
+  $('#gbToMp3').onclick = () => conv('mp3');
+  $('#gbToVoice').onclick = () => {
+    if (!GB) return;
+    $('#vcSrc').value = GB.src;
+    $('.tab[data-view=voice]').click();
+    toast('اضغط «فرّغ الصوت» — بياخد حوالي تلات أضعاف طول الصوت.', 7000);
+  };
+  $('#gbToEdit').onclick = async () => {
+    if (!GB) return;
+    try {
+      $('.tab[data-view=edit]').click();
+      await new Promise(r => setTimeout(r, 120));
+      const name = await window.vwNewEdit(GB.src);
+      toast('مشروع «' + name + '» فيه الملف ده.', 6000);
+    } catch (e) { toast('ما اتعملش: ' + e.message, 6000); }
+  };
+
   // ---- صوت ← نص
   $('#vcPick').onclick = async () => {
     const { path } = await api('/api/pick?kind=audio');
@@ -566,7 +644,7 @@ async function init() {
 
   $$('.tab').forEach(t => t.onclick = () => {
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    ['reels', 'raw', 'cut', 'voice', 'edit', 'out'].forEach(v => {
+    ['reels', 'raw', 'cut', 'grab', 'voice', 'edit', 'out'].forEach(v => {
       $('#v-' + v).hidden = t.dataset.view !== v;
     });
     if (t.dataset.view === 'out') drawOutputs();

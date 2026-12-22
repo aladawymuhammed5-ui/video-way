@@ -429,7 +429,7 @@ def outputs():
 
 
 # ------------------------------------------------------------------ الرندر
-def start_job(kind, target):
+def start_job(kind, target, extra=None):
     if kind == "reels":
         cmd = [sys.executable, "-X", "utf8", "make_reels.py"]
         if target:
@@ -448,6 +448,17 @@ def start_job(kind, target):
         cmd = [sys.executable, "-I", "-X", "utf8", "transcribe.py", target,
                "--json", str(HERE / "_work" / "transcribe.json")]
         total_hint = "تفريغ"
+    elif kind == "fetch":
+        cmd = [sys.executable, "-I", "-X", "utf8", "fetch.py", target,
+               "--json", str(HERE / "_work" / "fetch.json")]
+        if extra and extra.get("audio"):
+            cmd.append("--audio")
+        total_hint = "تنزيل"
+    elif kind == "convert":
+        cmd = [sys.executable, "-I", "-X", "utf8", "convert.py", target,
+               (extra or {}).get("fmt", "mp3"),
+               "--json", str(HERE / "_work" / "convert.json")]
+        total_hint = "تحويل"
     else:
         raise ValueError("نوع شغل مش معروف")
 
@@ -667,6 +678,14 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/presets":
                 return self.send_json(presets())
 
+            if p in ("/api/fetched", "/api/converted"):
+                f = HERE / "_work" / (
+                    "fetch.json" if p.endswith("fetched") else "convert.json")
+                if not f.exists():
+                    return self.send_json({"error": "مفيش نتيجة لسه"}, 404)
+                return self.send_json(
+                    json.loads(f.read_text(encoding="utf-8")))
+
             if p == "/api/transcript":
                 f = HERE / "_work" / "transcribe.json"
                 if not f.exists():
@@ -809,6 +828,27 @@ class H(BaseHTTPRequestHandler):
                                     and now - ts < 25)
                 return self.send_json({"others": others})
 
+            if u.path == "/api/fetch":
+                url = (str(data.get("url") or "")).strip()
+                if not re.match(r"^https?://", url):
+                    return self.send_json({"error": "اللينك مش سليم"}, 400)
+                (HERE / "_work").mkdir(exist_ok=True)
+                (HERE / "_work" / "fetch.json").unlink(missing_ok=True)
+                return self.send_json({"id": start_job(
+                    "fetch", url, {"audio": bool(data.get("audio"))})})
+
+            if u.path == "/api/convert":
+                E = edit_mod()
+                src = (str(data.get("src") or "")).strip()
+                fmt = (str(data.get("fmt") or "mp3")).strip().lower()
+                m = E.resolve_media(src) if src else None
+                if not m:
+                    return self.send_json({"error": "مش لاقي الملف"}, 404)
+                (HERE / "_work").mkdir(exist_ok=True)
+                (HERE / "_work" / "convert.json").unlink(missing_ok=True)
+                return self.send_json({"id": start_job("convert", str(m),
+                                                 {"fmt": fmt})})
+
             if u.path == "/api/transcribe":
                 src = (str(data.get("src") or "")).strip()
                 E = edit_mod()
@@ -816,8 +856,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({"error": "مش لاقي ملف الصوت"}, 404)
                 f = HERE / "_work" / "transcribe.json"
                 f.unlink(missing_ok=True)
-                return self.send_json(start_job("transcribe",
-                                                str(E.resolve_media(src))))
+                return self.send_json(
+                    {"id": start_job("transcribe",
+                                     str(E.resolve_media(src)))})
 
             if u.path == "/api/edit-new":
                 E = edit_mod()
@@ -868,7 +909,7 @@ class H(BaseHTTPRequestHandler):
                 name = data.get("name") or ""
                 if not (HERE / "edits" / f"{name}.json").exists():
                     return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
-                return self.send_json(start_job("edit", name))
+                return self.send_json({"id": start_job("edit", name)})
 
             if u.path == "/api/config":
                 # نسخة احتياطية قبل أي كتابة

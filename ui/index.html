@@ -17,6 +17,7 @@
     <button class="tab on" data-view="reels">ريلز من نص</button>
     <button class="tab" data-view="raw">فيديو خام</button>
     <button class="tab" data-view="cut">عزل الشخص</button>
+    <button class="tab" data-view="grab">استورد</button>
     <button class="tab" data-view="voice">صوت ← نص</button>
     <button class="tab" data-view="edit">المونتاج</button>
     <button class="tab" data-view="out">الناتج</button>
@@ -170,6 +171,63 @@
 </main>
 
 <!-- ================================================= الناتج -->
+<main id="v-grab" class="view" hidden>
+  <section class="pad">
+    <h2>استورد وحوّل</h2>
+    <p class="note">
+      شفت ريل شغّال على تيك توك أو إنستجرام وعايز تحلّله؟ حط اللينك.
+      الأداة تنزّله، وتحوّله لأي صيغة، وتوصّله لباقي الشاشات.
+    </p>
+
+    <label>لينك الفيديو
+      <div class="line">
+        <input id="gbUrl" placeholder="https://www.tiktok.com/@..." dir="ltr">
+        <button type="button" class="go" id="gbGet">نزّل</button>
+      </div>
+    </label>
+    <p class="note" style="margin-top:6px">
+      <label style="flex-direction:row; align-items:center; gap:6px">
+        <input type="checkbox" id="gbAudio"> الصوت بس (MP3)
+      </label>
+    </p>
+
+    <details style="margin-top:18px">
+      <summary>أو حوّل ملف عندك</summary>
+      <div class="line" style="margin-top:12px">
+        <input id="gbSrc" placeholder="مسار الملف">
+        <button type="button" class="mini" id="gbPick">اختار…</button>
+      </div>
+      <div class="line" style="margin-top:10px">
+        <select id="gbFmt" style="max-width:150px">
+          <option value="mp3">MP3 — صوت</option>
+          <option value="wav">WAV — صوت</option>
+          <option value="m4a">M4A — صوت</option>
+          <option value="mp4">MP4 — فيديو</option>
+          <option value="webm">WebM — فيديو</option>
+          <option value="gif">GIF</option>
+        </select>
+        <button type="button" class="mini" id="gbConv">حوّل</button>
+      </div>
+    </details>
+
+    <div id="gbOut" hidden style="margin-top:22px">
+      <div class="card" style="max-width:520px">
+        <div class="meta">
+          <div class="nm" id="gbName">—</div>
+          <div class="sub" id="gbInfo">—</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:14px; flex-wrap:wrap">
+        <button type="button" class="mini" id="gbToMp3">حوّله MP3</button>
+        <button type="button" class="mini" id="gbToVoice">فرّغ صوته</button>
+        <button type="button" class="go" id="gbToEdit">ضيفه للمونتاج</button>
+      </div>
+      <p class="note" style="margin-top:10px">الملف محفوظ في
+        <code>_drops/</code> وبيبان في لوحة «📁 الملفات».</p>
+    </div>
+  </section>
+</main>
+
 <main id="v-voice" class="view" hidden>
   <section class="pad">
     <h2>صوت ← نص</h2>
