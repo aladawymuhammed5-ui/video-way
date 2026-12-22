@@ -294,6 +294,20 @@ def probe(src):
     out = {"src": rel, "kind": "video"}
     if m.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"):
         out["kind"] = "image"
+        # الموبايل بيكتب الصورة أفقي ويحط اتجاهها في EXIF. المتصفح
+        # بيقلبها، وffprobe لأ — فلازم نقلب المقاس إحنا كمان، وإلا
+        # القص بيتحسب على مقاس مش اللي بيتعرض.
+        try:
+            from PIL import Image
+            with Image.open(m) as im:
+                w0, h0 = im.size
+                if (im.getexif() or {}).get(274, 1) in (5, 6, 7, 8):
+                    w0, h0 = h0, w0
+            out["srcW"], out["srcH"] = w0, h0
+            out["dur"] = 4.0
+            return out
+        except Exception:
+            pass
     elif m.suffix.lower() in (".mp3", ".wav", ".m4a", ".aac", ".ogg"):
         out["kind"] = "audio"
     try:
