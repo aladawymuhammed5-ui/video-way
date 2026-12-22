@@ -49,6 +49,13 @@
   .cap{position:absolute;text-align:center;color:var(--ink);
     text-shadow:0 10px 44px #000B;font-weight:700;white-space:pre-wrap}
   .cap em{font-style:normal;color:var(--accent)}
+  /* شريط ورا الكلمة المهمة — بيتفعّل لما الكليب يحدّد mark */
+  .cap.banded em{
+    color:#fff;background:var(--mark,#BE0019);
+    padding:.06em .28em;border-radius:.1em;
+    box-decoration-break:clone;-webkit-box-decoration-break:clone;
+  }
+  .cap .wd{display:inline-block}
 
   #safe{position:absolute;display:none;border:2px dashed #ED6F5C55}
 </style>
@@ -69,7 +76,7 @@ const NODES = new Map();          // clip id ← عناصر الـDOM بتاعت
 const AUD = [];                   // عناصر الصوت
 let PLAYING = false, RAF = 0, T0 = 0, CLOCK = 0;
 
-const SAFE_T = 220, SAFE_B = 420, PAD = 72;
+let SAFE_T = 220, SAFE_B = 420, PAD = 72;
 const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
 const lerp = (a,b,u) => a + (b-a)*u;
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
@@ -276,6 +283,30 @@ const BOXES = {
   dim:    {bg: 'rgba(0,0,0,.55)', fg: '#FFFFFF'},
 };
 
+/* box ممكن يبقى اسم من فوق أو لون مباشر زي #0A0A3A */
+function boxOf(v) {
+  if (!v) return null;
+  if (BOXES[v] !== undefined) return BOXES[v];
+  if (/^#|^rgb/.test(v)) return {bg: v, fg: '#FFFFFF'};
+  return null;
+}
+
+/* بيلف كل كلمة في span عشان تقدر تظهر واحدة واحدة.
+   الكلمة اللي جوه <em> بتفضل وحدة واحدة. */
+function wrapWords(html) {
+  const out = [];
+  // ترتيب مهم: الكلمة المهمة ومعاها علامة الترقيم اللي وراها، وبعدين
+  // أي كلام لاتيني متصل كوحدة واحدة — لو اتقسم، الـRTL بيقلب ترتيبه.
+  const re = /<em>.*?<\/em>[^\s<]*|<br>|[A-Za-z0-9][^\s<]*(?:\s+[A-Za-z0-9][^\s<]*)*|[^\s<]+/g;
+  let m;
+  while ((m = re.exec(html))) {
+    if (m[0] === '<br>') { out.push('<br>'); continue; }
+    const ltr = /^[A-Za-z0-9]/.test(m[0]) ? ' dir="ltr"' : '';
+    out.push(`<span class="wd"${ltr}>${m[0]}</span>`);
+  }
+  return out.join(' ');
+}
+
 function buildText(layer, c) {
   const el = document.createElement('div');
   el.className = 'cap';
@@ -288,7 +319,7 @@ function buildText(layer, c) {
   if (c.color)  el.style.color = c.color;
 
   // خلفية ورا النص — الكلام يفضل مقروء فوق أي لقطة
-  const box = BOXES[c.box] || null;
+  const box = boxOf(c.box);
   if (box) {
     el.style.background = box.bg;
     if (!c.color) el.style.color = box.fg;
@@ -300,8 +331,13 @@ function buildText(layer, c) {
     if ((c.align || 'center') === 'right') el.style.marginInlineStart = '0';
     if ((c.align || 'center') === 'left')  el.style.marginInlineEnd = '0';
   }
+  let inner = markup(c.text);
+  if (c.anim === 'words') inner = wrapWords(inner);
+  el.innerHTML = inner;
+  if (c.mark) { el.classList.add('banded'); el.style.setProperty('--mark', c.mark); }
   layer.appendChild(el);
   layer._el = el;
+  layer._words = c.anim === 'words' ? [...el.querySelectorAll('.wd')] : null;
 }
 
 // ---------------------------------------------------- الرسم
@@ -403,8 +439,19 @@ function render(t) {
       // الدخول: شكل الحركة بقى اختيار
       const u = ease(clamp((lt + trIn) / 0.36, 0, 1));
       const anim = c.anim || 'up';
+      if (anim === 'words' && n.layer._words) {
+        const wn = n.layer._words.length;
+        const span = +(c.animIn ?? 0.3);          // كل الكلمات في المدة دي
+        const step = span / Math.max(1, wn);
+        n.layer._words.forEach((el2, wi) => {
+          const u2 = clamp((lt - wi * step) / Math.max(0.06, step), 0, 1);
+          el2.style.opacity = u2;
+          el2.style.transform = `translateY(${lerp(10, 0, ease(u2))}px)`;
+        });
+      }
       let mv = '', sc = '';
-      if (anim === 'up')        mv = `translateY(${lerp(44, 0, u)}px)`;
+      if (anim === 'words')     mv = '';
+      else if (anim === 'up')   mv = `translateY(${lerp(44, 0, u)}px)`;
       else if (anim === 'down') mv = `translateY(${lerp(-44, 0, u)}px)`;
       else if (anim === 'side') mv = `translateX(${lerp(-90, 0, u)}px)`;
       else if (anim === 'pop')  sc = ` scale(${lerp(0.82, 1, u)})`;
@@ -419,6 +466,8 @@ async function load(doc) {
   stopAll();
   DOC = doc;
   W = doc.w || 1080; H = doc.h || 1920;
+  const sf = doc.safe || {};
+  SAFE_T = +sf.t || 220; SAFE_B = +sf.b || 420; PAD = +sf.pad || 72;
   document.documentElement.style.width = W + 'px';
   document.documentElement.style.height = H + 'px';
   safeBox.style.inset = `${SAFE_T}px ${PAD}px ${SAFE_B}px ${PAD}px`;
