@@ -507,6 +507,13 @@ function inspect() {
       الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length && !(c.camk || []).length
         ? ` الكليب ده عليه حركة كاميرا قديمة (${c.cam.length} نقطة) —
             وهي بتغلب الزووم والإزاحة لحد ما تحوّلها.` : ''}</div>`;
+    h += `<div class="fxbox"><b>عزل الشخص</b>
+      <div class="hint">بيطلّع نسخة من اللقطة فيها الشخص بس والخلفية
+        شفافة، وبيحطها على تراك فوق — <b>اللقطة الأصلية بتفضل زي ما هي</b>.
+        بياخد حوالي تلت طول اللقطة.</div>
+      <div class="row" style="margin-top:8px">
+        <button type="button" class="mini" id="cutOne">✂ اعزل الشخص</button>
+      </div></div>`;
     h += camRows(c);
     h += fxRows(c);
   } else if (tr.kind === 'sticker') {
@@ -582,6 +589,9 @@ function inspect() {
 
   const fxr = $('#fxReset');
   if (fxr) fxr.onclick = () => { delete c.fx; inspect(); reloadEngine(); queueSave(); };
+
+  const co = $('#cutOne');
+  if (co) co.onclick = () => cutoutClip(c, tr);
 
   camBind(c, tr);
 
@@ -1016,6 +1026,51 @@ async function beat() {
       : '';
   } catch (e) { /* مش مهم لو فشل */ }
 }
+
+/* عزل الشخص من لقطة ← تراك جديد فوقها فيه الشخص بس.
+   الأصلية ما بتتلمسش، فلو الناتج مش عاجبك امسح التراك وخلاص. */
+async function cutoutClip(c, tr) {
+  if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
+  const secs = Math.round(c.dur);
+  if (!confirm(`هعزل الشخص من ${secs} ثانية — بياخد حوالي ` +
+               `${Math.max(10, Math.round(secs / 3 * 10))} ثانية.\n` +
+               `اللقطة الأصلية هتفضل زي ما هي، والمعزول هينزل على تراك فوقها.`))
+    return;
+  try {
+    const j = await api('/api/cutout', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src: c.src, start: +c.in || 0, dur: c.dur})});
+    CUT_FOR = {t: c.t, dur: c.dur, after: tr.id};
+    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيعزل الشخص…');
+  } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
+}
+
+let CUT_FOR = null;
+
+/* الواجهة بتنادي عليها لما شغل العزل يخلص */
+window.vwCutoutDone = async function () {
+  if (!DOC || !CUT_FOR) return;
+  let r;
+  try { r = await api('/api/cutout-result'); }
+  catch (e) { return toast('العزل ما طلّعش ملف: ' + e.message, 6000); }
+
+  const n = DOC.tracks.filter(t => t.kind === 'video').length + 1;
+  const tr = {id: 'V' + n, kind: 'video', name: 'معزول ' + n, clips: []};
+  // التراك الجديد بعد تراك اللقطة عشان يترسم فوقها
+  const at = DOC.tracks.findIndex(t => t.id === CUT_FOR.after);
+  DOC.tracks.splice(at < 0 ? DOC.tracks.length : at + 1, 0, tr);
+
+  tr.clips.push({
+    id: 'cut_' + Math.random().toString(36).slice(2, 6),
+    src: r.src, _url: fileUrl(r.src),
+    t: CUT_FOR.t, dur: Math.min(CUT_FOR.dur, r.dur || CUT_FOR.dur),
+    in: 0, srcW: r.srcW, srcH: r.srcH, fit: 'contain', trans: 'fade',
+  });
+  CUT_FOR = null;
+  draw(); inspect(); reloadEngine(); queueSave();
+  toast('الشخص اتعزل ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
+        'عشان تشوف الفرق — دلوقتي هو واقف على خلفيته هو.', 9000);
+};
 
 // ------------------------------------------------------- مشروع جديد
 /* أي حاجة بتضيفها وانت مش فاتح مشروع بتعمل واحد لوحدها بدل ما توقف. */

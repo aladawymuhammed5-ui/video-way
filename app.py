@@ -454,6 +454,14 @@ def start_job(kind, target, extra=None):
         if extra and extra.get("audio"):
             cmd.append("--audio")
         total_hint = "تنزيل"
+    elif kind == "cutout":
+        e = extra or {}
+        cmd = [sys.executable, "-I", "-X", "utf8", "cutout.py", target,
+               "--start", str(e.get("start", 0)),
+               "--dur", str(e.get("dur", 5)),
+               "--width", str(e.get("width", 720)),
+               "--json", str(HERE / "_work" / "cutout.json")]
+        total_hint = "عزل"
     elif kind == "analyze":
         cmd = [sys.executable, "-I", "-X", "utf8", "analyze.py", target,
                "--sens", str((extra or {}).get("sens", 0.3)),
@@ -694,6 +702,13 @@ class H(BaseHTTPRequestHandler):
                     return self.send_error(404)
                 return self.send_file(f, no_store=True)
 
+            if p == "/api/cutout-result":
+                f = HERE / "_work" / "cutout.json"
+                if not f.exists():
+                    return self.send_json({"error": "مفيش عزل لسه"}, 404)
+                return self.send_json(
+                    json.loads(f.read_text(encoding="utf-8")))
+
             if p == "/api/analysis":
                 f = HERE / "_work" / "analyze.json"
                 if not f.exists():
@@ -894,6 +909,19 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json(
                         {"error": (r.stderr or r.stdout or "")[-300:]}, 500)
                 return self.send_json({"ok": True, "url": "/preview/index.html"})
+
+            if u.path == "/api/cutout":
+                E = edit_mod()
+                src = (str(data.get("src") or "")).strip()
+                m = E.resolve_media(src) if src else None
+                if not m:
+                    return self.send_json({"error": "مش لاقي اللقطة"}, 404)
+                (HERE / "_work").mkdir(exist_ok=True)
+                (HERE / "_work" / "cutout.json").unlink(missing_ok=True)
+                return self.send_json({"id": start_job("cutout", str(m), {
+                    "start": float(data.get("start") or 0),
+                    "dur": float(data.get("dur") or 5),
+                    "width": int(data.get("width") or 720)})})
 
             if u.path == "/api/analyze":
                 E = edit_mod()

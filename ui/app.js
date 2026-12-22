@@ -176,17 +176,18 @@ async function drawOutputs() {
 const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
                  matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
                  transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
-                 convert: 'بيحوّل', analyze: 'بيحلّل المونتاج' };
+                 convert: 'بيحوّل', analyze: 'بيحلّل المونتاج',
+                 cutout: 'بيعزل الشخص' };
 let VC = null;             // آخر تفريغ
 let GB = null;             // آخر ملف اتجاب أو اتحوّل
 
 /* التايم لاين بيبعت رقم الشغل هنا عشان نفس نافذة السجل تشتغل */
-window.watchJob = function (id) {
+window.watchJob = function (id, kind, title) {
   $('#overlay').hidden = false;
   $('#jobLog').textContent = '';
   $('#jobClose').disabled = true;
-  $('#jobTitle').textContent = 'بيرندر المونتاج…';
-  RENDER_KIND = 'edit';
+  $('#jobTitle').textContent = title || 'بيرندر المونتاج…';
+  RENDER_KIND = kind || 'edit';
   poll(id);
 };
 
@@ -264,13 +265,15 @@ function poll(id) {
           convert: 'الملف اتحوّل — تحت تقدر تضيفه للمونتاج.',
           transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
           analyze: 'التحليل خلص — الأرقام والصورة تحت.',
+          cutout: 'العزل خلص — نزل على تراك جديد فوق اللقطة الأصلية.',
         }[RENDER_KIND] ||
           'الملف في فولدر الناتج — افتح تبويب <b>الناتج</b> أو زرار ' +
           '<b>شوف الناتج</b> فوق.';
         now.innerHTML = `خلص في ${secs}ث. ` + where +
           (RENDER_KIND === 'reels' && made
             ? ` <span class="where">${made.trim()}</span>` : '');
-        if (RENDER_KIND === 'times') { fillTimes(); }
+        if (RENDER_KIND === 'cutout') { window.vwCutoutDone?.(); }
+        else if (RENDER_KIND === 'times') { fillTimes(); }
         else if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
         else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
         else if (RENDER_KIND === 'convert') { gbLoad('converted'); }
