@@ -319,6 +319,26 @@ def probe(src):
             capture_output=True, text=True)
         vals = [x for x in r.stdout.split() if x and x != "N/A"]
         nums = [float(x) for x in vals]
+        # فيديو الموبايل بيتخزّن أفقي والدوران في الميتاداتا. كروم
+        # بيقلبه، فلازم نقلب المقاس هنا كمان وإلا القص يطلع غلط.
+        rot = 0
+        try:
+            rr = subprocess.run(
+                ["ffprobe", "-v", "error", "-select_streams", "v:0",
+                 "-show_entries", "stream_side_data=rotation",
+                 "-show_entries", "stream_tags=rotate",
+                 "-of", "default=nw=1:nk=1", str(m)],
+                capture_output=True, text=True)
+            for line in rr.stdout.split():
+                try:
+                    rot = int(float(line))
+                    break
+                except ValueError:
+                    pass
+        except Exception:
+            rot = 0
+        if abs(rot) % 180 == 90 and len(nums) >= 2:
+            nums[0], nums[1] = nums[1], nums[0]
         if out["kind"] == "audio":
             out["dur"] = nums[-1] if nums else 5.0
         else:
