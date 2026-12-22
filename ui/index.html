@@ -218,12 +218,35 @@
         </div>
       </div>
       <div class="row" style="margin-top:14px; flex-wrap:wrap">
+        <button type="button" class="go" id="gbCuts">حلّل الكاتس</button>
         <button type="button" class="mini" id="gbToMp3">حوّله MP3</button>
         <button type="button" class="mini" id="gbToVoice">فرّغ صوته</button>
-        <button type="button" class="go" id="gbToEdit">ضيفه للمونتاج</button>
+        <button type="button" class="mini" id="gbToEdit">ضيفه للمونتاج</button>
+      </div>
+      <div class="line" style="margin-top:10px; align-items:center">
+        <label style="flex-direction:row; align-items:center; gap:8px;
+                      font-size:13px">
+          حساسية الكشف
+          <input type="range" id="gbSens" min="0.12" max="0.6" step="0.02"
+                 value="0.3" style="width:160px">
+          <span class="fxv" id="gbSensV">0.30</span>
+        </label>
+        <span class="note" style="margin:0">أقل = كاتس أكتر</span>
       </div>
       <p class="note" style="margin-top:10px">الملف محفوظ في
         <code>_drops/</code> وبيبان في لوحة «📁 الملفات».</p>
+
+      <div id="anOut" hidden style="margin-top:24px">
+        <h2 style="margin:0 0 10px">إيقاع المونتاج</h2>
+        <div class="row" id="anStats" style="flex-wrap:wrap; gap:10px"></div>
+        <p class="note" style="margin-top:12px">كل لقطة بفريم وطولها تحتها.
+          اللي عليه <b>~</b> غالبًا ترانزيشن مش قطع حاد.</p>
+        <a id="anSheetLink" target="_blank" rel="noopener">
+          <img id="anSheet" alt="كل اللقطات"
+               style="width:100%; max-width:980px; display:block;
+                      border:var(--bd); border-radius:10px; box-shadow:var(--sh)">
+        </a>
+      </div>
     </div>
   </section>
 </main>

@@ -131,7 +131,7 @@ async function drawOutputs() {
 const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
                  matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
                  transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
-                 convert: 'بيحوّل' };
+                 convert: 'بيحوّل', analyze: 'بيحلّل المونتاج' };
 let VC = null;             // آخر تفريغ
 let GB = null;             // آخر ملف اتجاب أو اتحوّل
 
@@ -218,6 +218,7 @@ function poll(id) {
           fetch: 'الملف نزل في <code>_drops/</code> — تحت تقدر تحوّله أو تضيفه للمونتاج.',
           convert: 'الملف اتحوّل — تحت تقدر تضيفه للمونتاج.',
           transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
+          analyze: 'التحليل خلص — الأرقام والصورة تحت.',
         }[RENDER_KIND] ||
           'الملف في فولدر الناتج — افتح تبويب <b>الناتج</b> أو زرار ' +
           '<b>شوف الناتج</b> فوق.';
@@ -227,6 +228,7 @@ function poll(id) {
         if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
         else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
         else if (RENDER_KIND === 'convert') { gbLoad('converted'); }
+        else if (RENDER_KIND === 'analyze') { anLoad(); }
         else {
           drawOutputs();
           if (RENDER_KIND === 'matte') drawCut();
@@ -411,6 +413,31 @@ function gbJob(kind, body, title) {
   }).then(j => poll(j.id));
 }
 
+/* نتيجة تحليل الكاتس — أرقام الإيقاع + الصورة اللي فيها كل اللقطات */
+async function anLoad() {
+  let r;
+  try { r = await api('/api/analysis'); }
+  catch (e) { return toast('التحليل ما طلعش: ' + e.message, 6000); }
+  const box = $('#anStats');
+  const cell = (big, small) =>
+    `<div class="card" style="padding:10px 14px; min-width:120px">
+       <div class="nm" style="font-size:19px">${big}</div>
+       <div class="sub">${small}</div></div>`;
+  box.innerHTML =
+    cell(r.cuts, `كات في ${r.seconds.toFixed(0)} ثانية`) +
+    cell(r.hard_cuts, 'منهم قطع حاد') +
+    cell(r.avg.toFixed(2) + 'ث', 'متوسط اللقطة') +
+    cell(r.min.toFixed(2) + 'ث', `أقصر لقطة · عند ${r.min_at.toFixed(1)}`) +
+    cell(r.max.toFixed(2) + 'ث', `أطول لقطة · عند ${r.max_at.toFixed(1)}`) +
+    cell(r.shots.length, 'لقطة');
+  if (r.sheet_url) {
+    $('#anSheet').src = r.sheet_url + '&v=' + Date.now();
+    $('#anSheetLink').href = r.sheet_url;
+  }
+  $('#anOut').hidden = false;
+  $('#anOut').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
 async function gbLoad(which) {
   try { gbShow(await api('/api/' + which)); }
   catch (e) { toast('ما طلعش ملف: ' + e.message, 6000); }
@@ -535,6 +562,22 @@ async function init() {
       .catch(e => errNear($('#gbConv'), 'ما بدأش: ' + e.message));
   };
   $('#gbConv').onclick = () => conv($('#gbFmt').value);
+  $('#gbSens').oninput = e =>
+    $('#gbSensV').textContent = (+e.target.value).toFixed(2);
+  $('#gbCuts').onclick = () => {
+    const src = ($('#gbSrc').value || '').trim();
+    if (!src) return errNear($('#gbCuts'), 'اختار فيديو الأول.');
+    $('#overlay').hidden = false;
+    $('#jobLog').textContent = '';
+    $('#jobClose').disabled = true;
+    $('#jobTitle').textContent = 'بيحلّل المونتاج…';
+    RENDER_KIND = 'analyze';
+    api('/api/analyze', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src, sens: +$('#gbSens').value})})
+      .then(j => poll(j.id))
+      .catch(e => errNear($('#gbCuts'), 'ما بدأش: ' + e.message));
+  };
   $('#gbToMp3').onclick = () => conv('mp3');
   $('#gbToVoice').onclick = () => {
     if (!GB) return;

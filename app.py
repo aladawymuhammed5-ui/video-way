@@ -46,7 +46,7 @@ PORT = 8760
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
                HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة",
-               HERE / "_drops"]
+               HERE / "_drops", HERE / "_shots"]
 
 # الملفات اللي بتتسحب على التايم لاين بتتحفظ هنا
 DROPS = HERE / "_drops"
@@ -454,6 +454,11 @@ def start_job(kind, target, extra=None):
         if extra and extra.get("audio"):
             cmd.append("--audio")
         total_hint = "تنزيل"
+    elif kind == "analyze":
+        cmd = [sys.executable, "-I", "-X", "utf8", "analyze.py", target,
+               "--sens", str((extra or {}).get("sens", 0.3)),
+               "--json", str(HERE / "_work" / "analyze.json")]
+        total_hint = "تحليل"
     elif kind == "convert":
         cmd = [sys.executable, "-I", "-X", "utf8", "convert.py", target,
                (extra or {}).get("fmt", "mp3"),
@@ -678,6 +683,21 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/presets":
                 return self.send_json(presets())
 
+            if p == "/api/analysis":
+                f = HERE / "_work" / "analyze.json"
+                if not f.exists():
+                    return self.send_json({"error": "مفيش تحليل لسه"}, 404)
+                j = json.loads(f.read_text(encoding="utf-8"))
+                if j.get("sheet"):
+                    j["sheet_url"] = ("/file?p="
+                                      + urllib.parse.quote(j["sheet"]))
+                for sh in j.get("shots", []):
+                    fr = (pathlib.Path(j["folder"])
+                          / f"shot{sh['n']:03d}.jpg")
+                    if fr.exists():
+                        sh["url"] = "/file?p=" + urllib.parse.quote(str(fr))
+                return self.send_json(j)
+
             if p in ("/api/fetched", "/api/converted"):
                 f = HERE / "_work" / (
                     "fetch.json" if p.endswith("fetched") else "convert.json")
@@ -848,6 +868,22 @@ class H(BaseHTTPRequestHandler):
                 (HERE / "_work" / "convert.json").unlink(missing_ok=True)
                 return self.send_json({"id": start_job("convert", str(m),
                                                  {"fmt": fmt})})
+
+            if u.path == "/api/analyze":
+                E = edit_mod()
+                src = (str(data.get("src") or "")).strip()
+                m = E.resolve_media(src) if src else None
+                if not m:
+                    return self.send_json({"error": "مش لاقي الفيديو"}, 404)
+                try:
+                    sens = float(data.get("sens") or 0.3)
+                except (TypeError, ValueError):
+                    sens = 0.3
+                sens = min(0.9, max(0.05, sens))
+                (HERE / "_work").mkdir(exist_ok=True)
+                (HERE / "_work" / "analyze.json").unlink(missing_ok=True)
+                return self.send_json({"id": start_job("analyze", str(m),
+                                                       {"sens": sens})})
 
             if u.path == "/api/transcribe":
                 src = (str(data.get("src") or "")).strip()
