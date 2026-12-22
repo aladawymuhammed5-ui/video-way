@@ -538,9 +538,15 @@ function inspect() {
       <div class="hint">بيطلّع نسخة من اللقطة فيها الشخص بس والخلفية
         شفافة، وبيحطها على تراك فوق — <b>اللقطة الأصلية بتفضل زي ما هي</b>.
         بياخد حوالي تلت طول اللقطة.</div>
-      <div class="row" style="margin-top:8px">
+      <div class="row" style="margin-top:8px; gap:6px; flex-wrap:wrap">
         <button type="button" class="mini" id="cutOne">✂ اعزل الشخص</button>
-      </div></div>`;
+        <button type="button" class="mini" id="pickOn">🔲 حدد العنصر</button>
+        <button type="button" class="go" id="cutObj">✂ اعزل العنصر</button>
+      </div>
+      <div class="hint" id="boxNote">${BOX
+        ? `العنصر محدّد: ${BOX.split(',').map(x => (+x).toFixed(2)).join(' · ')}`
+        : 'من غير تحديد بياخد العنصر الأبرز في الكادر.'}</div>
+      </div>`;
     h += camRows(c);
     h += gradeRows(c);
     h += fxRows(c);
@@ -642,6 +648,10 @@ function inspect() {
 
   const co = $('#cutOne');
   if (co) co.onclick = () => cutoutClip(c, tr);
+  const po = $('#pickOn');
+  if (po) po.onclick = pickMode;
+  const cob = $('#cutObj');
+  if (cob) cob.onclick = () => cutobjClip(c, tr);
 
   camBind(c, tr);
 
@@ -1096,6 +1106,63 @@ async function cutoutClip(c, tr) {
 }
 
 let CUT_FOR = null;
+let BOX = null;              // x,y,w,h بالكسور — العنصر اللي المستخدم حدده
+
+/* تحديد العنصر بالسحب على المعاينة نفسها */
+function bindPick() {
+  const wrap = $('#stageWrap'), lay = $('#pickLayer'), box = $('#pickBox');
+  if (!lay) return;
+  let a = null;
+  const at = e => {
+    const r = lay.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height];
+  };
+  lay.addEventListener('pointerdown', e => {
+    a = at(e); box.style.display = 'block';
+    lay.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  lay.addEventListener('pointermove', e => {
+    if (!a) return;
+    const b = at(e);
+    const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
+    const w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
+    box.style.left = x * 100 + '%';  box.style.top = y * 100 + '%';
+    box.style.width = w * 100 + '%'; box.style.height = h * 100 + '%';
+  });
+  lay.addEventListener('pointerup', e => {
+    if (!a) return;
+    const b = at(e);
+    const x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]);
+    const w = Math.abs(b[0] - a[0]), h = Math.abs(b[1] - a[1]);
+    a = null;
+    if (w < 0.04 || h < 0.04) { BOX = null; box.style.display = 'none'; }
+    else BOX = [x, y, w, h].map(v => v.toFixed(3)).join(',');
+    lay.hidden = true; wrap.classList.remove('picking');
+    inspect();
+    toast(BOX ? 'العنصر اتحدد — اضغط «اعزل العنصر».'
+              : 'التحديد اتلغى.', 5000);
+  });
+}
+
+function pickMode() {
+  const lay = $('#pickLayer');
+  lay.hidden = false;
+  $('#stageWrap').classList.add('picking');
+  toast('ارسم مستطيل حوالين العنصر اللي عايز تعزله.', 6000);
+}
+
+/* عزل العنصر البارز (أو اللي إنت حدّدته) ← تراك فوق اللقطة */
+async function cutobjClip(c, tr) {
+  if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
+  try {
+    const j = await api('/api/cutobj', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src: c.src, start: +c.in || 0, dur: c.dur,
+                            box: BOX, feather: 3})});
+    CUT_FOR = {t: c.t, dur: c.dur, after: tr.id};
+    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيعزل العنصر…');
+  } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
+}
 
 /* بعد ما التوحيد يخلص، المستند على القرص اتغيّر — نفتحه تاني */
 window.vwReopen = async function () {
@@ -1119,15 +1186,19 @@ window.vwCutoutDone = async function () {
   const at = DOC.tracks.findIndex(t => t.id === CUT_FOR.after);
   DOC.tracks.splice(at < 0 ? DOC.tracks.length : at + 1, 0, tr);
 
-  tr.clips.push({
+  const isImg = r.kind === 'image';
+  const c2 = {
     id: 'cut_' + Math.random().toString(36).slice(2, 6),
     src: r.src, _url: fileUrl(r.src),
-    t: CUT_FOR.t, dur: Math.min(CUT_FOR.dur, r.dur || CUT_FOR.dur),
-    in: 0, srcW: r.srcW, srcH: r.srcH, fit: 'contain', trans: 'fade',
-  });
+    t: CUT_FOR.t, dur: isImg ? CUT_FOR.dur
+                             : Math.min(CUT_FOR.dur, r.dur || CUT_FOR.dur),
+    srcW: r.srcW, srcH: r.srcH, fit: 'contain', trans: 'fade',
+  };
+  if (!isImg) c2.in = 0;
+  tr.clips.push(c2);
   CUT_FOR = null;
   draw(); inspect(); reloadEngine(); queueSave();
-  toast('الشخص اتعزل ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
+  toast('العزل خلص ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
         'عشان تشوف الفرق — دلوقتي هو واقف على خلفيته هو.', 9000);
 };
 
@@ -1232,6 +1303,7 @@ window.initTimeline = function () {
   bindLane();
   bindDrop();
   bindBin();
+  bindPick();
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;

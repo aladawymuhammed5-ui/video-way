@@ -280,3 +280,11 @@
 .fxbox .looks{display:flex; flex-wrap:wrap; gap:6px}
 .fxbox .looks .look{box-shadow:none; padding:4px 9px; font-size:12px}
 .fxbox .looks .look:hover{background:var(--coral)}
+
+/* تحديد العنصر بالسحب على المعاينة */
+#pickLayer{position:absolute; inset:0; z-index:5; cursor:crosshair;
+  background:rgba(10,10,58,.25)}
+#pickLayer[hidden]{display:none}
+#pickBox{position:absolute; border:2px dashed var(--coral);
+  background:rgba(237,111,92,.18); display:none}
+#stageWrap.picking{outline:3px solid var(--coral); outline-offset:-3px}

@@ -500,6 +500,17 @@ def start_job(kind, target, extra=None):
         cmd = [sys.executable, "-I", "-X", "utf8", "match.py", target,
                "--apply"]
         total_hint = "توحيد"
+    elif kind == "cutobj":
+        e = extra or {}
+        cmd = [sys.executable, "-I", "-X", "utf8", "cutobj.py", target,
+               "--start", str(e.get("start", 0)),
+               "--feather", str(e.get("feather", 3)),
+               "--json", str(HERE / "_work" / "cutout.json")]
+        if e.get("dur"):
+            cmd += ["--dur", str(e["dur"])]
+        if e.get("box"):
+            cmd += ["--box", e["box"]]
+        total_hint = "عزل عنصر"
     elif kind == "analyze":
         cmd = [sys.executable, "-I", "-X", "utf8", "analyze.py", target,
                "--sens", str((extra or {}).get("sens", 0.3)),
@@ -947,6 +958,23 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json(
                         {"error": (r.stderr or r.stdout or "")[-300:]}, 500)
                 return self.send_json({"ok": True, "url": "/preview/index.html"})
+
+            if u.path == "/api/cutobj":
+                E = edit_mod()
+                src = (str(data.get("src") or "")).strip()
+                m = E.resolve_media(src) if src else None
+                if not m:
+                    return self.send_json({"error": "مش لاقي اللقطة"}, 404)
+                box = data.get("box")
+                if box and not re.fullmatch(r"[\d.,]{5,40}", str(box)):
+                    box = None
+                (HERE / "_work").mkdir(exist_ok=True)
+                (HERE / "_work" / "cutout.json").unlink(missing_ok=True)
+                return self.send_json({"id": start_job("cutobj", str(m), {
+                    "start": float(data.get("start") or 0),
+                    "dur": float(data.get("dur") or 0) or None,
+                    "feather": float(data.get("feather") or 3),
+                    "box": box})})
 
             if u.path == "/api/cutout":
                 E = edit_mod()
