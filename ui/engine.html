@@ -175,24 +175,38 @@ function gradeFilter(c) {
   }
   const ex = +g.exposure || 1;
   const t = +g.temp || 0, ti = +g.tint || 0;
-  const r = ex * (1 + t * 0.30);
-  const gg = ex * (1 + ti * 0.30);
-  const b = ex * (1 - t * 0.30);
+  let r = 1 + t * 0.30, gg = 1 + ti * 0.30, b = 1 - t * 0.30;
+  // توازن اللون من غير ما يغيّر السطوع: بنقسم على كسب اللوما،
+  // وإلا الحرارة بتبوّظ نقط السواد والبياض اللي ظبطناها فوق.
+  const lg = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+  r = ex * r / lg; gg = ex * gg / lg; b = ex * b / lg;
   const lift = +g.lift || 0;
   const gam = +g.gamma || 1;
-  f.innerHTML =
+  // نقط السواد والبياض الأول: من غيرها اللقطات بتفضل مختلفة
+  // الكونتراست مهما ظبّطت المتوسط.
+  const bk = +g.black || 0, wh = (g.white == null ? 1 : +g.white);
+  const span = Math.max(0.05, wh - bk);
+  const lv = (bk !== 0 || wh !== 1)
+    ? `<feComponentTransfer>
+         <feFuncR type="linear" slope="${(1 / span).toFixed(4)}" intercept="${(-bk / span).toFixed(4)}"/>
+         <feFuncG type="linear" slope="${(1 / span).toFixed(4)}" intercept="${(-bk / span).toFixed(4)}"/>
+         <feFuncB type="linear" slope="${(1 / span).toFixed(4)}" intercept="${(-bk / span).toFixed(4)}"/>
+       </feComponentTransfer>` : '';
+  const gmf = gam !== 1
+    ? `<feComponentTransfer>
+         <feFuncR type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+         <feFuncG type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+         <feFuncB type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
+       </feComponentTransfer>`
+    : '';
+  // الترتيب: جاما ← نقط السواد والبياض ← توازن اللون.
+  // الجاما لازم تيجي الأول، وإلا بتزحزح الأطراف اللي ظبطناها.
+  f.innerHTML = gmf + lv +
     `<feColorMatrix type="matrix" values="
       ${r} 0 0 0 ${lift}
       0 ${gg} 0 0 ${lift}
       0 0 ${b} 0 ${lift}
-      0 0 0 1 0"/>` +
-    (gam !== 1
-      ? `<feComponentTransfer>
-           <feFuncR type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
-           <feFuncG type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
-           <feFuncB type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
-         </feComponentTransfer>`
-      : '');
+      0 0 0 1 0"/>`;
   return `url(#${id}) `;
 }
 

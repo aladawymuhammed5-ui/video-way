@@ -36,7 +36,7 @@ SAMPLES = 3            # فريمات لكل لقطة
 SIZE = 64              # بنصغّرها جدًا — إحنا عايزين المتوسط بس
 
 
-def means(path, start, dur):
+def means(path, start, dur, crop=None):
     """متوسط R G B للقطة. بيرجّع None لو مش قادر يقراها."""
     path = pathlib.Path(path)
     # الصورة الثابتة فريم واحد، و-ss عليها بيرجّع فاضي حتى بصفر
@@ -50,7 +50,8 @@ def means(path, start, dur):
         r = subprocess.run(
             ["ffmpeg", "-v", "error", *pre, "-i", str(path),
              "-map", "0:v:0", "-frames:v", "1",
-             "-vf", f"scale={SIZE}:{SIZE}",
+             "-vf", (f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]},"
+                     if crop else "") + f"scale={SIZE}:{SIZE}",
              "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
             capture_output=True)
         buf = r.stdout
@@ -61,6 +62,60 @@ def means(path, start, dur):
     if not vals:
         return None
     return [sum(v[j] for v in vals) / len(vals) for j in range(3)]
+
+
+def visible(c, W=1080, H=1920):
+    """الجزء اللي بيبان فعلاً من اللقطة بعد القص والزووم والإزاحة.
+    من غير ده بنقيس بكسلات المتفرّج مش شايفها، والنتيجة بتطلع غلط."""
+    sw, sh = float(c.get("srcW") or W), float(c.get("srcH") or H)
+    r = str(c.get("ratio") or "").split(":")
+    bw, bh, bx, by = sw, sh, 0.0, 0.0
+    if len(r) == 2 and r[0].isdigit() and r[1].isdigit():
+        want = int(r[0]) / int(r[1])
+        if sw / sh > want:
+            bw = sh * want
+            bx = (sw - bw) / 2
+        else:
+            bh = sw / want
+            by = (sh - bh) / 2
+    # الزووم: نقيس عند نص الحركة
+    ks = [k.get("zoom", 1) for k in (c.get("camk") or [])] or [c.get("zoom", 1)]
+    zoom = sum(float(z) for z in ks) / len(ks)
+    pan = (c.get("camk") or [{}])[0].get("panX", c.get("panX", 0)) or 0
+    pick = min if (c.get("fit") == "contain") else max
+    k = pick(W / bw, H / bh) * max(0.05, float(zoom))
+    vw, vh = W / k, H / k
+    cx = bx + bw / 2 - float(pan) * W / k
+    cy = by + bh / 2
+    x = max(0, min(sw - vw, cx - vw / 2))
+    y = max(0, min(sh - vh, cy - vh / 2))
+    return int(max(2, min(sw, vw))), int(max(2, min(sh, vh))), int(x), int(y)
+
+
+def levels(path, start, dur, crop=None):
+    """نقطة السواد والبياض الحقيقية — مئين ١ و٩٩ من التدرّج الرمادي.
+    دي اللي بتخلي لقطة سوادها عميق وجنبها سوادها لبني."""
+    path = pathlib.Path(path)
+    still = path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".bmp")
+    buf = b""
+    for i in range(1 if still else SAMPLES):
+        pre = []
+        if not still:
+            at = start + dur * (i + 0.5) / SAMPLES
+            pre = ["-ss", f"{at:.3f}"]
+        r = subprocess.run(
+            ["ffmpeg", "-v", "error", *pre, "-i", str(path),
+             "-map", "0:v:0", "-frames:v", "1",
+             "-vf", (f"crop={crop[0]}:{crop[1]}:{crop[2]}:{crop[3]},"
+                     if crop else "") + "scale=96:96",
+             "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True)
+        buf += r.stdout
+    if not buf:
+        return None
+    b2 = sorted(buf)
+    n = len(b2)
+    return (b2[int(n * 0.01)] / 255, b2[n // 2] / 255,
+            b2[int(n * 0.99)] / 255)
 
 
 def luma(rgb):
@@ -78,36 +133,86 @@ def analyse(doc, target=None, quiet=False):
             m = E.resolve_media(c["src"])
             if not m:
                 continue
-            rgb = means(m, float(c.get("in", 0) or 0), float(c["dur"]))
+            cr = visible(c, doc.get("w", 1080), doc.get("h", 1920))
+            rgb = means(m, float(c.get("in", 0) or 0), float(c["dur"]), cr)
             if not rgb:
                 continue
-            shots.append((c, rgb))
+            lv = levels(m, float(c.get("in", 0) or 0), float(c["dur"]), cr)
+            shots.append((c, rgb, lv))
             if not quiet:
                 print(f"   {c['id']:10} سطوع {luma(rgb):.3f} "
-                      f"أحمر/أزرق {rgb[0] / max(1e-6, rgb[2]):.3f}", flush=True)
+                      f"أحمر/أزرق {rgb[0] / max(1e-6, rgb[2]):.3f}"
+                      + (f" · أسود {lv[0]:.3f} وسط {lv[1]:.3f} "
+                         f"أبيض {lv[2]:.3f}" if lv else ""),
+                      flush=True)
     if not shots:
         raise SystemExit("مفيش لقطات أقدر أقيسها.")
 
-    L = [luma(r) for _, r in shots]
-    RB = [r[0] / max(1e-6, r[2]) for _, r in shots]
-    GL = [r[1] / max(1e-6, luma(r)) for _, r in shots]
+    L = [luma(r) for _, r, _l in shots]
+    RB = [r[0] / max(1e-6, r[2]) for _, r, _l in shots]
+    GL = [r[1] / max(1e-6, luma(r)) for _, r, _l in shots]
     tL = float(target) if target else statistics.median(L)
     tRB = statistics.median(RB)
     tGL = statistics.median(GL)
 
+    # الهدف للسواد والبياض: أعمق سواد وأفتح بياض موجودين فعلاً،
+    # عشان ما نكسرش تفاصيل في لقطة عشان لقطة تانية
+    bs = [l[0] for _, _, l in shots if l]
+    ms = [l[1] for _, _, l in shots if l]
+    ws = [l[2] for _, _, l in shots if l]
+    tB = statistics.median(bs) if bs else 0.0
+    tM = statistics.median(ms) if ms else 0.5
+    tW = statistics.median(ws) if ws else 1.0
+
     out = []
-    for c, rgb in shots:
-        # تعريض: نقرّب السطوع من الهدف، بحدود عشان مفيش لقطة تتحرق
-        ex = max(0.80, min(1.25, tL / max(1e-6, luma(rgb))))
+    for c, rgb, lv in shots:
         # حرارة: نسبة الأحمر للأزرق. سالب = نبرّدها
         rb = rgb[0] / max(1e-6, rgb[2])
         temp = max(-0.6, min(0.6, (tRB / rb - 1) / 0.6))
         gl = rgb[1] / max(1e-6, luma(rgb))
         tint = max(-0.4, min(0.4, (tGL / max(1e-6, gl) - 1) / 0.6))
-        g = {"exposure": round(ex, 3), "temp": round(temp, 3),
-             "tint": round(tint, 3), "lift": 0, "gamma": 1}
+        g = {"temp": round(temp, 3), "tint": round(tint, 3),
+             "lift": 0, "gamma": 1}
+
+        if lv:
+            # الفلتر بيعمل: out = (in - black) / (white - black)
+            # عايزين b0 تروح tB و w0 تروح tW، فالحل:
+            #   white - black = (w0-b0)/(tW-tB)
+            #   black = b0 - tB*(white-black)
+            # من غير أي قصقصة، وإلا المعادلة تتكسر والنتيجة تبقى
+            # أوحش من غير تدريج أصلاً.
+            b0, m0, w0 = lv
+            # الجاما بتتحط الأول، فنحلّها عشان الوسط يقع في مكانه
+            # بعد المدّ. بحث بسيط — مفيش حل مباشر للمعادلة دي.
+            R = (tM - tB) / max(1e-6, tW - tB)
+            lo, hi = 0.45, 2.2
+
+            def ratio(gm):
+                e = 1.0 / gm
+                bb, mm, ww = b0 ** e, m0 ** e, w0 ** e
+                return (mm - bb) / max(1e-6, ww - bb)
+
+            for _ in range(40):
+                mid = (lo + hi) / 2
+                if ratio(mid) < R:
+                    lo = mid
+                else:
+                    hi = mid
+            gam = round((lo + hi) / 2, 3)
+            e = 1.0 / gam
+            bb, ww = b0 ** e, w0 ** e
+            width = max(0.02, ww - bb) / max(0.05, tW - tB)
+            black = bb - tB * width
+            g["gamma"] = gam
+            g["black"] = round(black, 4)
+            g["white"] = round(black + width, 4)
+            g["exposure"] = 1
+        else:
+            g["exposure"] = round(
+                max(0.80, min(1.25, tL / max(1e-6, luma(rgb)))), 3)
         out.append((c, g))
-    return out, {"luma": round(tL, 3), "rb": round(tRB, 3)}
+    return out, {"luma": round(tL, 3), "rb": round(tRB, 3),
+                 "black": round(tB, 3), "white": round(tW, 3)}
 
 
 def main():
@@ -126,7 +231,9 @@ def main():
     print()
     for c, g in res:
         print(f"  {c['id']:10} تعريض {g['exposure']:.3f} · "
-              f"حرارة {g['temp']:+.3f} · صبغة {g['tint']:+.3f}")
+              f"حرارة {g['temp']:+.3f} · صبغة {g['tint']:+.3f}"
+              + (f" · أسود {g['black']:+.3f} أبيض {g['white']:.3f} "
+                 f"جاما {g['gamma']:.2f}" if "black" in g else ""))
     if a.apply:
         for c, g in res:
             c["grade"] = g
