@@ -567,6 +567,14 @@ function inspect() {
         <button type="button" class="go" id="cutObj">✂ اعزل العنصر</button>
         <button type="button" class="mini" id="bgBlur">🌫 موّه الخلفية</button>
       </div>
+      <div class="row" style="margin-top:6px">
+        <button type="button" class="go" id="splitBg"
+                style="width:100%">🎭 افصل الشخص عن الخلفية</button>
+      </div>
+      <div class="hint">«افصل» بينسخ اللقطة: النسخة الفوقانية بتتعزل
+        فيبقى فيها الشخص بس، والتحتانية تفضل خلفية. بعدها كل واحدة
+        ليها سلايدرات تدريج لوحدها — تغمّق الخلفية من غير ما تغمّق
+        الراجل.</div>
       <div class="hint" id="boxNote">${BOX
         ? `العنصر محدّد: ${BOX.split(',').map(x => (+x).toFixed(2)).join(' · ')}`
         : 'من غير تحديد بياخد العنصر الأبرز في الكادر.'}</div>
@@ -714,6 +722,8 @@ function inspect() {
   if (cob) cob.onclick = () => cutobjClip(c, tr);
   const bb = $('#bgBlur');
   if (bb) bb.onclick = () => blurBehind(c, tr);
+  const sb = $('#splitBg');
+  if (sb) sb.onclick = () => splitPerson(c, tr);
 
   const db = $('#insp [data-k=drawBoil]');
   if (db) db.oninput = () => {
@@ -1209,6 +1219,25 @@ async function blurBehind(c, tr) {
   } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
 }
 
+/* فصل الشخص عن الخلفية: نسخة فوق فيها الشخص معزول، والأصلية تحت
+   بتبقى خلفية. ده اللي بيخلي التدريج يشتغل على الاتنين كل واحد
+   لوحده — تغمّق الخلفية والشخص يفضل مولّع. */
+async function splitPerson(c, tr) {
+  if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
+  const secs = Math.round(c.dur);
+  if (!confirm(`هفصل الشخص عن الخلفية في ${secs} ثانية.\n` +
+               `بياخد حوالي ${Math.max(10, secs * 8)} ثانية.\n\n` +
+               `بعدها هتلاقي تراكين: الشخص فوق والخلفية تحت، ` +
+               `وكل واحد ليه تدريج لوحده.`)) return;
+  try {
+    const j = await api('/api/cutout', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src: c.src, start: +c.in || 0, dur: c.dur})});
+    CUT_FOR = {t: c.t, dur: c.dur, after: tr.id, split: c.id};
+    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيفصل الشخص…');
+  } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
+}
+
 async function cutoutClip(c, tr) {
   if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
   const secs = Math.round(c.dur);
@@ -1316,6 +1345,25 @@ window.vwCutoutDone = async function () {
   };
   if (!isImg) c2.in = 0;
   tr.clips.push(c2);
+  if (CUT_FOR.split) {
+    // الخلفية بتاخد اللوك الداكن، والشخص بيفضل من غير تدريج —
+    // فتقدر تغمّق ورا الراجل من غير ما تغمّقه هو.
+    const h = findClip(CUT_FOR.split);
+    if (h) {
+      c2.fit = 'cover';
+      const g = Object.assign({}, h.c.grade || {});
+      // الشخص محمي فوق، فنقدر نضرب على الخلفية أقوى من اللوك
+      // العام من غير ما الراجل يضيع.
+      g.gamma = +((g.gamma ?? 1) * 0.55).toFixed(3);
+      g.sat   = +((g.sat ?? 1) * 0.6).toFixed(3);
+      g.temp  = +((g.temp ?? 0) - 0.18).toFixed(3);
+      g.outWhite = 0.82;
+      h.c.grade = g;
+      tr.name = 'الشخص';
+      const ot = DOC.tracks.find(t => t.id === CUT_FOR.after);
+      if (ot) ot.name = 'الخلفية';
+    }
+  }
   if (CUT_FOR.blur) {
     // اللقطة الأصلية تحت بتتموّه — الشخص فوقها فاضل واضح
     const h = findClip(CUT_FOR.blur);
@@ -1324,10 +1372,14 @@ window.vwCutoutDone = async function () {
       c2.fit = 'cover';
     }
   }
+  const wasSplit = !!CUT_FOR.split;
   CUT_FOR = null;
   draw(); inspect(); reloadEngine(); queueSave();
-  toast('العزل خلص ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
-        'عشان تشوف الفرق — دلوقتي هو واقف على خلفيته هو.', 9000);
+  toast(wasSplit
+    ? 'اتفصل. الخلفية اتغمّقت والشخص زي ما هو. اضغط على أي واحد ' +
+      'فيهم وظبّط التدريج بتاعه لوحده.'
+    : 'العزل خلص ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
+      'عشان تشوف الفرق — دلوقتي هو واقف على خلفيته هو.', 9000);
 };
 
 // ------------------------------------------------------- مشروع جديد
