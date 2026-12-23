@@ -424,7 +424,11 @@ const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1,
                 outBlack: 0, outWhite: 1};
 
 /* لوك «فيلم»: أسود مرفوع وأبيض مقفول ودفا — مقيس من ريل شغّال */
-const FILM = {outBlack: 0.06, outWhite: 0.845, temp: 0.12, tint: 0};
+const FILM = {outBlack: 0.045, outWhite: 0.855, temp: 0.12, tint: 0};
+/* داكن سينمائي — مقيس من ريل تيك توك: أسود مقصوص، نص داكن،
+   ميل أخضر خفيف، تشبّع واطي */
+const NOIR = {outBlack: 0, outWhite: 0.95, gamma: 0.78, temp: -0.06,
+              tint: 0.07};
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
@@ -445,6 +449,7 @@ function gradeRows(c) {
     <div class="row" style="margin-top:8px; gap:6px">
       <button type="button" class="mini" id="grReset">صفّر</button>
       <button type="button" class="mini" id="grFilm">🎞 لوك فيلم</button>
+      <button type="button" class="mini" id="grNoir">🌑 داكن سينمائي</button>
       <button type="button" class="go" id="grMatch">🎨 وحّد اللقطات</button>
     </div>
     <div class="hint">«وحّد اللقطات» بيقيس كل لقطة ويقرّبها من المتوسط —
@@ -503,8 +508,8 @@ function inspect() {
       [['center','نص'],['right','يمين'],['left','شمال']].map(([v,n]) =>
         `<option value="${v}"${(c.align||'center')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الخلفية', `<select data-k="box">${
-      [['','من غير'],['dim','تغميق'],['ink','غامق'],['coral','مرجاني'],
-       ['cream','كريمي']].map(([v,n]) =>
+      [['','من غير'],['dim','تغميق'],['glass','زجاج'],['ink','غامق'],
+       ['coral','مرجاني'],['cream','كريمي']].map(([v,n]) =>
         `<option value="${v}"${(c.box||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الحركة', `<select data-k="anim">${
       [['up','من تحت'],['down','من فوق'],['side','من الجنب'],
@@ -519,6 +524,7 @@ function inspect() {
        ['#ED6F5C','مرجاني'],['#FFFFFF','أبيض']].map(([v,n]) =>
         `<option value="${v}"${(c.color||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('تباعد السطور', num('lh', c.lh ?? 1.34, '0.02'));
+    h += row('غليان الرسمة', num('drawBoil', (c.draw||{}).boil ?? 0, '1'));
     h += row('رسمة باليد', `<select data-k="drawKind">${
       [['','من غير'],['circle','دايرة'],['underline','خط تحت']].map(([v,n]) =>
         `<option value="${v}"${((c.draw||{}).kind||'')===v?' selected':''}>${n}</option>`
@@ -536,7 +542,7 @@ function inspect() {
         `<option value="${v}"${(c.fit||'cover')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الانتقال', `<select data-k="trans">${
       [['fade','تلاشي'],['whip','سحب'],['pop','نطّة'],['slide','زحلقة'],
-       ['zoom','زووم'],['blur','بلور']].map(([v,n]) =>
+       ['zoom','زووم'],['blur','بلور'],['punch','اختراق']].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'fade')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('طول الانتقال', num('transIn', c.transIn ?? 0.22, '0.02'));
     h += row('النسبة', `<select data-k="ratio">${
@@ -619,6 +625,20 @@ function inspect() {
     if (!Object.keys(c.grade).length) delete c.grade;
     patchClip(c); queueSave();
   }));
+  const applyLookAll = (look, name) => {
+    for (const tr2 of DOC.tracks) {
+      if (tr2.kind !== 'video') continue;
+      for (const x of tr2.clips) {
+        if (x.nograde) continue;
+        x.grade = Object.assign({}, x.grade || {}, look);
+      }
+    }
+    inspect(); reloadEngine(); queueSave();
+    toast(name + ' على كل اللقطات.', 6000);
+  };
+  const grn = $('#grNoir');
+  if (grn) grn.onclick = () => applyLookAll(NOIR, 'داكن سينمائي');
+
   const grf = $('#grFilm');
   if (grf) grf.onclick = () => {
     for (const tr2 of DOC.tracks) {
@@ -684,6 +704,14 @@ function inspect() {
   if (cob) cob.onclick = () => cutobjClip(c, tr);
   const bb = $('#bgBlur');
   if (bb) bb.onclick = () => blurBehind(c, tr);
+
+  const db = $('#insp [data-k=drawBoil]');
+  if (db) db.oninput = () => {
+    if (!c.draw) return;
+    const v = parseFloat(db.value) || 0;
+    if (v) c.draw.boil = v; else delete c.draw.boil;
+    reloadEngine(); queueSave();
+  };
 
   const dk = $('#insp [data-k=drawKind]');
   if (dk) dk.onchange = () => {

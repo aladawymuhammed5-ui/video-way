@@ -357,6 +357,7 @@ function fxFilter(c, blur) {
 
 const BOXES = {
   none:   null,
+  glass:  {bg: 'rgba(255,255,255,.12)', fg: '#FFFFFF', glass: true},
   ink:    {bg: 'var(--ground)', fg: 'var(--ink)'},
   coral:  {bg: 'var(--accent)', fg: '#1F1E1D'},
   cream:  {bg: '#FAF7EF',       fg: '#1F1E1D'},
@@ -405,6 +406,14 @@ function buildText(layer, c) {
     if (!c.color) el.style.color = box.fg;
     el.style.padding = (c.pad ?? 18) + 'px ' + ((c.pad ?? 18) + 8) + 'px';
     el.style.borderRadius = (c.radius ?? 14) + 'px';
+    if (box.glass) {
+      // زجاج: بيضبّب اللي وراه وبيسيب حرف فاتح — بيشتغل في كروم
+      // يعني في المعاينة وفي الرندر زي بعض.
+      el.style.backdropFilter = 'blur(14px) saturate(1.2)';
+      el.style.webkitBackdropFilter = 'blur(14px) saturate(1.2)';
+      el.style.border = '1.5px solid rgba(255,255,255,.45)';
+      el.style.boxShadow = '0 8px 40px rgba(0,0,0,.35)';
+    }
     el.style.display = 'inline-block';
     el.style.width = 'fit-content';
     el.style.marginInline = 'auto';
@@ -430,20 +439,29 @@ function buildText(layer, c) {
 }
 
 /* مسار الرسمة: دايرة مرسومة باليد (مش دايرة مثالية) أو خط تحت */
-function drawPath(kind, w, h) {
+/* رقم شبه عشوائي ثابت — نفس الفريم بيدي نفس الرعشة في المعاينة
+   وفي الرندر، وإلا الرسمة هتهتز بشكل مختلف كل مرة. */
+function wobble(seed) {
+  const x = Math.sin(seed * 127.1) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
+function drawPath(kind, w, h, seed) {
+  const j = seed === undefined ? 0 : 1;
+  const W2 = n => n + (j ? wobble(seed + n) * h * 0.018 : 0);
   if (kind === 'underline') {
-    return `M ${w * 0.02} ${h * 0.92} C ${w * 0.3} ${h * 1.02}, ` +
-           `${w * 0.7} ${h * 0.84}, ${w * 0.99} ${h * 0.95}`;
+    return `M ${W2(w * 0.02)} ${W2(h * 0.92)} C ${W2(w * 0.3)} ${W2(h * 1.02)}, ` +
+           `${W2(w * 0.7)} ${W2(h * 0.84)}, ${W2(w * 0.99)} ${W2(h * 0.95)}`;
   }
   // دايرة بإيد مرتعشة شوية — بتلف لفة وشوية
   const cx = w / 2, cy = h / 2, rx = w * 0.56, ry = h * 0.78;
-  return `M ${cx + rx * 0.9} ${cy - ry * 0.25} ` +
-         `C ${cx + rx} ${cy + ry * 0.7}, ${cx + rx * 0.2} ${cy + ry}, ` +
-         `${cx - rx * 0.5} ${cy + ry * 0.75} ` +
-         `C ${cx - rx * 1.05} ${cy + ry * 0.4}, ${cx - rx} ${cy - ry * 0.6}, ` +
-         `${cx - rx * 0.25} ${cy - ry * 0.9} ` +
-         `C ${cx + rx * 0.5} ${cy - ry * 1.05}, ${cx + rx * 1.02} ${cy - ry * 0.7}, ` +
-         `${cx + rx * 0.98} ${cy + ry * 0.05}`;
+  return `M ${W2(cx + rx * 0.9)} ${W2(cy - ry * 0.25)} ` +
+         `C ${W2(cx + rx)} ${W2(cy + ry * 0.7)}, ${W2(cx + rx * 0.2)} ${W2(cy + ry)}, ` +
+         `${W2(cx - rx * 0.5)} ${W2(cy + ry * 0.75)} ` +
+         `C ${W2(cx - rx * 1.05)} ${W2(cy + ry * 0.4)}, ${W2(cx - rx)} ${W2(cy - ry * 0.6)}, ` +
+         `${W2(cx - rx * 0.25)} ${W2(cy - ry * 0.9)} ` +
+         `C ${W2(cx + rx * 0.5)} ${W2(cy - ry * 1.05)}, ${W2(cx + rx * 1.02)} ${W2(cy - ry * 0.7)}, ` +
+         `${W2(cx + rx * 0.98)} ${W2(cy + ry * 0.05)}`;
 }
 
 // ---------------------------------------------------- الرسم
@@ -481,6 +499,7 @@ function render(t) {
       if (kind === 'slide'){ dx = lerp(-140, 0, u); }
       if (kind === 'zoom') { sc = lerp(1.25, 1, u); }
       if (kind === 'blur') { bl = lerp(22, 0, u); }
+      if (kind === 'punch'){ sc = lerp(1.6, 1, u); bl = lerp(10, 0, u); }
     } else if (t > t1 - trIn) {
       const u = ease((t - (t1 - trIn)) / trIn);
       op = 1 - u;
@@ -488,6 +507,7 @@ function render(t) {
       if (kind === 'slide'){ dx = lerp(0, 140, u); }
       if (kind === 'zoom') { sc = lerp(1, 1.18, u); }
       if (kind === 'blur') { bl = lerp(0, 22, u); }
+      if (kind === 'punch'){ sc = lerp(1, 1.3, u); }
     }
     n.layer.style.opacity = op;
     n.layer.style.transform = `translateX(${dx}px) scale(${sc})`;
@@ -570,7 +590,11 @@ function render(t) {
         svg.setAttribute('height', bh);
         svg.style.left = (el2.offsetLeft - pad) + 'px';
         svg.style.top = (el2.offsetTop - pad) + 'px';
-        path.setAttribute('d', drawPath(c.draw.kind || 'circle', bw, bh));
+        // الغليان: المسار بيتعاد رسمه كذا مرة في الثانية برعشة
+        // مختلفة — ده اللي بيخلي الرسمة عايشة زي الكارتون المرسوم.
+        const bz = +(c.draw.boil || 0);
+        const seed = bz ? Math.floor(lt * bz) * 7.13 : undefined;
+        path.setAttribute('d', drawPath(c.draw.kind || 'circle', bw, bh, seed));
         path.setAttribute('stroke', c.draw.color || '#BE0019');
         path.setAttribute('stroke-width', c.draw.width || 9);
         const len = path.getTotalLength ? path.getTotalLength() : 1000;
