@@ -418,17 +418,17 @@ function camBind(c, tr) {
 }
 
 const GR = {exposure: 'التعريض', temp: 'الحرارة', tint: 'الصبغة',
-            lift: 'رفع الظلال', gamma: 'جاما',
+            lift: 'رفع الظلال', gamma: 'جاما', sat: 'التشبّع',
             outBlack: 'أسود مرفوع', outWhite: 'أبيض مقفول'};
 const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1,
-                outBlack: 0, outWhite: 1};
+                sat: 1, outBlack: 0, outWhite: 1};
 
 /* لوك «فيلم»: أسود مرفوع وأبيض مقفول ودفا — مقيس من ريل شغّال */
 const FILM = {outBlack: 0.045, outWhite: 0.855, temp: 0.12, tint: 0};
 /* داكن سينمائي — مقيس من ريل تيك توك: أسود مقصوص، نص داكن،
    ميل أخضر خفيف، تشبّع واطي */
-const NOIR = {outBlack: 0, outWhite: 0.95, gamma: 0.78, temp: -0.06,
-              tint: 0.07};
+const NOIR = {outBlack: 0, outWhite: 0.95, sat: 0.72,
+              _gammaMul: 0.72, _tempAdd: -0.20, _tintAdd: 0.07};
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
@@ -444,6 +444,7 @@ function gradeRows(c) {
     ${sl('tint',     g.tint     ?? 0, -0.4, 0.4, 0.01)}
     ${sl('lift',     g.lift     ?? 0, -0.1, 0.2, 0.005)}
     ${sl('gamma',    g.gamma    ?? 1, 0.6, 1.6, 0.01)}
+    ${sl('sat',      g.sat      ?? 1, 0, 1.8, 0.02)}
     ${sl('outBlack', g.outBlack ?? 0, 0, 0.18, 0.005)}
     ${sl('outWhite', g.outWhite ?? 1, 0.72, 1, 0.005)}
     <div class="row" style="margin-top:8px; gap:6px">
@@ -630,7 +631,16 @@ function inspect() {
       if (tr2.kind !== 'video') continue;
       for (const x of tr2.clips) {
         if (x.nograde) continue;
-        x.grade = Object.assign({}, x.grade || {}, look);
+        const g = Object.assign({}, x.grade || {});
+        // اللوك بيعدّل على التوحيد مش بيمسحه: الجاما المقيسة
+        // بتتضرب والحرارة بتتزحلق، فاللقطات تفضل على بعض.
+        for (const [k, v] of Object.entries(look)) {
+          if (k === '_gammaMul') g.gamma = +((g.gamma ?? 1) * v).toFixed(3);
+          else if (k === '_tempAdd') g.temp = +((g.temp ?? 0) + v).toFixed(3);
+          else if (k === '_tintAdd') g.tint = +((g.tint ?? 0) + v).toFixed(3);
+          else g[k] = v;
+        }
+        x.grade = g;
       }
     }
     inspect(); reloadEngine(); queueSave();

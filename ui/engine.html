@@ -212,14 +212,19 @@ function gradeFilter(c) {
          <feFuncG type="linear" slope="${(ow - ob).toFixed(4)}" intercept="${ob.toFixed(4)}"/>
          <feFuncB type="linear" slope="${(ow - ob).toFixed(4)}" intercept="${ob.toFixed(4)}"/>
        </feComponentTransfer>` : '';
-  // الترتيب: جاما ← نقط السواد والبياض ← توازن اللون ← نقط الإخراج.
-  // الجاما لازم تيجي الأول، وإلا بتزحزح الأطراف اللي ظبطناها.
+  // التشبّع: بيتحط بعد توازن اللون وقبل نقط الإخراج. قصّ الأسود
+  // بيرفع التشبّع المحسوس، فاللوك الداكن محتاج يرجّعه تاني.
+  const sat = (g.sat == null ? 1 : +g.sat);
+  const satf = sat !== 1
+    ? `<feColorMatrix type="saturate" values="${sat.toFixed(3)}"/>` : '';
+  // الترتيب: جاما ← نقط السواد والبياض ← توازن اللون ← تشبّع ←
+  // نقط الإخراج. الجاما لازم تيجي الأول، وإلا بتزحزح الأطراف.
   f.innerHTML = gmf + lv +
     `<feColorMatrix type="matrix" values="
       ${r} 0 0 0 ${lift}
       0 ${gg} 0 0 ${lift}
       0 0 ${b} 0 ${lift}
-      0 0 0 1 0"/>` + outLv;
+      0 0 0 1 0"/>` + satf + outLv;
   return `url(#${id}) `;
 }
 
