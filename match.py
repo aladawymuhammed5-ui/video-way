@@ -168,7 +168,7 @@ def analyse(doc, target=None, quiet=False):
     for c, rgb, lv in shots:
         # حرارة: نسبة الأحمر للأزرق. سالب = نبرّدها
         rb = rgb[0] / max(1e-6, rgb[2])
-        temp = max(-0.6, min(0.6, (tRB / rb - 1) / 0.6))
+        temp = max(-0.25, min(0.25, (tRB / rb - 1) / 0.6))
         gl = rgb[1] / max(1e-6, luma(rgb))
         tint = max(-0.4, min(0.4, (tGL / max(1e-6, gl) - 1) / 0.6))
         g = {"temp": round(temp, 3), "tint": round(tint, 3),
@@ -236,7 +236,11 @@ def main():
                  f"جاما {g['gamma']:.2f}" if "black" in g else ""))
     if a.apply:
         for c, g in res:
-            c["grade"] = g
+            # نقط الإخراج (اللوك) بتفضل زي ما هي — التوحيد بيظبط
+            # اللقطات على بعض، واللوك بيحدّد المدى النهائي.
+            keep = {k: v for k, v in (c.get("grade") or {}).items()
+                    if k in ("outBlack", "outWhite")}
+            c["grade"] = dict(g, **keep)
         E.save(doc)
         print()
         print(f"اتكتبت على {len(res)} لقطة في {a.name}")
