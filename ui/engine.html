@@ -60,6 +60,9 @@
     box-decoration-break:clone;-webkit-box-decoration-break:clone;
   }
   .cap .wd{display:inline-block}
+  /* رسمة باليد: دايرة أو خط تحت الكلام، بتترسم مع الوقت */
+  .mark-svg{position:absolute;overflow:visible;pointer-events:none}
+  .mark-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 
   #safe{position:absolute;display:none;border:2px dashed #ED6F5C55}
 </style>
@@ -199,14 +202,24 @@ function gradeFilter(c) {
          <feFuncB type="gamma" amplitude="1" exponent="${1 / gam}" offset="0"/>
        </feComponentTransfer>`
     : '';
-  // الترتيب: جاما ← نقط السواد والبياض ← توازن اللون.
+  // نقط الإخراج: أسود مرفوع وأبيض مقفول — ده اللي بيدي إحساس
+  // الفيلم. عكس lv اللي بيمدّ، ده بيضغط.
+  const ob = +g.outBlack || 0;
+  const ow = (g.outWhite == null ? 1 : +g.outWhite);
+  const outLv = (ob !== 0 || ow !== 1)
+    ? `<feComponentTransfer>
+         <feFuncR type="linear" slope="${(ow - ob).toFixed(4)}" intercept="${ob.toFixed(4)}"/>
+         <feFuncG type="linear" slope="${(ow - ob).toFixed(4)}" intercept="${ob.toFixed(4)}"/>
+         <feFuncB type="linear" slope="${(ow - ob).toFixed(4)}" intercept="${ob.toFixed(4)}"/>
+       </feComponentTransfer>` : '';
+  // الترتيب: جاما ← نقط السواد والبياض ← توازن اللون ← نقط الإخراج.
   // الجاما لازم تيجي الأول، وإلا بتزحزح الأطراف اللي ظبطناها.
   f.innerHTML = gmf + lv +
     `<feColorMatrix type="matrix" values="
       ${r} 0 0 0 ${lift}
       0 ${gg} 0 0 ${lift}
       0 0 ${b} 0 ${lift}
-      0 0 0 1 0"/>`;
+      0 0 0 1 0"/>` + outLv;
   return `url(#${id}) `;
 }
 
@@ -405,6 +418,32 @@ function buildText(layer, c) {
   layer.appendChild(el);
   layer._el = el;
   layer._words = c.anim === 'words' ? [...el.querySelectorAll('.wd')] : null;
+
+  if (c.draw) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'mark-svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.appendChild(path);
+    layer.appendChild(svg);
+    layer._draw = {svg, path};
+  }
+}
+
+/* مسار الرسمة: دايرة مرسومة باليد (مش دايرة مثالية) أو خط تحت */
+function drawPath(kind, w, h) {
+  if (kind === 'underline') {
+    return `M ${w * 0.02} ${h * 0.92} C ${w * 0.3} ${h * 1.02}, ` +
+           `${w * 0.7} ${h * 0.84}, ${w * 0.99} ${h * 0.95}`;
+  }
+  // دايرة بإيد مرتعشة شوية — بتلف لفة وشوية
+  const cx = w / 2, cy = h / 2, rx = w * 0.56, ry = h * 0.78;
+  return `M ${cx + rx * 0.9} ${cy - ry * 0.25} ` +
+         `C ${cx + rx} ${cy + ry * 0.7}, ${cx + rx * 0.2} ${cy + ry}, ` +
+         `${cx - rx * 0.5} ${cy + ry * 0.75} ` +
+         `C ${cx - rx * 1.05} ${cy + ry * 0.4}, ${cx - rx} ${cy - ry * 0.6}, ` +
+         `${cx - rx * 0.25} ${cy - ry * 0.9} ` +
+         `C ${cx + rx * 0.5} ${cy - ry * 1.05}, ${cx + rx * 1.02} ${cy - ry * 0.7}, ` +
+         `${cx + rx * 0.98} ${cy + ry * 0.05}`;
 }
 
 // ---------------------------------------------------- الرسم
@@ -521,6 +560,26 @@ function render(t) {
       else el.style.bottom = (c.y ?? SAFE_B + 180) + 'px';
 
       // الدخول: شكل الحركة بقى اختيار
+      // الرسمة بتتحط فوق صندوق النص بالظبط وبتترسم مع الوقت
+      if (n.layer._draw) {
+        const el2 = n.layer._el;
+        const {svg, path} = n.layer._draw;
+        const pad = +(c.draw.pad ?? 14);
+        const bw = el2.offsetWidth + pad * 2, bh = el2.offsetHeight + pad * 2;
+        svg.setAttribute('width', bw);
+        svg.setAttribute('height', bh);
+        svg.style.left = (el2.offsetLeft - pad) + 'px';
+        svg.style.top = (el2.offsetTop - pad) + 'px';
+        path.setAttribute('d', drawPath(c.draw.kind || 'circle', bw, bh));
+        path.setAttribute('stroke', c.draw.color || '#BE0019');
+        path.setAttribute('stroke-width', c.draw.width || 9);
+        const len = path.getTotalLength ? path.getTotalLength() : 1000;
+        const dl = +(c.draw.delay ?? 0.25), sp = +(c.draw.span ?? 0.45);
+        const uu = ease(clamp((lt - dl) / Math.max(0.05, sp), 0, 1));
+        path.style.strokeDasharray = len;
+        path.style.strokeDashoffset = len * (1 - uu);
+      }
+
       const u = ease(clamp((lt + trIn) / 0.36, 0, 1));
       const anim = c.anim || 'up';
       if (anim === 'words' && n.layer._words) {

@@ -418,8 +418,13 @@ function camBind(c, tr) {
 }
 
 const GR = {exposure: 'التعريض', temp: 'الحرارة', tint: 'الصبغة',
-            lift: 'رفع الظلال', gamma: 'جاما'};
-const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1};
+            lift: 'رفع الظلال', gamma: 'جاما',
+            outBlack: 'أسود مرفوع', outWhite: 'أبيض مقفول'};
+const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1,
+                outBlack: 0, outWhite: 1};
+
+/* لوك «فيلم»: أسود مرفوع وأبيض مقفول ودفا — مقيس من ريل شغّال */
+const FILM = {outBlack: 0.06, outWhite: 0.845, temp: 0.12, tint: 0};
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
@@ -435,8 +440,11 @@ function gradeRows(c) {
     ${sl('tint',     g.tint     ?? 0, -0.4, 0.4, 0.01)}
     ${sl('lift',     g.lift     ?? 0, -0.1, 0.2, 0.005)}
     ${sl('gamma',    g.gamma    ?? 1, 0.6, 1.6, 0.01)}
+    ${sl('outBlack', g.outBlack ?? 0, 0, 0.18, 0.005)}
+    ${sl('outWhite', g.outWhite ?? 1, 0.72, 1, 0.005)}
     <div class="row" style="margin-top:8px; gap:6px">
       <button type="button" class="mini" id="grReset">صفّر</button>
+      <button type="button" class="mini" id="grFilm">🎞 لوك فيلم</button>
       <button type="button" class="go" id="grMatch">🎨 وحّد اللقطات</button>
     </div>
     <div class="hint">«وحّد اللقطات» بيقيس كل لقطة ويقرّبها من المتوسط —
@@ -511,8 +519,16 @@ function inspect() {
        ['#ED6F5C','مرجاني'],['#FFFFFF','أبيض']].map(([v,n]) =>
         `<option value="${v}"${(c.color||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('تباعد السطور', num('lh', c.lh ?? 1.34, '0.02'));
+    h += row('رسمة باليد', `<select data-k="drawKind">${
+      [['','من غير'],['circle','دايرة'],['underline','خط تحت']].map(([v,n]) =>
+        `<option value="${v}"${((c.draw||{}).kind||'')===v?' selected':''}>${n}</option>`
+      ).join('')}</select>`);
+    h += `<div class="row" style="margin-top:8px">
+      <button type="button" class="mini" id="capStack">➕ سطر يتراكم تحته</button>
+      </div>`;
     h += `<div class="hint">*كلمة* بين نجمتين بتطلع بلون البراند.
-      الخلفية بتخلي الكلام مقروء فوق أي لقطة.</div>`;
+      الخلفية بتخلي الكلام مقروء فوق أي لقطة. «سطر يتراكم» بيضيف سطر
+      تاني يظهر بعده والأول يفضل مكانه.</div>`;
   } else if (tr.kind === 'video') {
     h += row('الملف', `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`);
     h += row('الإطار', `<select data-k="fit">${
@@ -542,6 +558,7 @@ function inspect() {
         <button type="button" class="mini" id="cutOne">✂ اعزل الشخص</button>
         <button type="button" class="mini" id="pickOn">🔲 حدد العنصر</button>
         <button type="button" class="go" id="cutObj">✂ اعزل العنصر</button>
+        <button type="button" class="mini" id="bgBlur">🌫 موّه الخلفية</button>
       </div>
       <div class="hint" id="boxNote">${BOX
         ? `العنصر محدّد: ${BOX.split(',').map(x => (+x).toFixed(2)).join(' · ')}`
@@ -602,6 +619,19 @@ function inspect() {
     if (!Object.keys(c.grade).length) delete c.grade;
     patchClip(c); queueSave();
   }));
+  const grf = $('#grFilm');
+  if (grf) grf.onclick = () => {
+    for (const tr2 of DOC.tracks) {
+      if (tr2.kind !== 'video') continue;
+      for (const x of tr2.clips) {
+        if (x.nograde) continue;
+        x.grade = Object.assign({}, x.grade || {}, FILM);
+      }
+    }
+    inspect(); reloadEngine(); queueSave();
+    toast('لوك فيلم على كل اللقطات: أسود مرفوع وأبيض مقفول ودفا.', 7000);
+  };
+
   const grr = $('#grReset');
   if (grr) grr.onclick = () => { delete c.grade; inspect(); patchClip(c); queueSave(); };
   const grm = $('#grMatch');
@@ -652,6 +682,42 @@ function inspect() {
   if (po) po.onclick = pickMode;
   const cob = $('#cutObj');
   if (cob) cob.onclick = () => cutobjClip(c, tr);
+  const bb = $('#bgBlur');
+  if (bb) bb.onclick = () => blurBehind(c, tr);
+
+  const dk = $('#insp [data-k=drawKind]');
+  if (dk) dk.onchange = () => {
+    if (dk.value) c.draw = Object.assign({kind: dk.value, color: '#BE0019',
+                                          width: 9, delay: 0.25, span: 0.45},
+                                         c.draw || {}, {kind: dk.value});
+    else delete c.draw;
+    reloadEngine(); queueSave();
+  };
+
+  const cs = $('#capStack');
+  if (cs) cs.onclick = () => {
+    // السطر الجديد على تراك نص تاني عشان الاتنين يبانوا مع بعض
+    let t2 = DOC.tracks.find(x => x.kind === 'text' && x.id !== tr.id &&
+      !x.clips.some(y => y.t < c.t + c.dur - 0.05 && c.t < y.t + y.dur - 0.05));
+    if (!t2) {
+      const n = DOC.tracks.filter(x => x.kind === 'text').length + 1;
+      t2 = {id: 'T' + n, kind: 'text', name: 'سطر ' + n, clips: []};
+      DOC.tracks.splice(DOC.tracks.indexOf(tr) + 1, 0, t2);
+    }
+    const start = Math.max(c.t + 0.4, Math.min(T, c.t + c.dur - 0.5));
+    const n2 = JSON.parse(JSON.stringify(c));
+    delete n2._url; delete n2.draw;
+    n2.id = 'cap_' + Math.random().toString(36).slice(2, 6);
+    n2.t = snap(start);
+    n2.dur = snap(Math.max(0.5, c.t + c.dur - start));
+    n2.text = 'السطر التاني';
+    n2.size = Math.round((c.size || 76) * 0.86);
+    n2.y = (c.y ?? 430) - Math.round((c.size || 76) * 1.5);
+    t2.clips.push(n2);
+    SELC = n2.id;
+    draw(); inspect(); reloadEngine(); queueSave();
+    toast('سطر تاني اتضاف تحت الأول — اكتب نصه.', 6000);
+  };
 
   camBind(c, tr);
 
@@ -1089,6 +1155,22 @@ async function beat() {
 
 /* عزل الشخص من لقطة ← تراك جديد فوقها فيه الشخص بس.
    الأصلية ما بتتلمسش، فلو الناتج مش عاجبك امسح التراك وخلاص. */
+/* تمويه الخلفية: بنعزل الشخص فوق، وبنموّه اللقطة الأصلية تحته.
+   النتيجة أقرب حاجة لعدسة فاتحة — وده اللي بيفرق في الشكل. */
+async function blurBehind(c, tr) {
+  if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
+  const secs = Math.round(c.dur);
+  if (!confirm(`هعزل الشخص من ${secs} ثانية وأموّه الخلفية وراه.\n` +
+               `بياخد حوالي ${Math.max(10, secs * 8)} ثانية.`)) return;
+  try {
+    const j = await api('/api/cutout', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({src: c.src, start: +c.in || 0, dur: c.dur})});
+    CUT_FOR = {t: c.t, dur: c.dur, after: tr.id, blur: c.id};
+    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيعزل ويموّه…');
+  } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
+}
+
 async function cutoutClip(c, tr) {
   if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
   const secs = Math.round(c.dur);
@@ -1196,6 +1278,14 @@ window.vwCutoutDone = async function () {
   };
   if (!isImg) c2.in = 0;
   tr.clips.push(c2);
+  if (CUT_FOR.blur) {
+    // اللقطة الأصلية تحت بتتموّه — الشخص فوقها فاضل واضح
+    const h = findClip(CUT_FOR.blur);
+    if (h) {
+      h.c.fx = Object.assign({}, h.c.fx || {}, {blur: 14});
+      c2.fit = 'cover';
+    }
+  }
   CUT_FOR = null;
   draw(); inspect(); reloadEngine(); queueSave();
   toast('العزل خلص ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
