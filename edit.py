@@ -330,7 +330,13 @@ def _mux(doc, frames, fps, out):
         for i, (_, c) in enumerate(audio, start=1):
             delay = int(float(c["t"]) * 1000)
             gain = float(c.get("gain", 1.0))
-            parts.append(f"[{i}:a]atrim=start={float(c.get('in', 0)):.3f},"
+            # لازم end كمان. من غيرها كل قطعة بتشتغل من بدايتها
+            # **لآخر الملف**، فتراك فيه أكتر من قطعة بيطلع نسخ
+            # متخلطة فوق بعض. ما كانش بيبان لأن كل مونتاج كان
+            # عنده قطعة صوت واحدة طولها الريل كله.
+            a_in = float(c.get("in", 0))
+            a_end = a_in + float(c.get("dur", 0))
+            parts.append(f"[{i}:a]atrim=start={a_in:.3f}:end={a_end:.3f},"
                          f"asetpts=PTS-STARTPTS,"
                          f"adelay={delay}|{delay},volume={gain:.3f}[a{i}]")
             labels.append(f"[a{i}]")
