@@ -417,36 +417,77 @@ function camBind(c, tr) {
   });
 }
 
-const GR = {exposure: 'التعريض', temp: 'الحرارة', tint: 'الصبغة',
-            lift: 'رفع الظلال', gamma: 'جاما', sat: 'التشبّع',
-            outBlack: 'أسود مرفوع', outWhite: 'أبيض مقفول'};
-const GR_DEF = {exposure: 1, temp: 0, tint: 0, lift: 0, gamma: 1,
-                sat: 1, outBlack: 0, outWhite: 1};
+/* أسماء حقول التدريج. المسار `قسم.حقل` زي ما هو في ui/grade.js */
+const GR = {
+  'basic.temp': 'الحرارة', 'basic.tint': 'الصبغة',
+  'basic.exposure': 'التعريض', 'basic.contrast': 'الكونتراست',
+  'basic.highlights': 'الهايلايت', 'basic.shadows': 'الظلال',
+  'basic.whites': 'الأبيض', 'basic.blacks': 'الأسود',
+  'basic.sat': 'التشبّع',
+  'basic.gamma': 'جاما', 'basic.lift': 'رفع الظلال',
+  'basic.blackPoint': 'نقطة السواد', 'basic.whitePoint': 'نقطة البياض',
+  'out.black': 'أسود مرفوع', 'out.white': 'أبيض مقفول'
+};
 
+/* اللوكات بمسارات. اللاحقة `*` بتضرب و`+` بتزحلق — عشان اللوك
+   يعدّل على نتيجة التوحيد ما يمسحهاش. */
 /* لوك «فيلم»: أسود مرفوع وأبيض مقفول ودفا — مقيس من ريل شغّال */
-const FILM = {outBlack: 0.045, outWhite: 0.855, temp: 0.12, tint: 0};
+const FILM = {'out.black': 0.045, 'out.white': 0.855,
+              'basic.temp': 0.12, 'basic.tint': 0};
 /* داكن سينمائي — مقيس من ريل تيك توك: أسود مقصوص، نص داكن،
    ميل أخضر خفيف، تشبّع واطي */
-const NOIR = {outBlack: 0, outWhite: 0.95, sat: 0.72,
-              _gammaMul: 0.72, _tempAdd: -0.20, _tintAdd: 0.07};
+const NOIR = {'out.black': 0, 'out.white': 0.95, 'basic.sat': 0.72,
+              'basic.gamma*': 0.72, 'basic.temp+': -0.20,
+              'basic.tint+': 0.07};
+
+/* بيطبّق لوك على نسخة مقروءة من التدريج ويرجّع الشكل المحفوظ */
+function mergeLook(grade, look) {
+  const gr = VW_GRADE.read(grade);
+  for (const [key, v] of Object.entries(look)) {
+    const m = /^(\w+)\.(\w+)([*+])?$/.exec(key);
+    if (!m) continue;
+    const [, sec, k, op] = m;
+    if (op === '*') gr[sec][k] = +(gr[sec][k] * v).toFixed(4);
+    else if (op === '+') gr[sec][k] = +(gr[sec][k] + v).toFixed(4);
+    else gr[sec][k] = v;
+  }
+  return VW_GRADE.trim(gr);
+}
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
 function gradeRows(c) {
-  const g = c.grade || {};
-  const sl = (k, v, lo, hi, st) =>
-    `<div class="row"><label>${GR[k]}</label>
-     <input type="range" data-gr="${k}" min="${lo}" max="${hi}" step="${st}"
+  const gr = VW_GRADE.read(c.grade);
+  const sl = (path, lo, hi, st) => {
+    const [sec, k] = path.split('.');
+    const v = gr[sec][k];
+    return `<div class="row"><label>${GR[path]}</label>
+     <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
             value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
-  return `<div class="fxbox"><b>التدريج</b>
-    ${sl('exposure', g.exposure ?? 1, 0.6, 1.6, 0.01)}
-    ${sl('temp',     g.temp     ?? 0, -0.6, 0.6, 0.01)}
-    ${sl('tint',     g.tint     ?? 0, -0.4, 0.4, 0.01)}
-    ${sl('lift',     g.lift     ?? 0, -0.1, 0.2, 0.005)}
-    ${sl('gamma',    g.gamma    ?? 1, 0.6, 1.6, 0.01)}
-    ${sl('sat',      g.sat      ?? 1, 0, 1.8, 0.02)}
-    ${sl('outBlack', g.outBlack ?? 0, 0, 0.18, 0.005)}
-    ${sl('outWhite', g.outWhite ?? 1, 0.72, 1, 0.005)}
+  };
+  return `<div class="fxbox"><b>التصحيح الأساسي</b>
+    ${sl('basic.temp',       -0.6, 0.6, 0.01)}
+    ${sl('basic.tint',       -0.4, 0.4, 0.01)}
+    ${sl('basic.exposure',    0.6, 1.6, 0.01)}
+    ${sl('basic.contrast',     -1,   1, 0.02)}
+    ${sl('basic.highlights',   -1,   1, 0.02)}
+    ${sl('basic.shadows',      -1,   1, 0.02)}
+    ${sl('basic.whites',       -1,   1, 0.02)}
+    ${sl('basic.blacks',       -1,   1, 0.02)}
+    ${sl('basic.sat',           0, 1.8, 0.02)}
+    <details><summary class="hint" style="cursor:pointer">المقيس
+      — اللي «وحّد اللقطات» بيكتبه</summary>
+      ${sl('basic.gamma',       0.6, 1.6, 0.01)}
+      ${sl('basic.lift',       -0.1, 0.2, 0.005)}
+      ${sl('basic.blackPoint',    0, 0.4, 0.005)}
+      ${sl('basic.whitePoint',  0.6,   1, 0.005)}
+    </details>
+    </div>
+    <div class="fxbox"><b>نقط الإخراج</b>
+    ${sl('out.black', 0, 0.18, 0.005)}
+    ${sl('out.white', 0.72, 1, 0.005)}
+    <div class="hint">دي آخر خطوة في التدريج — بتضغط المدى
+      وبتدّي إحساس الفيلم. اللوكات بتكتب هنا.</div>
     <div class="row" style="margin-top:8px; gap:6px">
       <button type="button" class="mini" id="grReset">صفّر</button>
       <button type="button" class="mini" id="grFilm">🎞 لوك فيلم</button>
@@ -626,12 +667,13 @@ function inspect() {
     queueSave();
   }));
   $$('#insp [data-gr]').forEach(el => el.addEventListener('input', () => {
-    c.grade = c.grade || {};
-    c.grade[el.dataset.gr] = parseFloat(el.value);
+    // أول لمسة بتحوّل الشكل القديم المسطّح لأقسام وتسيبه كده
+    const gr = VW_GRADE.read(c.grade);
+    const [sec, k] = el.dataset.gr.split('.');
+    gr[sec][k] = parseFloat(el.value);
     el.nextElementSibling.textContent = (+el.value).toFixed(2);
-    for (const [k, v] of Object.entries(GR_DEF))
-      if (c.grade[k] === v) delete c.grade[k];
-    if (!Object.keys(c.grade).length) delete c.grade;
+    const t = VW_GRADE.trim(gr);
+    if (t) c.grade = t; else delete c.grade;
     patchClip(c); queueSave();
   }));
   const applyLookAll = (look, name) => {
@@ -639,16 +681,8 @@ function inspect() {
       if (tr2.kind !== 'video') continue;
       for (const x of tr2.clips) {
         if (x.nograde) continue;
-        const g = Object.assign({}, x.grade || {});
-        // اللوك بيعدّل على التوحيد مش بيمسحه: الجاما المقيسة
-        // بتتضرب والحرارة بتتزحلق، فاللقطات تفضل على بعض.
-        for (const [k, v] of Object.entries(look)) {
-          if (k === '_gammaMul') g.gamma = +((g.gamma ?? 1) * v).toFixed(3);
-          else if (k === '_tempAdd') g.temp = +((g.temp ?? 0) + v).toFixed(3);
-          else if (k === '_tintAdd') g.tint = +((g.tint ?? 0) + v).toFixed(3);
-          else g[k] = v;
-        }
-        x.grade = g;
+        const t = mergeLook(x.grade, look);
+        if (t) x.grade = t; else delete x.grade;
       }
     }
     inspect(); reloadEngine(); queueSave();
@@ -658,17 +692,8 @@ function inspect() {
   if (grn) grn.onclick = () => applyLookAll(NOIR, 'داكن سينمائي');
 
   const grf = $('#grFilm');
-  if (grf) grf.onclick = () => {
-    for (const tr2 of DOC.tracks) {
-      if (tr2.kind !== 'video') continue;
-      for (const x of tr2.clips) {
-        if (x.nograde) continue;
-        x.grade = Object.assign({}, x.grade || {}, FILM);
-      }
-    }
-    inspect(); reloadEngine(); queueSave();
-    toast('لوك فيلم على كل اللقطات: أسود مرفوع وأبيض مقفول ودفا.', 7000);
-  };
+  if (grf) grf.onclick = () =>
+    applyLookAll(FILM, 'لوك فيلم — أسود مرفوع وأبيض مقفول ودفا');
 
   const grr = $('#grReset');
   if (grr) grr.onclick = () => { delete c.grade; inspect(); patchClip(c); queueSave(); };
@@ -1351,14 +1376,12 @@ window.vwCutoutDone = async function () {
     const h = findClip(CUT_FOR.split);
     if (h) {
       c2.fit = 'cover';
-      const g = Object.assign({}, h.c.grade || {});
       // الشخص محمي فوق، فنقدر نضرب على الخلفية أقوى من اللوك
       // العام من غير ما الراجل يضيع.
-      g.gamma = +((g.gamma ?? 1) * 0.55).toFixed(3);
-      g.sat   = +((g.sat ?? 1) * 0.6).toFixed(3);
-      g.temp  = +((g.temp ?? 0) - 0.18).toFixed(3);
-      g.outWhite = 0.82;
-      h.c.grade = g;
+      const t = mergeLook(h.c.grade, {
+        'basic.gamma*': 0.55, 'basic.sat*': 0.6,
+        'basic.temp+': -0.18, 'out.white': 0.82});
+      if (t) h.c.grade = t; else delete h.c.grade;
       tr.name = 'الشخص';
       const ot = DOC.tracks.find(t => t.id === CUT_FOR.after);
       if (ot) ot.name = 'الخلفية';

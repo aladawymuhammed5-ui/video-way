@@ -688,7 +688,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(UI / "index.html", no_store=True)
 
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
-                     "/engine.html"):
+                     "/engine.html", "/grade.js"):
                 return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):

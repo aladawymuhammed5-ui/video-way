@@ -215,6 +215,47 @@ def analyse(doc, target=None, quiet=False):
                  "black": round(tB, 3), "white": round(tW, 3)}
 
 
+# أسماء التوحيد ← حقول basic في ui/grade.js
+_MAP = {"exposure": "exposure", "temp": "temp", "tint": "tint",
+        "gamma": "gamma", "black": "blackPoint", "white": "whitePoint"}
+
+
+def write_basic(cur, g):
+    """بيكتب نتيجة التوحيد في basic ويسيب باقي الأقسام زي ما هي.
+
+    نقط الإخراج (اللوك) بتفضل — التوحيد بيظبط اللقطات على بعض،
+    واللوك بيحدّد المدى النهائي. والحقول اللي المستخدم ظبّطها
+    بإيده (كونتراست · هايلايت · ظلال · تشبّع) ما بتتمسحش.
+    """
+    cur = cur or {}
+    # الشكل القديم المسطّح بيترفع لمكانه الأول
+    basic = dict(cur.get("basic") or {})
+    out = dict(cur.get("out") or {})
+    if "basic" not in cur:
+        for ok, nk in _MAP.items():
+            if ok in cur:
+                basic[nk] = cur[ok]
+        for ok in ("lift", "sat"):
+            if ok in cur:
+                basic[ok] = cur[ok]
+    if "out" not in cur:
+        if "outBlack" in cur:
+            out["black"] = cur["outBlack"]
+        if "outWhite" in cur:
+            out["white"] = cur["outWhite"]
+    # وبعدين المقيس بياخد مكانه
+    for ok, nk in _MAP.items():
+        basic.pop(nk, None)
+        if ok in g:
+            basic[nk] = g[ok]
+    res = {}
+    if basic:
+        res["basic"] = basic
+    if out:
+        res["out"] = out
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser(description="وحّد ألوان وإضاءة اللقطات")
     ap.add_argument("name")
@@ -236,11 +277,7 @@ def main():
                  f"جاما {g['gamma']:.2f}" if "black" in g else ""))
     if a.apply:
         for c, g in res:
-            # نقط الإخراج (اللوك) بتفضل زي ما هي — التوحيد بيظبط
-            # اللقطات على بعض، واللوك بيحدّد المدى النهائي.
-            keep = {k: v for k, v in (c.get("grade") or {}).items()
-                    if k in ("outBlack", "outWhite")}
-            c["grade"] = dict(g, **keep)
+            c["grade"] = write_basic(c.get("grade"), g)
         E.save(doc)
         print()
         print(f"اتكتبت على {len(res)} لقطة في {a.name}")
