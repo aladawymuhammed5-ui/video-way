@@ -225,7 +225,9 @@ def warn(doc):
             # HEVC: كروم بتاع الأداة بيعرضه (كودك النظام) ومحرّك
             # الرندر لأ — فاللقطة بتطلع سودا من غير أي رسالة.
             # لقيناها بعد رندر كامل، فالفحص بقى بيقولها قبله.
-            if video_codec(path) in ("hevc", "h265", "vp9", "av1"):
+            # VP9 و AV1 كروم بيفكّهم عادي — و`cutout.py` نفسه
+            # بيطلّع VP9. المشكلة في HEVC والكودكات الاحترافية بس.
+            if video_codec(path) in ("hevc", "h265", "prores", "dnxhd"):
                 out.append(
                     f"{c.get('id')}: {pathlib.Path(src).name} كودك "
                     f"{video_codec(path)} — هيطلع أسود في الرندر. "
