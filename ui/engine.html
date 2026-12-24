@@ -755,10 +755,36 @@ function tell(t, playing) {                 // بيقول للواجهة الم�
   try { parent.postMessage({vw: 'at', t, playing}, '*'); } catch (e) {}
 }
 
+/* مكان كل عنصر ظاهر دلوقتي، بإحداثيات الكادر (مش الشاشة).
+   الواجهة بتستعمله عشان ترسم المقابض فوق الـiframe وتعرف إنت
+   ضغطت على مين. النص والملصق مقاسهم بيتقاس من الـDOM لأن
+   طول النص بيتغيّر مع الكلام والخط. */
+function boxes() {
+  if (!DOC) return [];
+  const sr = stage.getBoundingClientRect();
+  const kx = W / sr.width, ky = H / sr.height;
+  const out = [];
+  for (const [, n] of NODES) {
+    if (n.layer.style.display === 'none') continue;
+    const el = (n.kind === 'text' || n.kind === 'sticker')
+      ? (n.layer._el || n.layer) : n.layer;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    out.push({
+      id: n.clip.id, kind: n.kind,
+      x: (r.left - sr.left) * kx, y: (r.top - sr.top) * ky,
+      w: r.width * kx, h: r.height * ky,
+      rot: +n.clip.rot || 0
+    });
+  }
+  return out;
+}
+
 window.VW = {
   ready: true,
   load,
   render,
+  boxes,
   play,
   pause() { stopAll(); tell(0, false); },
   get playing() { return PLAYING; },

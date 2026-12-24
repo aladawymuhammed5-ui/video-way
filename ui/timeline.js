@@ -89,6 +89,7 @@ function magnet(v, pts) {
 function fitStage() {
   const wrap = $('#stageWrap');
   if (!DOC || !FRAME) return;
+  setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 30);
   const avail = Math.max(240, wrap.parentElement.clientHeight - 28);
   const k = avail / DOC.h;
   wrap.style.width  = Math.round(DOC.w * k) + 'px';
@@ -100,6 +101,8 @@ function fitStage() {
 
 function seek(t) {
   PLAYING = false;
+  // العناصر بتظهر وتختفي مع الوقت، فالبوكس لازم يلحق
+  setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 60);
   const b = $('#playBtn'); if (b) b.textContent = '▶';
   T = Math.max(0, Math.min(DOC ? DOC.duration : 0, t));
   $('#tc').textContent = tc(T);
@@ -767,6 +770,7 @@ function applyLook(c, fx) {
 }
 
 function inspect() {
+  setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 30);
   const box = $('#insp');
   const hit = SELC && findClip(SELC);
   if (!hit) {
@@ -1553,6 +1557,197 @@ async function cutoutClip(c, tr) {
 let CUT_FOR = null;
 let BOX = null;              // x,y,w,h بالكسور — العنصر اللي المستخدم حدده
 
+
+/* ---------------------------------------------- التحكّم المباشر
+   سحب وتحجيم على المعاينة نفسها بدل كتابة أرقام.
+
+   كل نوع وخصائصه — مفيش شكل موحّد في المستند فمفيش فايدة من
+   تظاهر إن فيه:
+     خلفية (فيديو/صورة) : السحب ← panX/panY · الركن ← zoom
+     ملصق               : السحب ← x/y (كسور) · الركن ← size · دوران
+     نص                 : السحب ← y بس (عرضه الكادر كله) ·
+                          الركن ← size (حجم الخط) · الجنب ← x (الهامش)
+   الأرقام في الإنسبكتور هي نفسها — ده مجرّد طريقة تانية تكتبها. */
+
+let GRAB = null;        // السحب الشغّال
+let BOXES = [];         // آخر مقاسات جات من المحرّك
+
+function stageK() {
+  const w = $('#stageWrap');
+  return DOC ? (w.clientWidth / DOC.w) : 1;
+}
+
+function readBoxes() {
+  if (!FRAME || !READY || !FRAME.contentWindow.VW) return [];
+  try { BOXES = FRAME.contentWindow.VW.boxes() || []; }
+  catch (e) { BOXES = []; }
+  return BOXES;
+}
+
+/* بيرسم البوكس حوالين المختار. بيتنادى بعد أي تغيير. */
+function drawGrab() {
+  const box = $('#grabBox');
+  if (!box) return;
+  if (!DOC || !SELC) { box.hidden = true; return; }
+  const b = readBoxes().find(x => x.id === SELC);
+  if (!b) { box.hidden = true; return; }
+  const k = stageK();
+  box.hidden = false;
+  box.classList.toggle('bg', b.kind === 'video');
+  box.style.left   = (b.x * k) + 'px';
+  box.style.top    = (b.y * k) + 'px';
+  box.style.width  = (b.w * k) + 'px';
+  box.style.height = (b.h * k) + 'px';
+  box.style.transform = b.rot ? `rotate(${b.rot}deg)` : '';
+}
+
+function clipById(id) {
+  for (const {c, tr} of clipsAll()) if (c.id === id) return {c, tr};
+  return null;
+}
+
+/* أصغر عنصر تحت الماوس — عشان النص اللي فوق الخلفية يتاخد هو
+   مش الخلفية اللي ملية الكادر */
+function hit(sx, sy) {
+  const inside = readBoxes().filter(b =>
+    sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h);
+  if (!inside.length) return null;
+  inside.sort((a, b) => (a.w * a.h) - (b.w * b.h));
+  return inside[0];
+}
+
+function bindGrab() {
+  const lay = $('#grab'), box = $('#grabBox');
+  if (!lay) return;
+
+  // إحداثيات الكادر (١٠٨٠×١٩٢٠) من حدث الماوس
+  const at = e => {
+    const r = lay.getBoundingClientRect();
+    const k = stageK();
+    return [(e.clientX - r.left) / k, (e.clientY - r.top) / k];
+  };
+
+  const start = (e, handle) => {
+    const [sx, sy] = at(e);
+    let id = SELC;
+    if (!handle) {
+      const b = hit(sx, sy);
+      if (!b) { SELC = null; draw(); inspect(); drawGrab(); return; }
+      id = b.id;
+    }
+    const got = clipById(id);
+    if (!got) return;
+    if (id !== SELC) { SELC = id; draw(); inspect(); drawGrab(); }
+    const b = BOXES.find(x => x.id === id);
+    GRAB = {id, handle, sx, sy, c: got.c, kind: b ? b.kind : 'video',
+            b0: b ? {...b} : null,
+            o: JSON.parse(JSON.stringify(got.c)), moved: false};
+    lay.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
+
+  lay.addEventListener('pointerdown', e => {
+    const h = e.target.dataset ? e.target.dataset.h : null;
+    start(e, h || null);
+  });
+
+  lay.addEventListener('pointermove', e => {
+    if (!GRAB) return;
+    const [x, y] = at(e);
+    const dx = x - GRAB.sx, dy = y - GRAB.sy;
+    if (!GRAB.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    if (!GRAB.moved) { GRAB.moved = true; pushUndo(); }
+    apply(GRAB, dx, dy, x, y);
+    patchClip(GRAB.c);
+    drawGrab();
+  });
+
+  const end = () => {
+    if (!GRAB) return;
+    if (GRAB.moved) { inspect(); queueSave(); }
+    GRAB = null;
+  };
+  lay.addEventListener('pointerup', end);
+  lay.addEventListener('pointercancel', end);
+}
+
+/* الركن المقابل للمقبض — هو اللي بيفضل ثابت وإنت بتحجّم.
+   كان بيتحسب من مركز البوكس، وده بيتفجّر في العناصر القصيرة:
+   كابشن ارتفاعه ١٥٨ يبقى نص ارتفاعه ٧٩، فأي سحب بسيط يبقى
+   نسبته ضخمة. الركن المقابل بيدّي نسبة من مقاس العنصر نفسه. */
+function anchorOf(b, h) {
+  const r = b.x + b.w, bo = b.y + b.h;
+  if (h === 'se' || h === 'e' || h === 's') return [b.x, b.y];
+  if (h === 'sw' || h === 'w') return [r, b.y];
+  if (h === 'ne' || h === 'n') return [b.x, bo];
+  return [r, bo];                       // nw
+}
+
+/* بيكتب التغيير في الكليب. g.o هي النسخة الأصلية قبل السحب،
+   فكل حركة بتتحسب من البداية مش بالتراكم — من غير كده الأخطاء
+   الصغيرة بتتجمع والعنصر بيزحف. */
+function apply(g, dx, dy, x, y) {
+  const c = g.c, o = g.o, h = g.handle;
+  // التحجيم محتاج مقاس العنصر وقت ما مسكته. لو المحرّك كان بيعيد
+  // التحميل ساعتها مفيش مقاس — ما نحجّمش على الفاضي
+  if (h && h !== 'rot' && !g.b0) return;
+  const W = DOC.w, H = DOC.h;
+
+  if (g.kind === 'video') {
+    if (!h) {
+      c.panX = +((+o.panX || 0) + dx / W).toFixed(4);
+      c.panY = +((+o.panY || 0) + dy / H).toFixed(4);
+    } else {
+      const b = g.b0, [ax, ay] = anchorOf(b, h);
+      const w0 = Math.abs(g.sx - ax) || 1;
+      const r = Math.abs(x - ax) / w0;
+      c.zoom = +Math.max(0.1, Math.min(8, (+o.zoom || 1) * r)).toFixed(3);
+    }
+    return;
+  }
+
+  if (g.kind === 'sticker') {
+    if (!h) {
+      c.x = +Math.max(0, Math.min(1, (o.x ?? 0.5) + dx / W)).toFixed(4);
+      c.y = +Math.max(0, Math.min(1, (o.y ?? 0.5) + dy / H)).toFixed(4);
+    } else if (h === 'rot') {
+      const b = g.b0;
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+      const a = Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90;
+      c.rot = Math.round(a);
+    } else {
+      const b = g.b0, [ax, ay] = anchorOf(b, h);
+      const w0 = Math.abs(g.sx - ax) || 1;
+      const r = Math.abs(x - ax) / w0;
+      c.size = Math.round(Math.max(24, Math.min(2000,
+        (+o.size || 220) * r)));
+    }
+    return;
+  }
+
+  // نص: عرضه الكادر ناقص هامشين، فالحركة الأفقية هي الهامش
+  if (!h) {
+    const place = o.place || 'bottom';
+    const sign = place === 'bottom' ? -1 : 1;
+    const base = o.y ?? (place === 'top' ? 220 : place === 'mid' ? 0 : 600);
+    c.y = Math.round(base + sign * dy);
+  } else if (h === 'rot') {
+    const b = g.b0;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    c.rot = Math.round(Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90);
+  } else if (h === 'w' || h === 'e') {
+    const d = (h === 'w') ? dx : -dx;
+    c.x = Math.round(Math.max(0, Math.min(W / 2 - 40, (o.x ?? 72) + d)));
+  } else {
+    // حجم الخط بيحرّك الارتفاع، فالنسبة من الارتفاع
+    const b = g.b0, [ax, ay] = anchorOf(b, h);
+    const h0 = Math.abs(g.sy - ay) || 1;
+    const r = Math.abs(y - ay) / h0;
+    c.size = Math.round(Math.max(18, Math.min(400,
+      (+o.size || 76) * r)));
+  }
+}
+
 /* تحديد العنصر بالسحب على المعاينة نفسها */
 function bindPick() {
   const wrap = $('#stageWrap'), lay = $('#pickLayer'), box = $('#pickBox');
@@ -1738,7 +1933,12 @@ function toast(m, ms = 2600) {
 // ------------------------------------------------------- البداية
 window.addEventListener('message', e => {
   if (!e.data) return;
-  if (e.data.vw === 'loaded') { READY = true; seek(T); }
+  if (e.data.vw === 'loaded') {
+    READY = true; seek(T);
+    // الحفظ بيعيد تحميل المحرّك، والمقاسات بتروح معاه —
+    // فالبوكس لازم يترسم تاني بعد ما يرجع
+    setTimeout(drawGrab, 80);
+  }
   if (e.data.vw === 'at') headAt(e.data.t, e.data.playing);
 });
 
@@ -1780,6 +1980,7 @@ window.initTimeline = function () {
   bindDrop();
   bindBin();
   bindPick();
+  bindGrab();
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;
