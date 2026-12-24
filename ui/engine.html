@@ -65,6 +65,8 @@
   .mark-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 
   #safe{position:absolute;display:none;border:2px dashed #ED6F5C55}
+  /* دليل القناع — للمعاينة بس، الرندر ما بينادهوش أبدًا */
+  #mguide{position:absolute;inset:0;display:none;pointer-events:none}
 </style>
 </head>
 <body>
@@ -73,7 +75,7 @@
 <svg id="grades" width="0" height="0" style="position:absolute"
      aria-hidden="true"><defs></defs></svg>
 
-<div id="stage"><div id="safe"></div></div>
+<div id="stage"><div id="safe"></div><svg id="mguide" viewBox="0 0 1080 1920" preserveAspectRatio="none"></svg></div>
 
 <script src="grade.js"></script>
 <script>
@@ -82,6 +84,7 @@
 
 const stage = document.getElementById('stage');
 const safeBox = document.getElementById('safe');
+const mGuide = document.getElementById('mguide');
 
 let DOC = null;
 let W = 1080, H = 1920;
@@ -167,7 +170,8 @@ const GDEFS = () => document.querySelector('#grades defs');
    فالمعاينة والرندر والواجهة بيقروا نفس الكود. */
 function gradeFilter(c) {
   if (!c.grade) return '';
-  const prims = VW_GRADE.svg(VW_GRADE.read(c.grade));
+  const gr = VW_GRADE.read(c.grade);
+  const prims = VW_GRADE.svg(gr, W, H);
   if (!prims) return '';
   const id = 'gr_' + c.id;
   let f = document.getElementById(id);
@@ -176,6 +180,18 @@ function gradeFilter(c) {
     f.id = id;
     f.setAttribute('color-interpolation-filters', 'sRGB');
     GDEFS().appendChild(f);
+  }
+  // من غير قناع بنسيب المنطقة الافتراضية زي ما كانت — أي تغيير
+  // فيها ممكن يحرّك ناتج الملفات القديمة. اللاير دايمًا بمقاس
+  // الكادر (.layer{inset:0}) فالقناع بإحداثيات الفريم.
+  if (gr.mask) {
+    f.setAttribute('filterUnits', 'userSpaceOnUse');
+    f.setAttribute('primitiveUnits', 'userSpaceOnUse');
+    f.setAttribute('x', 0); f.setAttribute('y', 0);
+    f.setAttribute('width', W); f.setAttribute('height', H);
+  } else if (f.hasAttribute('filterUnits')) {
+    ['filterUnits', 'primitiveUnits', 'x', 'y', 'width', 'height']
+      .forEach(a => f.removeAttribute(a));
   }
   f.innerHTML = prims;
   return `url(#${id}) `;
@@ -658,6 +674,24 @@ window.VW = {
       err: a.error ? a.error.code : null}));
   },
   showSafe(on) { safeBox.style.display = on ? 'block' : 'none'; },
+  /* بيرسم حدود القناع كخط متقطّع عشان تشوف الشكل وانت بتظبّطه.
+     الرندر ما بينادهاش، فالخط ما بيظهرش في الفيديو أبدًا. */
+  showMaskGuide(m) {
+    if (!m) { mGuide.style.display = 'none'; mGuide.innerHTML = ''; return; }
+    mGuide.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const mn = Math.min(W, H), ex = (+m.expand || 0) * mn * 0.5;
+    const cx = m.x * W, cy = m.y * H;
+    const rx = Math.max(1, m.rx * W + ex), ry = Math.max(1, m.ry * H + ex);
+    const rot = m.angle ? ` transform="rotate(${m.angle} ${cx} ${cy})"` : '';
+    const st = 'fill="none" stroke="#ED6F5C" stroke-width="4" ' +
+               'stroke-dasharray="18 12" vector-effect="non-scaling-stroke"';
+    mGuide.innerHTML = (m.kind === 'rect')
+      ? `<rect x="${cx - rx}" y="${cy - ry}" width="${rx * 2}"
+             height="${ry * 2}" rx="${(m.round || 0) * Math.min(rx, ry)}"
+             ${st}${rot}/>`
+      : `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" ${st}${rot}/>`;
+    mGuide.style.display = 'block';
+  },
   /* الواجهة بتنادي عليها عشان تحوّل cam القديمة لنقط تتعدّل بالإيد.
      حسابات الكادر كلها هنا، فما فيش رقمين في مكانين. */
   camkFromLegacy(id) {
@@ -677,6 +711,7 @@ window.addEventListener('message', async (e) => {
   if (m.vw === 'play')   play(m.t);
   if (m.vw === 'pause')  { stopAll(); tell(m.t ?? 0, false); }
   if (m.vw === 'safe')   window.VW.showSafe(m.on);
+  if (m.vw === 'maskguide') window.VW.showMaskGuide(m.mask);
   // تعديل خفيف على كليب واحد — من غير ما نعيد تحميل كل الميديا
   if (m.vw === 'patch' && DOC) {
     const n = NODES.get(m.id);

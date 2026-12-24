@@ -28,6 +28,21 @@
     out: { black: 0, white: 1 }  // نقط الإخراج — إحساس الفيلم
   };
 
+  /* القناع: شكل واحد على التدريج — التدريج بيشتغل جوّاه بس.
+     كل الأرقام **نِسب من الكادر** (مش بكسل) فالقناع ما بيتعلّقش
+     بمقاس معيّن. feather نسبة من أصغر بُعد. */
+  var MASK_DEF = {
+    kind: 'ellipse',             // ellipse | rect
+    x: 0.5, y: 0.5,              // المركز
+    rx: 0.3, ry: 0.3,            // نص العرض / نص الارتفاع
+    angle: 0,                    // بالدرجات
+    round: 0,                    // استدارة أركان المستطيل ٠..١
+    feather: 0.06,
+    expand: 0,                   // −١..١ بيكبّر أو يصغّر الشكل
+    opacity: 1,
+    inverted: false
+  };
+
   /* قنوات المنحنيات. كل واحدة مصفوفة نقط [[x,y],...] مرتّبة بالـx،
      و[] يعني الهوية (قُطر). الطرفان x=0 و x=1 ثابتين. */
   var CURVES = ['luma', 'r', 'g', 'b'];
@@ -69,6 +84,17 @@
       });
     });
 
+    if (g.mask && typeof g.mask === 'object') {
+      o.mask = {};
+      for (var mk in MASK_DEF) {
+        o.mask[mk] = (mk in g.mask)
+          ? (mk === 'inverted' ? !!g.mask[mk]
+             : mk === 'kind' ? (g.mask[mk] === 'rect' ? 'rect' : 'ellipse')
+             : num(g.mask[mk], MASK_DEF[mk]))
+          : MASK_DEF[mk];
+      }
+    }
+
     // وبعدين المسطّح القديم — بس للحقول اللي القسم ما حدّدهاش،
     // عشان ملف فيه الاتنين ما يتحسبش مرتين.
     for (var ok in OLD) {
@@ -98,6 +124,13 @@
       });
       if (keep) out[s] = keep;
     });
+    if (gr.mask) {
+      var m = {};
+      for (var mk in MASK_DEF)
+        if (gr.mask[mk] !== MASK_DEF[mk]) m[mk] = gr.mask[mk];
+      m.kind = gr.mask.kind;     // النوع بيتحفظ دايمًا
+      out.mask = m;
+    }
     return Object.keys(out).length ? out : null;
   }
 
@@ -170,6 +203,31 @@
     return curveAt(cleanPts(pts), xs);
   }
 
+  /* صورة القناع كـdata URI: الشكل أبيض على خلفية سودا.
+     بتتحط في feImage وبتتحوّل لألفا جوه الفلتر. */
+  function maskImage(m, W, H) {
+    var mn = Math.min(W, H);
+    var ex = m.expand * mn * 0.5;
+    var cx = m.x * W, cy = m.y * H;
+    var rx = Math.max(1, m.rx * W + ex), ry = Math.max(1, m.ry * H + ex);
+    var rot = m.angle
+      ? ' transform="rotate(' + m.angle + ' ' + cx + ' ' + cy + ')"' : '';
+    var shape;
+    if (m.kind === 'rect') {
+      var r = m.round * Math.min(rx, ry);
+      shape = '<rect x="' + (cx - rx) + '" y="' + (cy - ry) + '" width="' +
+        (rx * 2) + '" height="' + (ry * 2) + '" rx="' + r + '" ry="' + r +
+        '" fill="#fff"' + rot + '/>';
+    } else {
+      shape = '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx +
+        '" ry="' + ry + '" fill="#fff"' + rot + '/>';
+    }
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W +
+      '" height="' + H + '"><rect width="' + W + '" height="' + H +
+      '" fill="#000"/>' + shape + '</svg>';
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+  }
+
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function smooth(e0, e1, x) {
     var t = clamp01((x - e0) / (e1 - e0));
@@ -209,7 +267,7 @@
      جاما ← نقط الدخول ← منحنى النبرة ← توازن اللون ← تشبّع ← نقط الإخراج.
      الجاما الأول وإلا بتزحزح الأطراف، ونقط الإخراج آخر حاجة عشان
      اللوك ما يتمسحش. ملف قديم بيطلّع نفس البدائل بالظبط. */
-  function svg(gr) {
+  function svg(gr, W, H) {
     var b = gr.basic, o = gr.out, s = '';
     if (!gr.on || b.on === false) return '';
 
@@ -277,11 +335,37 @@
     if (o.black !== 0 || o.white !== 1)
       s += fn3('linear', 'slope="' + (o.white - o.black).toFixed(4) +
                '" intercept="' + o.black.toFixed(4) + '"');
+
+    /* القناع آخر حاجة: التدريج كله بيتعمل عادي، وبعدين بنقص منه
+       جوه الشكل بس وبنركّبه على اللقطة الأصلية. كده مش محتاجين
+       نكرّر اللاير ولا نفتح ديكودر تاني للفيديو. */
+    var m = gr.mask;
+    if (m && W && H) {
+      var mn = Math.min(W, H);
+      var sd = Math.max(0.01, m.feather * mn / 3);
+      var op = clamp01(m.opacity);
+      // الاتجاه والشفافية في جدول واحد بعد التنعيم
+      var tv = m.inverted ? (op.toFixed(3) + ' 0') : ('0 ' + op.toFixed(3));
+      s += '<feOffset dx="0" dy="0" result="G"/>' +
+        '<feImage x="0" y="0" width="' + W + '" height="' + H +
+        '" result="MSRC" href="' + maskImage(m, W, H) + '"/>' +
+        // اللمعان ← ألفا
+        '<feColorMatrix in="MSRC" type="matrix" result="MA" values="' +
+        '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.2126 0.7152 0.0722 0 0"/>' +
+        '<feGaussianBlur in="MA" stdDeviation="' + sd.toFixed(2) +
+        '" result="MB"/>' +
+        '<feComponentTransfer in="MB" result="MC">' +
+        '<feFuncA type="table" tableValues="' + tv + '"/>' +
+        '</feComponentTransfer>' +
+        '<feComposite in="G" in2="MC" operator="in" result="IN"/>' +
+        '<feComposite in="IN" in2="SourceGraphic" operator="over"/>';
+    }
     return s;
   }
 
   root.VW_GRADE = {DEF: DEF, SECTIONS: SECTIONS, CURVES: CURVES,
                    read: read, trim: trim, svg: svg, toneTable: toneTable,
                    curveTable: curveTable, curveAt: curveAt,
-                   cleanPts: cleanPts, isIdentity: isIdentity};
+                   cleanPts: cleanPts, isIdentity: isIdentity,
+                   MASK_DEF: MASK_DEF, maskImage: maskImage};
 })(typeof window !== 'undefined' ? window : this);

@@ -456,6 +456,98 @@ function mergeLook(grade, look) {
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
+/* ---------------------------------------------------- قناع التدريج
+   شكل واحد على اللقطة: التدريج بيشتغل جوّاه بس (أو برّه لو مقلوب).
+   كل الأرقام نِسب من الكادر، فالقناع ما بيتعلّقش بمقاس. */
+const MK = {x: 'المكان الأفقي', y: 'المكان الرأسي',
+            rx: 'العرض', ry: 'الارتفاع', angle: 'الزاوية',
+            round: 'استدارة الأركان', feather: 'النعومة',
+            expand: 'كبّر/صغّر', opacity: 'الشفافية'};
+
+function maskGuide(c) {
+  if (!FRAME || !FRAME.contentWindow) return;
+  const m = (VW_GRADE.read(c && c.grade).mask) || null;
+  FRAME.contentWindow.postMessage({vw: 'maskguide', mask: m}, '*');
+}
+
+function maskRows(c) {
+  const m = VW_GRADE.read(c.grade).mask;
+  if (!m) {
+    return `<div class="fxbox"><b>قناع التدريج</b>
+      <div class="row"><button type="button" class="go" id="mkAdd">
+        ⬭ حط قناع على التدريج</button></div>
+      <div class="hint">التدريج هيشتغل جوه الشكل بس — تغمّق الخلفية
+        من غير ما تغمّق الوش، أو تدفّي ركن لوحده.</div>
+      </div>`;
+  }
+  const sl = (k, lo, hi, st) =>
+    `<div class="row"><label>${MK[k]}</label>
+     <input type="range" data-mk="${k}" min="${lo}" max="${hi}" step="${st}"
+            value="${m[k]}"><span class="fxv">${(+m[k]).toFixed(2)}</span></div>`;
+  return `<div class="fxbox"><b>قناع التدريج</b>
+    <div class="row" id="mkKind" style="gap:4px">
+      <button type="button" class="mini${m.kind === 'ellipse' ? ' on' : ''}"
+              data-mkk="ellipse">⬭ دايرة</button>
+      <button type="button" class="mini${m.kind === 'rect' ? ' on' : ''}"
+              data-mkk="rect">▭ مستطيل</button>
+    </div>
+    ${sl('x', 0, 1, 0.005)}
+    ${sl('y', 0, 1, 0.005)}
+    ${sl('rx', 0.02, 0.9, 0.005)}
+    ${sl('ry', 0.02, 0.9, 0.005)}
+    ${sl('angle', -90, 90, 1)}
+    ${m.kind === 'rect' ? sl('round', 0, 1, 0.02) : ''}
+    ${sl('feather', 0, 0.4, 0.005)}
+    ${sl('expand', -0.3, 0.3, 0.005)}
+    ${sl('opacity', 0, 1, 0.02)}
+    <div class="row" style="gap:6px">
+      <label style="flex:0 0 auto"><input type="checkbox" id="mkInv"
+        ${m.inverted ? 'checked' : ''}> برّه بدل جوّه</label>
+      <button type="button" class="mini" id="mkDel">شيل القناع</button>
+    </div>
+    <div class="hint">الخط المتقطّع في المعاينة هو حدود القناع —
+      مش بيظهر في الرندر. «برّه بدل جوّه» بتقلبه، فتقدر تغمّق
+      الخلفية وتسيب الوش.</div>
+    </div>`;
+}
+
+function mkWrite(c, patch) {
+  const gr = VW_GRADE.read(c.grade);
+  gr.mask = Object.assign({}, VW_GRADE.MASK_DEF, gr.mask || {}, patch);
+  const t = VW_GRADE.trim(gr);
+  if (t) c.grade = t; else delete c.grade;
+}
+
+function wireMask(c) {
+  const add = $('#mkAdd');
+  if (add) add.onclick = () => {
+    mkWrite(c, {}); inspect(); patchClip(c); maskGuide(c); queueSave();
+  };
+  const del = $('#mkDel');
+  if (del) del.onclick = () => {
+    const gr = VW_GRADE.read(c.grade);
+    delete gr.mask;
+    const t = VW_GRADE.trim(gr);
+    if (t) c.grade = t; else delete c.grade;
+    inspect(); patchClip(c); maskGuide(c); queueSave();
+  };
+  $$('#mkKind button').forEach(b => b.onclick = () => {
+    mkWrite(c, {kind: b.dataset.mkk});
+    inspect(); patchClip(c); maskGuide(c); queueSave();
+  });
+  $$('#insp [data-mk]').forEach(el => el.addEventListener('input', () => {
+    mkWrite(c, {[el.dataset.mk]: parseFloat(el.value)});
+    el.nextElementSibling.textContent = (+el.value).toFixed(2);
+    patchClip(c); maskGuide(c); queueSave();
+  }));
+  const inv = $('#mkInv');
+  if (inv) inv.onchange = () => {
+    mkWrite(c, {inverted: inv.checked});
+    patchClip(c); queueSave();
+  };
+  maskGuide(c);
+}
+
 /* ------------------------------------------------ محرّر المنحنيات
    القناة المفتوحة بتفضل بين إعادات الرسم. الرسمة بتتعمل بنفس
    curveTable بتاعة المحرّك، فاللي بتشوفه هو اللي بيترندر. */
@@ -634,6 +726,7 @@ function gradeRows(c) {
     </details>
     </div>
     ${curveRows()}
+    ${maskRows(c)}
     <div class="fxbox"><b>نقط الإخراج</b>
     ${sl('out.black', 0, 0.18, 0.005)}
     ${sl('out.white', 0.72, 1, 0.005)}
@@ -678,6 +771,7 @@ function inspect() {
   const hit = SELC && findClip(SELC);
   if (!hit) {
     box.innerHTML = '<div class="empty">اضغط على كليب في التايم لاين عشان تعدّله.</div>' + KEYS;
+    maskGuide(null);
     return;
   }
   const {tr, c} = hit;
@@ -828,6 +922,7 @@ function inspect() {
     patchClip(c); queueSave();
   }));
   wireCurves(c);
+  wireMask(c);
   const applyLookAll = (look, name) => {
     for (const tr2 of DOC.tracks) {
       if (tr2.kind !== 'video') continue;

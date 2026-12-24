@@ -189,8 +189,10 @@
 .cvbox .cvdiag{stroke:var(--dim);stroke-width:.5;stroke-dasharray:2 2}
 .cvbox circle{cursor:grab}
 .cvbox circle:active{cursor:grabbing}
-#cvTab button.on{background:var(--accent);color:#FAF7EF;
-                 border-color:var(--ink)}
+#cvTab button.on,#mkKind button.on{background:var(--accent);
+  color:#FAF7EF;border-color:var(--ink)}
+#mkKind{gap:4px}
+.fxbox .row label input[type=checkbox]{vertical-align:-3px;margin-left:4px}
 .fxbox .row.kf .del:hover{opacity:1;color:var(--accent)}
 /* ===== هوية كوبي واي — نيو-بروتالزم =====================================
    الشريط والخصائص والتايم لاين بقوا كريمي بحدود حبر.
