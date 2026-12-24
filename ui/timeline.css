@@ -299,6 +299,10 @@
 .fxbox .looks .look:hover{background:var(--coral)}
 
 /* تحديد العنصر بالسحب على المعاينة */
+/* صف فيه حقلين جنب بعض — القص من الناحيتين */
+.two{display:flex; gap:6px}
+.two > *{flex:1; min-width:0}
+
 /* التحكّم المباشر على المعاينة — سحب وتحجيم زي أي محرّر */
 #grab{position:absolute; inset:0; z-index:4; cursor:default}
 #stageWrap.picking #grab{pointer-events:none}

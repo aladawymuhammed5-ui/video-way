@@ -144,6 +144,15 @@ def check(doc):
                 bad.append(f"{cid}: انتقال مش معروف {c['trans']!r}")
             if c.get("zoom") is not None and not 0.05 <= float(c["zoom"]) <= 12:
                 bad.append(f"{cid}: زووم غريب {c['zoom']}")
+            cr = c.get("crop") or {}
+            for side in ("l", "r", "t", "b"):
+                v = float(cr.get(side) or 0)
+                if not 0 <= v <= 0.9:
+                    bad.append(f"{cid}: قص غريب {side}={v}")
+            if float(cr.get("l") or 0) + float(cr.get("r") or 0) > 0.9:
+                bad.append(f"{cid}: القص الأفقي ماسح الكادر")
+            if float(cr.get("t") or 0) + float(cr.get("b") or 0) > 0.9:
+                bad.append(f"{cid}: القص الرأسي ماسح الكادر")
             for i, k in enumerate(c.get("camk") or []):
                 if not isinstance(k, dict) or "t" not in k:
                     bad.append(f"{cid}: نقطة كاميرا {i} مش سليمة")

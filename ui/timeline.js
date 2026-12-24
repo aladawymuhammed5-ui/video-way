@@ -413,6 +413,17 @@ function camBind(c, tr) {
     c.zoom = p.zoom; c.panX = p.panX; c.panY = p.panY;
     seek(c.t + p.t); inspect();
   });
+  $$('#insp [data-a]').forEach(b => b.onclick = () => {
+    const a = b.dataset.a;
+    pushUndo();
+    if (a === 'flipH' || a === 'flipV') {
+      if (c[a]) delete c[a]; else c[a] = true;
+    } else if (a === 'frameReset') {
+      delete c.crop; delete c.rot; delete c.flipH; delete c.flipV;
+    } else return;
+    patchClip(c); inspect(); queueSave();
+  });
+
   $$('#insp [data-kfdel]').forEach(b => b.onclick = () => {
     c.camk = c.camk.filter(x => x.t !== +b.dataset.kfdel);
     if (!c.camk.length) delete c.camk;
@@ -850,6 +861,17 @@ function inspect() {
     h += row('الزووم',  num('zoom', c.zoom ?? 1, '0.05'));
     h += row('يمين/شمال', num('panX', c.panX ?? 0, '0.01'));
     h += row('فوق/تحت',  num('panY', c.panY ?? 0, '0.01'));
+    const cr = c.crop || {};
+    h += row('الزاوية', num('rot', c.rot ?? 0, '1'));
+    h += row('القص ↑↓', `<span class="two">${
+      num('crop.t', cr.t ?? 0, '0.01')}${num('crop.b', cr.b ?? 0, '0.01')}</span>`);
+    h += row('القص ←→', `<span class="two">${
+      num('crop.l', cr.l ?? 0, '0.01')}${num('crop.r', cr.r ?? 0, '0.01')}</span>`);
+    h += row('اقلب', `<span class="two">` +
+      `<button class="ghost" data-a="flipH">${c.flipH ? '◧ متقلوب' : '◧ أفقي'}</button>` +
+      `<button class="ghost" data-a="flipV">${c.flipV ? '⬓ متقلوب' : '⬓ رأسي'}</button></span>`);
+    if (cr.l || cr.r || cr.t || cr.b || c.rot || c.flipH || c.flipV)
+      h += row('', `<button class="ghost" data-a="frameReset">صفّر القص والزاوية</button>`);
     h += `<div class="hint">الزووم ١ = ملى الكادر. الإزاحة بالنسبة لعرض
       الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length && !(c.camk || []).length
         ? ` الكليب ده عليه حركة كاميرا قديمة (${c.cam.length} نقطة) —
@@ -913,9 +935,16 @@ function inspect() {
 
   $$('#insp [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
-    if (el.type === 'number') c[k] = parseFloat(el.value) || 0;
+    const v = el.type === 'number' ? (parseFloat(el.value) || 0) : el.value;
+    if (k.includes('.')) {
+      // مسار جوّه قسم زي `crop.l`
+      const [sec, key] = k.split('.');
+      c[sec] = Object.assign({}, c[sec]);
+      c[sec][key] = v;
+    }
+    else if (el.type === 'number') c[k] = v;
     else if (el.tagName === 'SELECT' && el.value === '') delete c[k];
-    else c[k] = el.value;
+    else c[k] = v;
     if (k === 't' || k === 'dur') draw();
     // فيه حركة كاميرا؟ يبقى الأرقام دي بتخص النقطة اللي المؤشر عليها
     if (['zoom', 'panX', 'panY'].includes(k) && c.camk && c.camk.length) {
@@ -1593,7 +1622,7 @@ function drawGrab() {
   if (!b) { box.hidden = true; return; }
   const k = stageK();
   box.hidden = false;
-  box.classList.toggle('bg', b.kind === 'video');
+
   box.style.left   = (b.x * k) + 'px';
   box.style.top    = (b.y * k) + 'px';
   box.style.width  = (b.w * k) + 'px';
@@ -1642,6 +1671,8 @@ function bindGrab() {
     GRAB = {id, handle, sx, sy, c: got.c, kind: b ? b.kind : 'video',
             b0: b ? {...b} : null,
             o: JSON.parse(JSON.stringify(got.c)), moved: false};
+    const [ux, uy] = unrot(GRAB, sx, sy);
+    GRAB.sx = ux; GRAB.sy = uy;
     lay.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -1653,7 +1684,10 @@ function bindGrab() {
 
   lay.addEventListener('pointermove', e => {
     if (!GRAB) return;
-    const [x, y] = at(e);
+    const [sx, sy] = at(e);
+    // العنصر ممكن يكون مدوّر، والمقابض بتلفّ معاه. بنفكّ الدوران
+    // عن حركة الماوس عشان «اسحب لليمين» تفضل يمين الصندوق نفسه.
+    const [x, y] = unrot(GRAB, sx, sy);
     const dx = x - GRAB.sx, dy = y - GRAB.sy;
     if (!GRAB.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     if (!GRAB.moved) { GRAB.moved = true; pushUndo(); }
@@ -1671,10 +1705,36 @@ function bindGrab() {
   lay.addEventListener('pointercancel', end);
 }
 
+/* بيرجّع نقطة الماوس لإطار العنصر قبل ما يتدوّر. الدوران على
+   اللاير، فالمقابض بتلفّ معاه — من غير الفك ده سحب المقبض
+   الجنبي في لقطة مايلة ٩٠ درجة كان هيقص من فوق مش من الجنب. */
+function unrot(g, x, y) {
+  const b = g.b0, r = b ? (+b.rot || 0) : 0;
+  if (!r) return [x, y];
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  const a = -r * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+  const px = x - cx, py = y - cy;
+  return [cx + px * co - py * si, cy + px * si + py * co];
+}
+
 /* الركن المقابل للمقبض — هو اللي بيفضل ثابت وإنت بتحجّم.
    كان بيتحسب من مركز البوكس، وده بيتفجّر في العناصر القصيرة:
    كابشن ارتفاعه ١٥٨ يبقى نص ارتفاعه ٧٩، فأي سحب بسيط يبقى
    نسبته ضخمة. الركن المقابل بيدّي نسبة من مقاس العنصر نفسه. */
+/* زاوية الماوس حوالين نص الصندوق، ٠–٣٥٩. بنضيف دوران العنصر
+   لأن x,y اترجّعوا لإطاره قبل الدوران. Shift بيثبّت على ١٥. */
+function turn(g, x, y) {
+  const b = g.b0;
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  let a = Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90 + (+b.rot || 0);
+  if (SHIFT) a = Math.round(a / 15) * 15;
+  return Math.round((a % 360 + 360) % 360);
+}
+
+let SHIFT = false;
+addEventListener('keydown', e => { if (e.key === 'Shift') SHIFT = true; });
+addEventListener('keyup',   e => { if (e.key === 'Shift') SHIFT = false; });
+
 function anchorOf(b, h) {
   const r = b.x + b.w, bo = b.y + b.h;
   if (h === 'se' || h === 'e' || h === 's') return [b.x, b.y];
@@ -1697,6 +1757,20 @@ function apply(g, dx, dy, x, y) {
     if (!h) {
       c.panX = +((+o.panX || 0) + dx / W).toFixed(4);
       c.panY = +((+o.panY || 0) + dy / H).toFixed(4);
+    } else if (h === 'rot') {
+      c.rot = turn(g, x, y);
+    } else if (h.length === 1) {
+      // مقبض جنبي = قص من الناحية دي. المقابل بيفضل مكانه،
+      // فالصندوق بيصغر من ناحية واحدة بس زي أي محرّر.
+      const cr = Object.assign({l: 0, r: 0, t: 0, b: 0}, o.crop || {});
+      if (h === 'w') cr.l = (+cr.l || 0) + dx / W;
+      if (h === 'e') cr.r = (+cr.r || 0) - dx / W;
+      if (h === 'n') cr.t = (+cr.t || 0) + dy / H;
+      if (h === 's') cr.b = (+cr.b || 0) - dy / H;
+      for (const k2 of 'lrtb') cr[k2] = +Math.max(0, Math.min(0.9,
+        cr[k2] || 0)).toFixed(4);
+      if (cr.l + cr.r > 0.9 || cr.t + cr.b > 0.9) return;
+      c.crop = cr;
     } else {
       const b = g.b0, [ax, ay] = anchorOf(b, h);
       const w0 = Math.abs(g.sx - ax) || 1;
@@ -1711,10 +1785,7 @@ function apply(g, dx, dy, x, y) {
       c.x = +Math.max(0, Math.min(1, (o.x ?? 0.5) + dx / W)).toFixed(4);
       c.y = +Math.max(0, Math.min(1, (o.y ?? 0.5) + dy / H)).toFixed(4);
     } else if (h === 'rot') {
-      const b = g.b0;
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-      const a = Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90;
-      c.rot = Math.round(a);
+      c.rot = turn(g, x, y);
     } else {
       const b = g.b0, [ax, ay] = anchorOf(b, h);
       const w0 = Math.abs(g.sx - ax) || 1;
@@ -1732,9 +1803,7 @@ function apply(g, dx, dy, x, y) {
     const base = o.y ?? (place === 'top' ? 220 : place === 'mid' ? 0 : 600);
     c.y = Math.round(base + sign * dy);
   } else if (h === 'rot') {
-    const b = g.b0;
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    c.rot = Math.round(Math.atan2(y - cy, x - cx) * 180 / Math.PI + 90);
+    c.rot = turn(g, x, y);
   } else if (h === 'w' || h === 'e') {
     const d = (h === 'w') ? dx : -dx;
     c.x = Math.round(Math.max(0, Math.min(W / 2 - 40, (o.x ?? 72) + d)));

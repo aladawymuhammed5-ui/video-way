@@ -270,6 +270,54 @@ function baseFit(c, win, sw, sh) {
   return {b, k0: pick(win.w / b.w, win.h / b.h)};
 }
 
+/* صندوق القص بإحداثيات الكادر. c.crop كسور من ١ لكل ناحية،
+   فالمستندات القديمة (من غير crop) بتطلع الكادر كله زي ما هي. */
+function cropRect(c) {
+  const cr = c.crop || {};
+  const l = Math.max(0, Math.min(0.9, +cr.l || 0));
+  const r = Math.max(0, Math.min(0.9, +cr.r || 0));
+  const t = Math.max(0, Math.min(0.9, +cr.t || 0));
+  const b = Math.max(0, Math.min(0.9, +cr.b || 0));
+  return {x: l * W, y: t * H,
+          w: Math.max(40, (1 - l - r) * W),
+          h: Math.max(40, (1 - t - b) * H), l, r, t, b};
+}
+
+/* القص والدوران والقلب بيتحطوا على اللاير نفسه مش على الميديا:
+   اللاير جوّاه الإضاءة والفينيت كمان، والاتنين لازم يتقصّوا معاه.
+   clip-path بيشتغل في إحداثيات اللاير قبل الـtransform، فالقص
+   بيفضّل مستطيل والدوران بيلفّه هو وكل اللي جوّاه. */
+function frameLayer(layer, c) {
+  const q = cropRect(c);
+  const cut = (q.l || q.r || q.t || q.b)
+    ? `inset(${(q.t * 100).toFixed(3)}% ${(q.r * 100).toFixed(3)}%` +
+      ` ${(q.b * 100).toFixed(3)}% ${(q.l * 100).toFixed(3)}%)`
+    : '';
+  const rot = +c.rot || 0;
+  const fh = c.flipH ? -1 : 1, fv = c.flipV ? -1 : 1;
+  const tf = (rot || fh < 0 || fv < 0)
+    ? `rotate(${rot}deg)` + (fh < 0 || fv < 0 ? ` scale(${fh},${fv})` : '')
+    : '';
+  // الدوران حوالين نص صندوق القص، مش نص الكادر
+  const org = tf ? ((q.x + q.w / 2) + 'px ' + (q.y + q.h / 2) + 'px') : '';
+
+  /* لقطة من غير قص ولا دوران ما بنلمسلهاش أي خاصية — ولا حتى
+     نكتبها فاضية. مجرّد كتابة clipPath أو transform-origin على
+     لاير بتحطّه في مسار تركيب تاني وبتغيّر الترسيم. الشرط التاني
+     في كل سطر هو اللي بيخلّي أول كتابة متتحصلش أصلاً. */
+  if (layer._cut !== cut && (cut || layer._cut)) {
+    layer.style.clipPath = cut;
+    layer._cut = cut;
+  }
+  if (layer._org !== org && (org || layer._org)) {
+    layer.style.transformOrigin = org;
+    layer._org = org;
+  }
+  // ما بنكتبش transform هنا: الانتقال بيكتبه على نفس اللاير كل
+  // فريم وكان بيمسح الدوران. بنسيبه هنا وهو بيركّبه جوّه بتاعه.
+  layer._ftf = tf;
+}
+
 /* بيحط الميديا في مكانها بزووم وإزاحة معيّنين */
 function placeMedia(media, c, win, sw, sh, zoom, panX, panY) {
   const {b, k0} = baseFit(c, win, sw, sh);
@@ -572,7 +620,11 @@ function render(t) {
       if (kind === 'punch'){ sc = lerp(1, 1.3, u); }
     }
     n.layer.style.opacity = op;
-    n.layer.style.transform = `translateX(${dx}px) scale(${sc})`;
+    // الانتقال برّه والإطار (دوران وقلب) جوّه — بالترتيب ده
+    // الزحلقة بتفضل في اتجاه الكادر مهما كانت اللقطة مايلة
+    n.layer.style.transform =
+      `translateX(${dx}px) scale(${sc})` +
+      (n.layer._ftf ? ' ' + n.layer._ftf : '');
     // ما نلمسش الخاصية غير لما تتغيّر فعلاً: مجرّد كتابتها فاضية
     // على كل لاير بتحطّه في مسار تركيب تاني وبتغيّر الترسيم شوية
     const pm = n.layer._mask || '';
@@ -619,6 +671,7 @@ function render(t) {
       } else {
         placeMedia(n.layer._media, c, win, sw, sh, c.zoom, c.panX, c.panY);
       }
+      frameLayer(n.layer, c);
       if (n.layer._isVid)
         seekVideo(n.layer._media, clamp((+c.in || 0) + lt, 0, 1e6));
     } else if (n.kind === 'sticker') {
@@ -768,6 +821,14 @@ function boxes() {
     if (n.layer.style.display === 'none') continue;
     const el = (n.kind === 'text' || n.kind === 'sticker')
       ? (n.layer._el || n.layer) : n.layer;
+    // اللقطة: الصندوق هو القص نفسه (محسوب، مش مقيس) — الدوران
+    // بيلفّ اللاير فالمقاس المقيس بيبقى الإطار المحيط مش الصندوق
+    if (n.kind === 'video') {
+      const q = cropRect(n.clip);
+      out.push({id: n.clip.id, kind: 'video', x: q.x, y: q.y,
+                w: q.w, h: q.h, rot: +n.clip.rot || 0});
+      continue;
+    }
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     out.push({
