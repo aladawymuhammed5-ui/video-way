@@ -56,6 +56,8 @@ EDITS_DIR = HERE / "edits"
 MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")]
 
 JOBS = {}           # job_id -> dict
+# العملية نفسها بتتحفظ برّه JOBS، لأن JOBS بيتبعت JSON للواجهة
+JOB_PROC = {}       # job_id -> Popen
 JOB_LOCK = threading.Lock()
 
 # ---------------------------------------------------- الوصول من الشبكة
@@ -463,6 +465,33 @@ def outputs():
 
 
 # ------------------------------------------------------------------ الرندر
+def stop_job(jid):
+    """بيقفل الشغل. لازم الشجرة كلها: الأدوات بتشغّل ffmpeg ابن ليها،
+    وقتل البايثون لوحده بيسيب ffmpeg شغّال وهو اللي بياكل المعالج."""
+    with JOB_LOCK:
+        job = JOBS.get(jid)
+        p = JOB_PROC.get(jid)
+    if not job:
+        return "مفيش شغل بالرقم ده"
+    if job.get("done") or p is None:
+        return None
+    killed = False
+    if sys.platform == "win32":
+        r = subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)],
+                           capture_output=True)
+        killed = (r.returncode == 0)
+    if not killed:
+        try:
+            p.kill()
+            killed = True
+        except Exception:
+            pass
+    with JOB_LOCK:
+        job["stopped"] = True
+        job["lines"].append("— اتوقف —")
+    return None
+
+
 def start_job(kind, target, extra=None):
     if kind == "reels":
         cmd = [sys.executable, "-X", "utf8", "make_reels.py"]
@@ -535,6 +564,8 @@ def start_job(kind, target, extra=None):
             p = subprocess.Popen(cmd, cwd=str(HERE), stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, text=True,
                                  encoding="utf-8", errors="replace", bufsize=1)
+            with JOB_LOCK:
+                JOB_PROC[jid] = p
             for line in p.stdout:
                 line = line.rstrip()
                 if line:
@@ -548,6 +579,8 @@ def start_job(kind, target, extra=None):
             job["ok"] = False
         finally:
             job["done"] = True
+            with JOB_LOCK:
+                JOB_PROC.pop(jid, None)
 
     threading.Thread(target=run, daemon=True).start()
     return jid
@@ -914,6 +947,13 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({"ok": True, "rev": doc["rev"],
                                        "duration": doc["duration"],
                                        "notes": notes})
+
+            if u.path == "/api/job-stop":
+                jid = str(data.get("id") or "")
+                err = stop_job(jid)
+                if err:
+                    return self.send_json({"error": err}, 404)
+                return self.send_json({"ok": True})
 
             if u.path == "/api/who":
                 name = (str(data.get("name") or "حد")).strip()[:24] or "حد"

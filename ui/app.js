@@ -210,8 +210,14 @@ async function render(target, kind = 'reels') {
 }
 
 /* بيتابع شغل شغّال ويملا نافذة السجل. بيستخدمه الرندر والتايم لاين. */
+let JOB_ID = null;      // الشغل الشغّال — زرار «وقّف» بيقفله
+
 function poll(id) {
   JOB_T0 = Date.now();
+  JOB_ID = id;
+  $('#jobStop').hidden = false;
+  $('#jobStop').disabled = false;
+  $('#jobStop').textContent = 'وقّف';
   const bar = $('#jobBar'), fill = bar.querySelector('i'), now = $('#jobNow');
   bar.className = 'wait'; fill.style.width = '0';
   now.textContent = 'بيشتغل…';
@@ -254,7 +260,16 @@ function poll(id) {
 
     if (j.done) {
       clearInterval(tick);
+      JOB_ID = null;
+      $('#jobStop').hidden = true;
       $('#jobClose').disabled = false;
+      if (j.stopped) {
+        $('#jobTitle').textContent = 'اتوقف';
+        bar.className = '';
+        fill.style.width = '0';
+        now.textContent = `اتوقف بعد ${secs}ث`;
+        return;
+      }
       bar.className = '';
       fill.style.width = '100%';
       if (j.ok) {
@@ -639,6 +654,19 @@ async function init() {
   };
   $('#renderAll').onclick = () => render(null);
   $('#jobClose').onclick = () => { $('#overlay').hidden = true; };
+  $('#jobStop').onclick = async () => {
+    if (!JOB_ID) return;
+    $('#jobStop').disabled = true;
+    $('#jobStop').textContent = 'بيقف…';
+    try {
+      await api('/api/job-stop', {method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: JOB_ID})});
+    } catch (e) {
+      $('#jobStop').disabled = false;
+      $('#jobStop').textContent = 'وقّف';
+    }
+  };
   // فتح نافذة ويندوز كان بيغطّي الأداة ويوديك بعيد. الزرار ده بقى
   // بيوديك لتبويب «الناتج» جوه الأداة، وفتح ويندوز بقى اختيار هناك.
   $('#folder').onclick = () => $('.tab[data-view=out]').click();

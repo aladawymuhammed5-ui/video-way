@@ -28,11 +28,21 @@ HERE = pathlib.Path(__file__).parent
 MODELS = HERE / "models"
 
 # من الأسرع للأدق. أول واحد موجود هو اللي بيتستعمل.
-PREFER = ["ggml-medium-q5_0.bin", "ggml-medium-q8_0.bin", "ggml-medium.bin",
-          "ggml-small-q5_1.bin", "ggml-small.bin", "ggml-base.bin"]
+# الترتيب ده كان مقلوب: medium (١.٤ جيجا) كان الأول، فكل تفريغ
+# كان بياخد أضعاف وقته من غير سبب. small أسرع ٥-٨ مرات وكفاية
+# للعربي الواضح. للصوت الصعب: --model ggml-medium.bin
+PREFER = ["ggml-small-q5_1.bin", "ggml-small.bin", "ggml-base.bin",
+          "ggml-medium-q5_0.bin", "ggml-medium-q8_0.bin", "ggml-medium.bin"]
+
+# أدق موديل موجود — للي يختار الدقة على السرعة
+ACCURATE = ["ggml-medium-q5_0.bin", "ggml-medium-q8_0.bin", "ggml-medium.bin",
+            "ggml-small-q5_1.bin", "ggml-small.bin", "ggml-base.bin"]
 
 
-def pick_model(name=None):
+def pick_model(name=None, best=False):
+    if name == "best":
+        name = None
+        best = True
     if name:
         p = pathlib.Path(name)
         if not p.is_absolute():
@@ -40,13 +50,13 @@ def pick_model(name=None):
         if not p.exists():
             raise SystemExit(f"مفيش موديل بالاسم ده: {p}")
         return p
-    for n in PREFER:
+    for n in (ACCURATE if best else PREFER):
         p = MODELS / n
         if p.exists():
             return p
     raise SystemExit(
         "مفيش موديل تفريغ في models/.\n"
-        "نزّل ggml-medium.bin (أو ggml-medium-q5_0.bin الأسرع) من whisper.cpp.")
+        "نزّل ggml-small-q5_1.bin (سريع) من whisper.cpp.")
 
 
 def srt_seconds(t):
