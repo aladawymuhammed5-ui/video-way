@@ -11,6 +11,7 @@
 "use strict";
 
 let DOC = null;        // المستند الحالي
+let MARKS = [];        // ملاحظات المراجعة — بتترسم على المسطرة
 let SELC = null;       // الكليب المختار
 let T = 0;             // مكان المؤشر بالثواني
 let PPS = 42;          // بكسل لكل ثانية (الزووم)
@@ -228,7 +229,12 @@ function draw() {
   const step = PPS > 70 ? 1 : PPS > 30 ? 2 : 5;
   for (let s = 0; s <= DOC.duration + step; s += step)
     h += `<div class="tick" style="right:${s*PPS}px">${s}ث</div>`;
-  h += `</div>`;
+    for (const m of MARKS) {
+    const ttl = (m.text || 'ملاحظة').replace(/"/g, '');
+    h += `<div class="mk" style="right:${m.t*PPS}px" data-t="${m.t}"`
+       + ` data-mark="${m.url || ''}" title="${ttl}">◆</div>`;
+  }
+h += `</div>`;
 
   for (const tr of DOC.tracks) {
     const isA = tr.kind === 'audio';
@@ -2144,6 +2150,33 @@ function showStart() {
 }
 
 // ------------------------------------------------------- التحميل
+/* بيجيب ملاحظات الريل ويرسمها. بيتنادى بعد التحميل وبعد كل حفظ. */
+async function loadMarks() {
+  const name = $('#edPick') ? $('#edPick').value : '';
+  if (!name) { MARKS = []; return; }
+  try {
+    const r = await fetch('/api/notes?name=' + encodeURIComponent(name)
+      + (location.search ? '&' + location.search.slice(1) : ''));
+    MARKS = (await r.json()).map(n => ({
+      t: +n.t, text: n.text || '',
+      url: n.mark ? ('/file?p=' + encodeURIComponent(n.mark)) : ''}));
+  } catch (e) { MARKS = []; }
+}
+
+window.reloadMarks = async function () { await loadMarks(); draw(); seek(T); };
+
+function bindMarks() {
+  document.addEventListener('click', e => {
+    const m = e.target.closest && e.target.closest('.tl-ruler .mk');
+    if (!m) return;
+    e.preventDefault(); e.stopPropagation();
+    const t = +m.dataset.t;
+    seek(t);
+    if (window.openMarkAt)
+      window.openMarkAt($('#edPick').value, t, m.dataset.mark || '');
+  }, true);
+}
+
 async function openDoc(name) {
   if (!name) { DOC = null; draw(); showStart(); return; }
   DOC = await api('/api/edit?name=' + encodeURIComponent(name));
@@ -2152,6 +2185,7 @@ async function openDoc(name) {
   UNDO.length = REDO.length = 0;
   SNAP = snapshot();
   localStorage.setItem('vw.edit', name);
+  await loadMarks();
   draw(); inspect(); fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
   showStart();
@@ -2270,6 +2304,7 @@ window.initTimeline = function () {
     Promise.resolve(fn(tr.id))
       .catch(e => toast('ما اتضافش: ' + e.message, 5000));
   });
+  bindMarks();
   $('#zoomIn').onclick  = () => { PPS = Math.min(260, PPS * 1.5); draw(); seek(T); };
   $('#zoomOut').onclick = () => { PPS = Math.max(8, PPS / 1.5); draw(); seek(T); };
   $('#safeT').onchange  = e =>

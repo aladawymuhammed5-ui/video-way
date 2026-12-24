@@ -924,6 +924,11 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/outputs":
                 return self.send_json(outputs())
 
+            if p == "/api/notes":
+                # قراءة خفيفة — علامات المسطرة بتتحدّث كتير
+                nm = (q.get("name") or [""])[0]
+                return self.send_json(review_read(nm) if nm else [])
+
             if p == "/api/shot":
                 # فريم واحد من ريل متعمل — لزرار «حوّط» في المونتاج
                 nm = (q.get("name") or [""])[0]

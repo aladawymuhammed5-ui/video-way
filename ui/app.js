@@ -689,7 +689,7 @@ async function init() {
   };
   // فتح نافذة ويندوز كان بيغطّي الأداة ويوديك بعيد. الزرار ده بقى
   // بيوديك لتبويب «الناتج» جوه الأداة، وفتح ويندوز بقى اختيار هناك.
-  $('#folder').onclick = () => $('.tab[data-view=out]').click();
+  $('#folder').onclick = () => openTool('out', 'الناتج');
 
   // من «فيديو خام» للمونتاج على طول — ده كان الطريق الناقص بينهم
   const r2e = $('#rawToEdit');
@@ -697,7 +697,7 @@ async function init() {
     const src = ($('#rawForm') && $('#rawForm').in ? $('#rawForm').in.value : '').trim();
     if (!src) return toast('اختار الفيديو الخام الأول.', 5000);
     try {
-      $('.tab[data-view=edit]').click();
+      closeTool();
       await new Promise(r => setTimeout(r, 120));
       const name = await window.vwNewEdit(src);
       toast('اتعمل مشروع مونتاج «' + name + '» فيه الفيديو ده.', 6000);
@@ -743,13 +743,13 @@ async function init() {
   $('#gbToVoice').onclick = () => {
     if (!GB) return;
     $('#vcSrc').value = GB.src;
-    $('.tab[data-view=voice]').click();
+    openTool('voice', 'صوت ← نص');
     toast('اضغط «فرّغ الصوت» — بياخد حوالي تلات أضعاف طول الصوت.', 7000);
   };
   $('#gbToEdit').onclick = async () => {
     if (!GB) return;
     try {
-      $('.tab[data-view=edit]').click();
+      closeTool();
       await new Promise(r => setTimeout(r, 120));
       const name = await window.vwNewEdit(GB.src);
       toast('مشروع «' + name + '» فيه الملف ده.', 6000);
@@ -791,7 +791,7 @@ async function init() {
   $('#vcToEdit').onclick = async () => {
     if (!VC || !VC.lines.length) return;
     try {
-      $('.tab[data-view=edit]').click();
+      closeTool();
       await new Promise(r => setTimeout(r, 120));
       const name = await window.vwFromTranscript(VC.src, VC.lines);
       toast('مشروع «' + name + '» فيه الصوت والكابشنز في مواعيدها.', 7000);
@@ -810,7 +810,7 @@ async function init() {
     });
     SEL = CFG.reels.length - 1;
     queueSave(); drawList(); select(SEL);
-    $('.tab[data-view=reels]').click();
+    openTool('reels', 'ريلز من نص');
     toast('اتعمل ريل «' + id + '» — ظبّط القالب واعمل رندر.', 7000);
   };
 
@@ -846,16 +846,15 @@ async function init() {
     b.title = 'الفولدر بيتفتح على جهاز السيرفر، مش على جهازك';
   }).catch(() => {});
 
-  $$('.tab').forEach(t => t.onclick = () => {
-    $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    ['reels', 'raw', 'cut', 'grab', 'voice', 'edit', 'note', 'out'].forEach(v => {
-      $('#v-' + v).hidden = t.dataset.view !== v;
-    });
-    if (t.dataset.view === 'out') drawOutputs();
-    if (t.dataset.view === 'edit' && window.initTimeline) window.initTimeline();
+  $$('.tab[data-tool]').forEach(t => t.onclick = () => {
+    const ml = $('#moreList'); if (ml) ml.hidden = true;
+    openTool(t.dataset.tool, t.textContent.trim());
   });
 
   await initRaw();
+
+  // المونتاج هو الشاشة الافتتاحية، فلازم يتجهّز من غير ضغطة
+  if (window.initTimeline) window.initTimeline();
 
   if (CFG.reels.length) SEL = 0;
   drawList(); drawForm();
@@ -993,6 +992,56 @@ function nbBind() {
    مفتوح تجمّع فيه. {name, t} */
 let NBONE = null;
 
+/* --------------------------------------------- أدوات فوق المونتاج
+   الشاشة ما بتتكرّرش: العنصر نفسه بيتنقل جوه اللوحة وبيرجع مكانه
+   لما تقفل، فكل المعالجات بتفضل متربطة زي ما هي. */
+let TOOL = null;   // {id, home, next}
+
+function openTool(id, title) {
+  closeTool();
+  const el = document.getElementById('v-' + id);
+  if (!el) return;
+  TOOL = {id, home: el.parentNode, next: el.nextSibling, was: el.hidden};
+  document.getElementById('toolT').textContent = title;
+  document.getElementById('toolBody').appendChild(el);
+  el.hidden = false;
+  document.getElementById('toolPane').hidden = false;
+  if (id === 'note' && typeof nbFill === 'function') nbFill();
+  if (id === 'out' && typeof drawOutputs === 'function') drawOutputs();
+}
+
+function closeTool() {
+  if (!TOOL) return;
+  const el = document.getElementById('v-' + TOOL.id);
+  if (el) {
+    el.hidden = TOOL.was;
+    TOOL.home.insertBefore(el, TOOL.next);
+  }
+  document.getElementById('toolPane').hidden = true;
+  TOOL = null;
+}
+
+function bindHome() {
+  const on = (id, fn) => {
+    const b = document.getElementById(id); if (b) b.onclick = fn; };
+  on('toolGrab',  () => openTool('grab',  'استورد'));
+  on('toolVoice', () => openTool('voice', 'صوت ← نص'));
+  on('toolBoard', () => openTool('note',  'بورد المراجعة'));
+  on('toolX', closeTool);
+  const pane = document.getElementById('toolPane');
+  if (pane) pane.addEventListener('click', e => {
+    if (e.target.id === 'toolPane') closeTool(); });
+
+  const mb = document.getElementById('moreBtn'), ml = document.getElementById('moreList');
+  if (mb && ml) {
+    mb.onclick = e => { e.stopPropagation(); ml.hidden = !ml.hidden; };
+    document.addEventListener('click', () => { ml.hidden = true; });
+    ml.addEventListener('click', e => e.stopPropagation());
+  }
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && TOOL) closeTool(); });
+}
+
 function nbTime() {
   const m = /(\d+):(\d+)\.(\d+)/.exec(
     (document.getElementById('tc') || {}).textContent || '');
@@ -1059,7 +1108,42 @@ async function nbSaveOne() {
   const j = await r2.json();
   toast(j.error ? j.error : 'اتحفظت عند ' + NBONE.t.toFixed(2) + 'ث', 4000);
   NBONE = null;
+  if (window.reloadMarks) window.reloadMarks();
 }
+
+/* علامة على المسطرة اتضغطت: بيفتح الفريم برسمته لو ليها */
+window.openMarkAt = async function (name, t, markUrl) {
+  NBONE = {name, t};
+  NBCUR = {t};
+  NBPATHS = [];
+  let url = markUrl, txt = '';
+  try {
+    const r = await fetch('/api/notes?name=' + encodeURIComponent(name)
+      + (location.search ? '&' + location.search.slice(1) : ''));
+    const n = (await r.json()).find(x => Math.abs(x.t - t) < 0.01);
+    if (n) txt = n.text || '';
+  } catch (e) { /* مفيش */ }
+  if (!url) {
+    try {
+      const r = await fetch('/api/shot?name=' + encodeURIComponent(name)
+        + '&t=' + t + (location.search ? '&' + location.search.slice(1) : ''));
+      const j = await r.json();
+      if (j.error) return toast(j.error, 5000);
+      url = j.url;
+    } catch (e) { return toast('ما قدرناش نجيب الفريم', 4000); }
+  }
+  document.getElementById('nbT').textContent =
+    'عند ' + t.toFixed(2) + ' ثانية — ' + name;
+  document.getElementById('nbTxt').value = txt;
+  const img = document.getElementById('nbImg');
+  img.onload = () => {
+    const cv = document.getElementById('nbCv');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    nbDraw();
+  };
+  img.src = url + '&v=' + Date.now();
+  document.getElementById('nbPane').hidden = false;
+};
 
 function nbClose() {
   if (NBONE) {
@@ -1101,6 +1185,7 @@ async function nbSave() {
     body: JSON.stringify({name: NB.name, notes})});
   const j = await r.json();
   toast(j.error ? j.error : ('اتحفظت ' + j.n + ' ملاحظة'), 4000);
+  if (window.reloadMarks) window.reloadMarks();
 }
 
 async function nbFill() {
@@ -1128,4 +1213,4 @@ async function nbFill() {
   } catch (e) { /* مفيش مونتاج */ }
 }
 
-addEventListener('DOMContentLoaded', () => { nbBind(); nbFill(); });
+addEventListener('DOMContentLoaded', () => { nbBind(); nbFill(); bindHome(); });

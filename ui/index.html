@@ -14,14 +14,19 @@
 <header>
   <h1><img src="/assets/brand/videoway.png" alt="" class="logo"><span>فيديو واي</span></h1>
   <nav>
-    <button class="tab on" data-view="reels">ريلز من نص</button>
-    <button class="tab" data-view="raw">فيديو خام</button>
-    <button class="tab" data-view="cut">عزل الشخص</button>
-    <button class="tab" data-view="grab">استورد</button>
-    <button class="tab" data-view="voice">صوت ← نص</button>
-    <button class="tab" data-view="edit">المونتاج</button>
-    <button class="tab" data-view="note">مراجعة</button>
-    <button class="tab" data-view="out">الناتج</button>
+    <div id="more">
+      <button type="button" id="moreBtn" class="tab on">أدوات ▾</button>
+      <div id="moreList" hidden>
+        <button type="button" class="tab" data-tool="grab">استورد</button>
+        <button type="button" class="tab" data-tool="voice">صوت ← نص</button>
+        <button type="button" class="tab" data-tool="cut">عزل الشخص</button>
+        <button type="button" class="tab" data-tool="note">بورد الفريمات</button>
+        <span class="msep"></span>
+        <button type="button" class="tab" data-tool="reels">ريلز من نص</button>
+        <button type="button" class="tab" data-tool="raw">فيديو خام</button>
+        <button type="button" class="tab" data-tool="out">الناتج</button>
+      </div>
+    </div>
   </nav>
   <div class="grow"></div>
   <button id="folder" class="ghost">شوف الناتج</button>
@@ -29,7 +34,7 @@
 </header>
 
 <!-- ================================================= ريلز -->
-<main id="v-reels" class="view">
+<main id="v-reels" class="view" hidden>
   <aside id="list">
     <div class="side-head">
       <span>الريلز</span>
@@ -330,7 +335,7 @@
   </section>
 </main>
 
-<main id="v-edit" class="view" hidden>
+<main id="v-edit" class="view">
   <div class="ed-top">
     <select id="edPick"></select>
     <button type="button" class="mini" id="edNew"
@@ -345,6 +350,12 @@
     <span class="tc" id="tc">00:00.00</span>
     <button type="button" class="mini" id="markBtn"
             title="حوّط على الفريم اللي المؤشر عليه">✎ حوّط</button>
+    <button type="button" class="mini" id="toolGrab"
+            title="هات فيديو من لينك أو من جهازك">⬇ استورد</button>
+    <button type="button" class="mini" id="toolVoice"
+            title="فرّغ الصوت لسطور بمواعيدها">🎙 صوت ← نص</button>
+    <button type="button" class="mini" id="toolBoard"
+            title="كل فريمات الريل بالثواني">▦ البورد</button>
     <button type="button" class="mini" id="zoomOut">−</button>
     <button type="button" class="mini" id="zoomIn">+</button>
     <label style="font-size:13px;color:var(--dim)">
@@ -464,6 +475,15 @@
     <p class="muted">اضغط على أي فريم عشان تحوّط وتكتب عليه.</p>
     <div id="nbBoard" class="board"></div>
 </main>
+
+  <div id="toolPane" hidden>
+    <div id="toolCard">
+      <div class="row"><strong id="toolT"></strong>
+        <span class="grow"></span>
+        <button type="button" id="toolX" class="go">اقفل</button></div>
+      <div id="toolBody"></div>
+    </div>
+  </div>
 
   <div id="nbPane" hidden>
     <div id="nbCard">
