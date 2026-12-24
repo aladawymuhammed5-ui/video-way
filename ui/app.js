@@ -848,7 +848,7 @@ async function init() {
 
   $$('.tab').forEach(t => t.onclick = () => {
     $$('.tab').forEach(x => x.classList.toggle('on', x === t));
-    ['reels', 'raw', 'cut', 'grab', 'voice', 'edit', 'out'].forEach(v => {
+    ['reels', 'raw', 'cut', 'grab', 'voice', 'edit', 'note', 'out'].forEach(v => {
       $('#v-' + v).hidden = t.dataset.view !== v;
     });
     if (t.dataset.view === 'out') drawOutputs();

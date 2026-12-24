@@ -328,6 +328,13 @@ textarea{
 @media (max-width:780px){ #prev{display:none} }
 
 /* ------------------------------------------------ بورد المراجعة */
+#v-note{flex-direction:column; overflow:auto; padding:16px; gap:10px;
+  align-items:stretch}
+#v-note .row{flex:none; align-items:center}
+#v-note .row>*{flex:none}
+#v-note #nbPick{flex:1; min-width:220px; padding:7px;
+  border:2px solid #1F1E1D; border-radius:8px; background:#fff; font:inherit}
+
 .board{display:grid; gap:10px; margin-top:12px;
   grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .board figure{margin:0; cursor:pointer; border:2px solid #1F1E1D;
