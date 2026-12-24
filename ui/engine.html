@@ -346,20 +346,25 @@ function camkTriples(c, win, sw, sh) {
 
 /* cam القديمة (cx, cy, w جوه الصورة) ← زووم وإزاحة.
    التحويل مظبوط رياضيًا، فالشكل ما بيتغيّرش. */
+/* ثلاثية الكاميرا (cx, cy, cw جوه الصورة) ← زووم وإزاحة.
+   دي العملية العكسية لـcamkTriples بالظبط. */
+function tripleToCamk(t, cx, cy, cw, b, k0, win) {
+  const k = win.w / cw;
+  const ch = cw * win.h / win.w;
+  const tx = -(cx - cw / 2) * k, ty = -(cy - ch / 2) * k;
+  return {
+    t: +(+t).toFixed(3),
+    zoom: +(k / k0).toFixed(6),
+    panX: +((tx - ((win.w - b.w * k) / 2 - b.x * k)) / win.w).toFixed(6),
+    panY: +((ty - ((win.h - b.h * k) / 2 - b.y * k)) / win.h).toFixed(6),
+  };
+}
+
 function legacyToCamk(c, win, sw, sh) {
   if (!c.cam || !c.cam.length) return [];
   const {b, k0} = baseFit(c, win, sw, sh);
-  return c.cam.map(([t, cx, cy, cw]) => {
-    const k = win.w / cw;
-    const ch = cw * win.h / win.w;
-    const tx = -(cx - cw / 2) * k, ty = -(cy - ch / 2) * k;
-    return {
-      t: +(+t).toFixed(3),
-      zoom: +(k / k0).toFixed(6),
-      panX: +((tx - ((win.w - b.w * k) / 2 - b.x * k)) / win.w).toFixed(6),
-      panY: +((ty - ((win.h - b.h * k) / 2 - b.y * k)) / win.h).toFixed(6),
-    };
-  });
+  return c.cam.map(([t, cx, cy, cw]) =>
+    tripleToCamk(t, cx, cy, cw, b, k0, win));
 }
 
 /* مؤثرات الصورة — نفس الفلاتر بتشتغل في البريفيو وفي الرندر */
@@ -884,6 +889,22 @@ window.VW = {
     if (!n || n.kind !== 'video') return [];
     const c = n.clip;
     return legacyToCamk(c, n.layer._win, c.srcW || W, c.srcH || H);
+  },
+  /* الكادر عند لحظة معيّنة جوه اللقطة، كزووم وإزاحة.
+     الواجهة بتستعمله لما تسحب عند لحظة مفيهاش نقطة: بتعمل
+     نقطة بنفس الكادر اللي ظاهر بالظبط، فمفيش نطّة. */
+  camkAt(id, lt) {
+    const n = NODES.get(id);
+    if (!n || n.kind !== 'video') return null;
+    const c = n.clip, win = n.layer._win || {x: 0, y: 0, w: W, h: H};
+    const sw = c.srcW || W, sh = c.srcH || H;
+    const {b, k0} = baseFit(c, win, sw, sh);
+    const tri = (c.camk && c.camk.length)
+      ? camkTriples(c, win, sw, sh)
+      : [...(c.cam || [])].map(p => p.map(Number));
+    const at = camAt(tri, lt);
+    if (!at) return null;
+    return tripleToCamk(lt, at[0], at[1], at[2], b, k0, win);
   },
   get doc() { return DOC; },
 };

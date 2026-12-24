@@ -1689,27 +1689,6 @@ function bindGrab() {
        ويتجاهل zoom/panX/panY خالص. يعني السحب كان بيكتب في
        أرقام ميتة والصورة ما بتتحركش — من غير أي رسالة.
        القص والدوران مالهمش علاقة بالحركة فبيفضلوا شغّالين. */
-    const moving = !handle || handle.length === 2;   // سحب أو ركن
-    if (GRAB.kind === 'video' && moving) {
-      const cc = got.c;
-      if (cc.cam && !(cc.camk && cc.camk.length)) {
-        GRAB = null;
-        toast('اللقطة دي فيها حركة كاميرا قديمة. اضغط «حوّل الحركة ' +
-              'القديمة» في اللوحة الأول، وبعدين تقدر تسحبها.', 7000);
-        return;
-      }
-      if (cc.camk && cc.camk.length) {
-        const kf = kfHere(cc);
-        if (!kf) {
-          GRAB = null;
-          toast('المؤشر مش على نقطة حركة. روح لنقطة، أو اضغط ' +
-                '«📌 ثبّت الكادر» عشان تعمل واحدة.', 7000);
-          return;
-        }
-        GRAB.kf = kf;
-        GRAB.kf0 = Object.assign({}, kf);
-      }
-    }
     lay.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -1727,7 +1706,17 @@ function bindGrab() {
     const [x, y] = unrot(GRAB, sx, sy);
     const dx = x - GRAB.sx, dy = y - GRAB.sy;
     if (!GRAB.moved && Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
-    if (!GRAB.moved) { GRAB.moved = true; pushUndo(); }
+    if (!GRAB.moved) {
+      GRAB.moved = true;
+      pushUndo();
+      // التجهيز هنا مش وقت الضغطة: الضغطة لوحدها اختيار، وما
+      // ينفعش نغيّر حركة الكاميرا لمجرّد إنه بصّ على اللقطة
+      const mv = !GRAB.handle || GRAB.handle.length === 2;
+      if (GRAB.kind === 'video' && mv) {
+        GRAB.note = armCam(GRAB.c);
+        if (!GRAB) return;
+      }
+    }
     apply(GRAB, dx, dy, x, y);
     patchClip(GRAB.c);
     drawGrab();
@@ -1735,11 +1724,71 @@ function bindGrab() {
 
   const end = () => {
     if (!GRAB) return;
-    if (GRAB.moved) { inspect(); queueSave(); }
+    if (GRAB.moved) {
+      if (GRAB.note) toast(GRAB.note, 7000);
+      inspect(); queueSave();
+    }
     GRAB = null;
   };
   lay.addEventListener('pointerup', end);
   lay.addEventListener('pointercancel', end);
+}
+
+/* بيجهّز اللقطة للسحب.
+
+   اللقطة اللي فيها حركة كاميرا، المحرّك بيرسم كادرها من الحركة
+   ويتجاهل zoom/panX/panY. فالسحب لازم يكتب في نقطة الحركة.
+   وبدل ما نوقف المستخدم برسالة، بنجهّز له:
+
+     حركة قديمة (cam)      ← بنحوّلها (التحويل مظبوط رياضيًا
+                             فالشكل ما بيتغيّرش ولا بكسل)
+     مفيش نقطة عند المؤشر  ← بنعمل واحدة بنفس الكادر الظاهر
+                             بالظبط، فمفيش نطّة
+
+   الاتنين بيترجّعوا كرسالة تتقال بعد ما يسيب الماوس، و Ctrl+Z
+   بيرجّع كل حاجة — السحب بيدفع التراجع قبل ما ينادي عليها. */
+function armCam(c) {
+  if (!GRAB) return null;
+  const notes = [];
+
+  if (c.cam && !(c.camk && c.camk.length)) {
+    let k = null;
+    try { k = FRAME.contentWindow.VW.camkFromLegacy(c.id); } catch (e) {}
+    if (k && k.length) {
+      c.camk = k;
+      delete c.cam;
+      notes.push(`حوّلت حركة الكاميرا القديمة (${k.length} نقطة)`);
+    }
+  }
+
+  if (!(c.camk && c.camk.length)) return null;   // مفيش حركة أصلاً
+
+  let kf = kfHere(c);
+  if (!kf) {
+    const lt = +(T - c.t).toFixed(3);
+    if (lt < -0.001 || lt > c.dur + 0.001) {
+      GRAB = null;
+      toast('حط المؤشر جوه اللقطة الأول.', 5000);
+      return null;
+    }
+    let at = null;
+    try { at = FRAME.contentWindow.VW.camkAt(c.id, Math.max(0, lt)); }
+    catch (e) {}
+    if (!at) {
+      GRAB = null;
+      toast('مش قادر أعمل نقطة حركة هنا.', 5000);
+      return null;
+    }
+    at.t = Math.max(0, lt);
+    c.camk.push(at);
+    c.camk.sort((a, b) => a.t - b.t);
+    kf = c.camk.find(p => p.t === at.t);
+    notes.push(`عملت نقطة حركة عند ${at.t.toFixed(2)}ث`);
+  }
+
+  GRAB.kf = kf;
+  GRAB.kf0 = Object.assign({}, kf);
+  return notes.length ? notes.join(' · ') + ' — Ctrl+Z لو مش عايز' : null;
 }
 
 /* بيرجّع نقطة الماوس لإطار العنصر قبل ما يتدوّر. الدوران على

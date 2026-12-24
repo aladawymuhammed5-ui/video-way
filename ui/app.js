@@ -14,6 +14,26 @@ async function api(path, opts) {
   return j;
 }
 
+/* النافذة بتفضل مفتوحة أيام. لما نحدّث الأداة، الصفحة بتفضل
+   شغّالة بالكود القديم — فالإصلاح اللي اتعمل مش موجود عندك،
+   وإنت بتجرّبه وبيفشل. بتسأل كل دقيقة ولما ترجع للنافذة. */
+let UIVER = null;
+
+async function checkVer() {
+  let v;
+  try {
+    const r = await fetch('/api/ver' + (location.search || ''));
+    if (!r.ok) return;
+    v = (await r.json()).v;
+  } catch (e) { return; }
+  if (!v || v === '?') return;
+  if (UIVER === null) { UIVER = v; return; }
+  if (v === UIVER) return;
+  UIVER = v;
+  const b = document.getElementById('verNote');
+  if (b) b.hidden = false;
+}
+
 function toast(msg, ms = 2600) {
   const t = $('#toast');
   t.textContent = msg;
@@ -842,3 +862,13 @@ async function init() {
 }
 
 init().catch(e => toast('مشكلة في التشغيل: ' + e.message, 6000));
+
+
+// نسخة الواجهة — تنبيه لو اتحدّثت والصفحة قديمة
+checkVer();
+setInterval(checkVer, 60000);
+addEventListener('focus', checkVer);
+addEventListener('DOMContentLoaded', () => {
+  const b = document.getElementById('verNote');
+  if (b) b.querySelector('button').onclick = () => location.reload();
+});

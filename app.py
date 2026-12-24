@@ -465,6 +465,23 @@ def outputs():
 
 
 # ------------------------------------------------------------------ الرندر
+def ui_version():
+    """بصمة ملفات الواجهة. النافذة بتفضل مفتوحة أيام، فلما نحدّث
+    الأداة الصفحة بتفضل شغّالة بالكود القديم من غير ما حد ياخد
+    باله — والمستخدم بيجرّب إصلاح مش موجود عنده أصلاً.
+    البصمة من المحتوى مش من وقت التعديل، عشان إعادة تشغيل
+    السيرفر لوحدها ما تقولش «فيه تحديث»."""
+    h = hashlib.md5()
+    try:
+        for f in sorted(UI.iterdir()):
+            if f.suffix in (".html", ".js", ".css"):
+                h.update(f.name.encode("utf-8"))
+                h.update(f.read_bytes())
+    except Exception:
+        return "?"
+    return h.hexdigest()[:12]
+
+
 def stop_job(jid):
     """بيقفل الشغل. لازم الشجرة كلها: الأدوات بتشغّل ffmpeg ابن ليها،
     وقتل البايثون لوحده بيسيب ffmpeg شغّال وهو اللي بياكل المعالج."""
@@ -730,6 +747,9 @@ class H(BaseHTTPRequestHandler):
                     if f.exists():
                         return self.send_file(f)
                 return self.send_error(404)
+
+            if p == "/api/ver":
+                return self.send_json({"v": ui_version()})
 
             if p == "/api/config":
                 return self.send_json(load_cfg())

@@ -299,6 +299,16 @@
 .fxbox .looks .look:hover{background:var(--coral)}
 
 /* تحديد العنصر بالسحب على المعاينة */
+/* الأداة اتحدّثت والصفحة لسه قديمة */
+#verNote{position:fixed; inset:auto 0 0 0; z-index:999;
+  background:var(--accent); color:#1F1E1D; border-top:2px solid #1F1E1D;
+  padding:10px 16px; display:flex; gap:12px; align-items:center;
+  justify-content:center; font-weight:700}
+#verNote[hidden]{display:none}
+#verNote button{background:#FAF7EF; border:2px solid #1F1E1D;
+  border-radius:8px; padding:6px 14px; font:inherit; cursor:pointer;
+  box-shadow:-3px 3px 0 #1F1E1D}
+
 /* صف فيه حقلين جنب بعض — القص من الناحيتين */
 .two{display:flex; gap:6px}
 .two > *{flex:1; min-width:0}
