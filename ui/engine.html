@@ -921,7 +921,21 @@ window.addEventListener('message', async (e) => {
   // تعديل خفيف على كليب واحد — من غير ما نعيد تحميل كل الميديا
   if (m.vw === 'patch' && DOC) {
     const n = NODES.get(m.id);
-    if (n) { Object.assign(n.clip, m.clip); render(CLOCK); }
+    if (n) {
+      // الكلام بيتحط في الـDOM وقت البناء مش كل فريم، فتغييره
+      // كان مش بيبان غير بعد ما الحفظ يعيد تحميل المحرّك.
+      // الكتابة في مكانها محتاجاه يبان وإنت بتكتب.
+      const was = n.clip.text;
+      Object.assign(n.clip, m.clip);
+      if (n.kind === 'text' && n.layer._el && n.clip.text !== was) {
+        let inner = markup(n.clip.text);
+        if (n.clip.anim === 'words') inner = wrapWords(inner);
+        n.layer._el.innerHTML = inner;
+        n.layer._words = n.clip.anim === 'words'
+          ? [...n.layer._el.querySelectorAll('.wd')] : null;
+      }
+      render(CLOCK);
+    }
   }
 });
 })();

@@ -1623,7 +1623,7 @@ function readBoxes() {
 function drawGrab() {
   const box = $('#grabBox');
   if (!box) return;
-  if (!DOC || !SELC) { box.hidden = true; return; }
+  if (!DOC || !SELC || EDIT) { box.hidden = true; return; }
   const b = readBoxes().find(x => x.id === SELC);
   if (!b) { box.hidden = true; return; }
   const k = stageK();
@@ -1694,7 +1694,9 @@ function bindGrab() {
   };
 
   lay.addEventListener('pointerdown', e => {
+    if (e.target.id === 'grabEdit') return;   // بيكتب
     const h = e.target.dataset ? e.target.dataset.h : null;
+    if (EDIT) endEdit();
     start(e, h || null);
   });
 
@@ -1732,6 +1734,88 @@ function bindGrab() {
   };
   lay.addEventListener('pointerup', end);
   lay.addEventListener('pointercancel', end);
+}
+
+
+/* ------------------------------------- الكتابة في مكانها على الكادر
+   دبل كليك على نص = اكتبه هنا على طول، زي أي محرّر.
+
+   الخانة بتتحط فوق صندوق النص بالظبط وبتاخد اصطفافه، بس حجم
+   خطها مش حجم خط الريل: المعاينة ساعات بتبقى ١٥٠ بكسل عرض،
+   فخط ٧٦ بيطلع ١٠ بكسل ومش هينقرا. فيه حد أدنى. */
+let EDIT = null;        // {c, tr} اللي بنكتبه دلوقتي
+
+function placeEdit(b) {
+  const ta = $('#grabEdit'), k = stageK();
+  const c = EDIT.c;
+  ta.style.left   = (b.x * k) + 'px';
+  ta.style.top    = (b.y * k) + 'px';
+  ta.style.width  = (b.w * k) + 'px';
+  ta.style.height = Math.max(26, b.h * k) + 'px';
+  ta.style.fontSize = Math.max(12, (+c.size || 76) * k) + 'px';
+  ta.style.textAlign = c.align || 'center';
+  ta.style.fontWeight = c.weight || 700;
+}
+
+function startEdit(id) {
+  const got = clipById(id);
+  if (!got || got.tr.kind !== 'text') return false;
+  const b = readBoxes().find(x => x.id === id);
+  if (!b) return false;
+  endEdit();                       // واحدة في المرة
+  EDIT = {c: got.c, tr: got.tr, before: got.c.text || ''};
+  const ta = $('#grabEdit');
+  ta.value = got.c.text || '';
+  ta.hidden = false;
+  placeEdit(b);
+  $('#grabBox').hidden = true;     // المقابض بتزحم الخانة
+  ta.focus();
+  ta.select();
+  toast('اكتب على طول · Esc تخلص · Ctrl+Z يرجّع', 4000);
+  return true;
+}
+
+function endEdit() {
+  if (!EDIT) return;
+  const {c, before} = EDIT;
+  const ta = $('#grabEdit');
+  ta.hidden = true;
+  EDIT = null;
+  if ((c.text || '') !== before) { inspect(); queueSave(); }
+  drawGrab();
+}
+
+function bindEdit() {
+  const lay = $('#grab'), ta = $('#grabEdit');
+  if (!lay || !ta) return;
+
+  lay.addEventListener('dblclick', e => {
+    if (e.target === ta) return;
+    const r = lay.getBoundingClientRect(), k = stageK();
+    const b = hit((e.clientX - r.left) / k, (e.clientY - r.top) / k);
+    if (!b || b.kind !== 'text') return;
+    e.preventDefault();
+    if (b.id !== SELC) { SELC = b.id; draw(); inspect(); }
+    startEdit(b.id);
+  });
+
+  ta.addEventListener('input', () => {
+    if (!EDIT) return;
+    // أول حرف بس بيدفع تراجع — مش كل ضغطة زرار
+    if (!EDIT.pushed) { EDIT.pushed = true; pushUndo(); }
+    EDIT.c.text = ta.value;
+    patchClip(EDIT.c);
+    // الصندوق بيكبر ويصغر مع الكلام
+    const b = readBoxes().find(x => x.id === EDIT.c.id);
+    if (b) placeEdit(b);
+  });
+
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); endEdit(); }
+    e.stopPropagation();           // مسطرة ومسافة وDelete للكتابة
+  });
+
+  ta.addEventListener('blur', endEdit);
 }
 
 /* بيجهّز اللقطة للسحب.
@@ -2145,6 +2229,7 @@ window.initTimeline = function () {
   bindBin();
   bindPick();
   bindGrab();
+  bindEdit();
   setInterval(beat, 10000);
   $('#edPick').addEventListener('change', e => openDoc(e.target.value));
   $('#playBtn').onclick = playPause;
