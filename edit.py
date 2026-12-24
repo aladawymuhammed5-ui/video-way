@@ -156,6 +156,58 @@ def check(doc):
     return bad
 
 
+_DUR = {}
+TIMED = (".mp4", ".mov", ".webm", ".mkv", ".m4v",
+         ".mp3", ".wav", ".m4a", ".aac", ".ogg", ".opus")
+
+
+def media_duration(path):
+    """طول ملف فيديو أو صوت بالثواني. صفر لو مش عارف."""
+    key = str(path)
+    if key in _DUR:
+        return _DUR[key]
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "format=duration", "-of", "default=nw=1:nk=1", key],
+                       capture_output=True, text=True)
+    try:
+        d = float(r.stdout.strip())
+    except ValueError:
+        d = 0.0
+    _DUR[key] = d
+    return d
+
+
+def warn(doc):
+    """تنبيهات مش أخطاء: المستند بيترندر بس الناتج مش اللي متوقّع.
+
+    أهمها اللقطة الأطول من مادتها — بتترندر تجميد على آخر فريم
+    من غير ما حد ياخد باله، عشان المحرّك بيسحب لوقت مش موجود.
+    """
+    out = []
+    for tr in doc.get("tracks", []):
+        for c in sorted(tr.get("clips", []), key=lambda x: float(x["t"])):
+            src = c.get("src")
+            if not src or not str(src).lower().endswith(TIMED):
+                continue
+            path = resolve_media(src)
+            if path is None:
+                continue                      # الملف الناقص خطأ في check
+            have = media_duration(path)
+            if have <= 0:
+                continue
+            start = float(c.get("in") or 0)
+            need = start + float(c["dur"])
+            gap = need - have
+            if start >= have - 1e-6:
+                out.append(f"{c.get('id')}: بداية القص {start:.2f}ث بعد "
+                           f"آخر المادة ({have:.2f}ث) — اللقطة هتطلع مجمّدة")
+            elif gap > 0.05:
+                out.append(f"{c.get('id')}: أطول من مادته بـ{gap:.2f}ث — "
+                           f"آخر {gap:.2f}ث هتتجمّد على فريم واحد "
+                           f"(المادة {have:.2f}ث · محتاج {need:.2f}ث)")
+    return out
+
+
 # ------------------------------------------------------------ الرندر
 def render(name, out=None, fps=None, quiet=False):
     """بيرسم كل فريم في كروم من نفس المحرّك اللي الواجهة بتعرضه."""
@@ -165,6 +217,9 @@ def render(name, out=None, fps=None, quiet=False):
         for b in bad:
             print("  ✗", b)
         raise SystemExit("المستند فيه مشاكل — اتصلّحت الأول.")
+    if not quiet:
+        for w in warn(doc):
+            print("  ⚠", w)
 
     fps = fps or doc["fps"]
     total = doc_end(doc)
@@ -280,7 +335,10 @@ def main():
         f = save(new_doc(name))
         print("اتعمل:", f)
     elif cmd == "--check":
-        bad = check(load(name))
+        doc = load(name)
+        bad = check(doc)
+        for w in warn(doc):
+            print("  ⚠", w)
         if not bad:
             print("سليم ✓")
         else:

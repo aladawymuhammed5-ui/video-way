@@ -1179,6 +1179,11 @@ async function saveNow() {
       REV = DOC.rev = r.rev;
       DOC.duration = r.duration;
       $('#edState').textContent = 'اتحفظ ✓';
+      // الحفظ تلقائي، فما ينفعش ننبّه كل مرة — بننبّه لما
+      // التنبيه نفسه يتغيّر بس.
+      const notes = (r.notes || []).join('\n');
+      if (notes && notes !== NOTES) toast('⚠ ' + (r.notes[0] || ''), 7000);
+      NOTES = notes;
       reloadEngine();
     } catch (e) {
       $('#edState').textContent = '⚠ مااتحفظش';
@@ -1703,6 +1708,8 @@ async function refreshList() {
   else if (!DOC && list.length) { sel.value = list[0].name; await openDoc(list[0].name); }
   showStart();
 }
+
+let NOTES = '';                    // آخر تنبيهات شفناها
 
 function toast(m, ms = 2600) {
   const t = document.getElementById('toast');

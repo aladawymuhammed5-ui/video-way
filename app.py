@@ -890,6 +890,11 @@ class H(BaseHTTPRequestHandler):
                 if bad:
                     return self.send_json({"error": "المستند فيه مشاكل",
                                            "problems": bad}, 400)
+                # تنبيهات مش أخطاء — بتترجّع مع الحفظ وما بتمنعوش
+                try:
+                    notes = E.warn(doc)
+                except Exception:
+                    notes = []
                 # رقم النسخة: لو اللي على القرص أحدث يبقى فيه حد تاني
                 # حفظ قبلنا — نرفض بدل ما نمسح شغله.
                 cur = HERE / "edits" / f"{doc['name']}.json"
@@ -907,7 +912,8 @@ class H(BaseHTTPRequestHandler):
                 doc["rev"] = disk + 1
                 E.save(doc)
                 return self.send_json({"ok": True, "rev": doc["rev"],
-                                       "duration": doc["duration"]})
+                                       "duration": doc["duration"],
+                                       "notes": notes})
 
             if u.path == "/api/who":
                 name = (str(data.get("name") or "حد")).strip()[:24] or "حد"
