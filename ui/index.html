@@ -348,6 +348,8 @@
             title="كل ملفات المشروع">📁 الملفات</button>
     <button type="button" class="mini play" id="playBtn" title="مسطرة">▶</button>
     <span class="tc" id="tc">00:00.00</span>
+    <button type="button" class="mini" id="airBtn"
+            title="شيل السكتات و«الآآآه» من الصوت">✂ شيل الهوا</button>
     <button type="button" class="mini" id="markBtn"
             title="حوّط على الفريم اللي المؤشر عليه">✎ حوّط</button>
     <button type="button" class="mini" id="toolGrab"
@@ -475,6 +477,16 @@
     <p class="muted">اضغط على أي فريم عشان تحوّط وتكتب عليه.</p>
     <div id="nbBoard" class="board"></div>
 </main>
+
+  <div id="airPane" hidden>
+    <div id="airCard">
+      <div class="row"><strong>شيل الهوا</strong>
+        <span class="grow"></span>
+        <button type="button" id="airX">اقفل</button>
+        <button type="button" id="airGo" class="go">نفّذ</button></div>
+      <div id="airBody"></div>
+    </div>
+  </div>
 
   <div id="toolPane" hidden>
     <div id="toolCard">

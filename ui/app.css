@@ -388,3 +388,20 @@ textarea{
   display:grid; place-items:center; color:var(--accent); font-size:13px;
   text-shadow:0 0 3px #1F1E1D, 0 0 3px #1F1E1D}
 .tl-ruler .mk:hover{transform:scale(1.35)}
+
+/* شيل الهوا */
+#airPane{position:fixed; inset:0; z-index:890; display:flex;
+  align-items:center; justify-content:center; background:rgba(31,30,29,.72)}
+#airPane[hidden]{display:none}
+#airCard{background:var(--cream); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh); padding:12px; width:min(560px,94vw);
+  max-height:88vh; display:flex; flex-direction:column; gap:10px}
+#airCard>.row{flex:none; align-items:center}
+#airBody{flex:1; min-height:0; overflow:auto}
+#airBody table{width:100%; border-collapse:collapse; font-size:14px}
+#airBody th,#airBody td{padding:4px 8px; text-align:start;
+  border-bottom:1px solid #1F1E1D22}
+#airBody th{font-weight:800}
+#airBody td.n{font-variant-numeric:tabular-nums; text-align:end}
+#airBody .uh{color:var(--accent); font-weight:800}
+#airSum{font-weight:800; padding:6px 0}

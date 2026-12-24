@@ -2254,6 +2254,9 @@ window.vwNewEdit = async function (src, name) {
   return newDoc(src, name);
 };
 
+/* برّه محتاجينها لما المستند يتغيّر على السيرفر (شيل الهوا) */
+window.openDoc = openDoc;
+
 window.initTimeline = function () {
   if (window._tlDone) { refreshList(); return; }
   window._tlDone = true;

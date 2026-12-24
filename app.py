@@ -929,6 +929,23 @@ class H(BaseHTTPRequestHandler):
                 nm = (q.get("name") or [""])[0]
                 return self.send_json(review_read(nm) if nm else [])
 
+            if p == "/api/air":
+                # بيحلّل بس وبيرجّع اللي لقاه — مابيغيّرش حاجة
+                nm = (q.get("name") or [""])[0]
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                r = subprocess.run(
+                    [sys.executable, "-I", "-X", "utf8",
+                     str(HERE / "tighten.py"), nm, "--json"],
+                    capture_output=True, text=True, encoding="utf-8",
+                    cwd=str(HERE))
+                try:
+                    return self.send_json(json.loads(r.stdout.strip()))
+                except Exception:
+                    return self.send_json(
+                        {"error": (r.stdout or r.stderr or "").strip()[:300]
+                         or "ما قدرناش نحلّل الصوت"}, 500)
+
             if p == "/api/shot":
                 # فريم واحد من ريل متعمل — لزرار «حوّط» في المونتاج
                 nm = (q.get("name") or [""])[0]
@@ -1045,6 +1062,21 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "البيانات مش JSON سليم"}, 400)
 
         try:
+            if u.path == "/api/air":
+                nm = (data.get("name") or "").strip()
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                r = subprocess.run(
+                    [sys.executable, "-I", "-X", "utf8",
+                     str(HERE / "tighten.py"), nm, "--apply"],
+                    capture_output=True, text=True, encoding="utf-8",
+                    cwd=str(HERE))
+                if r.returncode:
+                    return self.send_json(
+                        {"error": (r.stdout or r.stderr or "").strip()[:300]},
+                        500)
+                return self.send_json({"ok": True, "out": (r.stdout or "")})
+
             if u.path == "/api/notes":
                 stem = (data.get("name") or "").strip()
                 if not stem or "/" in stem or "\\" in stem:

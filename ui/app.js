@@ -1021,6 +1021,58 @@ function closeTool() {
   TOOL = null;
 }
 
+/* شيل الهوا: بيعرض اللي لقاه الأول، والتنفيذ بضغطة منفصلة */
+async function airScan() {
+  const name = (document.getElementById('edPick') || {}).value || '';
+  if (!name) return toast('اختار مونتاج الأول', 3000);
+  const body = document.getElementById('airBody');
+  body.innerHTML = 'بيحلّل الصوت…';
+  document.getElementById('airPane').hidden = false;
+  let j;
+  try {
+    const r = await fetch('/api/air?name=' + encodeURIComponent(name)
+      + (location.search ? '&' + location.search.slice(1) : ''));
+    j = await r.json();
+  } catch (e) { body.textContent = 'ما قدرناش نحلّل الصوت'; return; }
+  if (j.error) { body.textContent = j.error; return; }
+  const items = (j.found || []).filter(x => x.cut[1] - x.cut[0] >= 0.2);
+  if (!items.length) {
+    body.innerHTML = 'مفيش هوا يتشال — الكلام متراصّ أصلاً.';
+    document.getElementById('airGo').disabled = true;
+    return;
+  }
+  document.getElementById('airGo').disabled = false;
+  let h = '<table><tr><th>النوع</th><th>عند</th><th>يتشال</th></tr>';
+  for (const it of items)
+    h += `<tr><td class="${it.kind === 'آآآه' ? 'uh' : ''}">${it.kind}</td>`
+       + `<td class="n">${it.s.toFixed(2)}ث</td>`
+       + `<td class="n">${(it.cut[1] - it.cut[0]).toFixed(2)}ث</td></tr>`;
+  h += '</table>';
+  const tot = items.reduce((a, x) => a + x.cut[1] - x.cut[0], 0);
+  h += `<div id="airSum">المجموع ${tot.toFixed(2)}ث — `
+     + `الطول ${j.duration.toFixed(2)} ← ${(j.duration - tot).toFixed(2)}ث</div>`;
+  body.innerHTML = h;
+}
+
+async function airApply() {
+  const name = (document.getElementById('edPick') || {}).value || '';
+  const go = document.getElementById('airGo');
+  go.disabled = true; go.textContent = 'بينفّذ…';
+  let j = {};
+  try {
+    const r = await fetch('/api/air' + location.search, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name})});
+    j = await r.json();
+  } catch (e) { j = {error: 'ما نفعش'}; }
+  go.textContent = 'نفّذ'; go.disabled = false;
+  if (j.error) return toast(j.error, 5000);
+  document.getElementById('airPane').hidden = true;
+  toast('اتشال الهوا — المونتاج اتحدّث', 4000);
+  // المستند اتغيّر على السيرفر، فلازم يتقرا من أول وجديد
+  if (window.openDoc) openDoc(name);
+}
+
 function bindHome() {
   const on = (id, fn) => {
     const b = document.getElementById(id); if (b) b.onclick = fn; };
@@ -1028,6 +1080,9 @@ function bindHome() {
   on('toolVoice', () => openTool('voice', 'صوت ← نص'));
   on('toolBoard', () => openTool('note',  'بورد المراجعة'));
   on('toolX', closeTool);
+  on('airBtn', airScan);
+  on('airGo', airApply);
+  on('airX', () => { document.getElementById('airPane').hidden = true; });
   const pane = document.getElementById('toolPane');
   if (pane) pane.addEventListener('click', e => {
     if (e.target.id === 'toolPane') closeTool(); });
