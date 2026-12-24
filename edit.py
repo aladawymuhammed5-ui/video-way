@@ -193,6 +193,20 @@ def media_duration(path):
     return d
 
 
+def video_codec(path):
+    """اسم كودك الفيديو، أو "" لو ما عرفناش."""
+    try:
+        r = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=codec_name", "-of", "csv=p=0",
+             str(path)],
+            capture_output=True, text=True, timeout=20)
+        line = (r.stdout or "").strip().splitlines()[0]
+        return line.split(",")[0].strip().lower()
+    except Exception:
+        return ""
+
+
 def warn(doc):
     """تنبيهات مش أخطاء: المستند بيترندر بس الناتج مش اللي متوقّع.
 
@@ -208,6 +222,15 @@ def warn(doc):
             path = resolve_media(src)
             if path is None:
                 continue                      # الملف الناقص خطأ في check
+            # HEVC: كروم بتاع الأداة بيعرضه (كودك النظام) ومحرّك
+            # الرندر لأ — فاللقطة بتطلع سودا من غير أي رسالة.
+            # لقيناها بعد رندر كامل، فالفحص بقى بيقولها قبله.
+            if video_codec(path) in ("hevc", "h265", "vp9", "av1"):
+                out.append(
+                    f"{c.get('id')}: {pathlib.Path(src).name} كودك "
+                    f"{video_codec(path)} — هيطلع أسود في الرندر. "
+                    f"حوّله: python convert.py \"{src}\" mp4")
+
             have = media_duration(path)
             if have <= 0:
                 continue
