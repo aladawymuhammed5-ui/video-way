@@ -38,7 +38,7 @@ RATIOS = ("", "9:16", "4:5", "1:1", "4:3", "16:9", "3:4")
 # كاملة التعتيم وقته بدل ما تبهت.
 TRANS = ("fade", "whip", "pop", "slide", "zoom", "blur", "punch",
          "wipe-r", "wipe-l", "wipe-u", "wipe-d", "wipe-dg",
-         "wipe-c", "wipe-bl")
+         "wipe-c", "wipe-bl", "grow")
 
 BRAND = {"ground": "#1F1E1D", "ink": "#FAF7EF", "accent": "#ED6F5C"}
 
