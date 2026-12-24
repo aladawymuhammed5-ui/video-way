@@ -190,7 +190,10 @@ def render(name, out=None, fps=None, quiet=False):
         pg.evaluate("doc => window.VW.load(doc)", _absolutise(doc))
         pg.wait_for_timeout(500)
         for i in range(n):
-            pg.evaluate(f"window.VW.render({i / fps})")
+            # لازم نستنى الفيديو يوصل للفريم المطلوب قبل الصورة.
+            # `currentTime = x` بيرجع على طول والفك بيحصل بعدين،
+            # فمن غير الانتظار الصورة بتتاخد من الفريم اللي قبله.
+            pg.evaluate("t => window.VW.render(t)", i / fps)
             pg.screenshot(path=str(frames / f"f{i:05d}.jpg"),
                           type="jpeg", quality=93)
             if not quiet and i % 150 == 0:

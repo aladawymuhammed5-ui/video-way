@@ -452,8 +452,42 @@ function syncAudio(t, playing) {
   }
 }
 
+/* السحب في الفيديو غير متزامن: `currentTime = x` بيرجع على طول
+   والفريم بيوصل بعدين. الرندر كان بياخد الصورة من غير ما يستنى،
+   فكان بيمسك الفريم اللي قبله في اللقطات المتحرّكة.
+
+   وقت الرندر (مش بيشتغل) بنضيّق السماحية ونجمّع وعد لكل سحب،
+   و`render` بترجّعهم فـedit.py يستناهم قبل ما ياخد الصورة.
+   وقت المعاينة الحيّة بنسيبها واسعة زي ما كانت عشان ما تتقّلش. */
+let SEEKS = [];
+
+function seekVideo(v, want) {
+  // لو طلبنا الوقت على حدّ الفريم بالظبط، كروم ساعات بيعرض الفريم
+  // اللي قبله — ده بيسقّط فريمات في الرندر. بنطلب نص الفريم.
+  if (!PLAYING) want += 0.5 / ((DOC && +DOC.fps) || 30);
+  const tol = PLAYING ? 0.06 : 0.004;
+  if (Math.abs(v.currentTime - want) <= tol) return;
+  if (!PLAYING) {
+    SEEKS.push(new Promise(res => {
+      let done = false;
+      const fin = () => {
+        if (done) return;
+        done = true;
+        v.removeEventListener('seeked', fin);
+        res();
+      };
+      v.addEventListener('seeked', fin, {once: true});
+      // الفيديو ممكن ما يردّش خالص (آخر فريم، أو ملف باظ) —
+      // ما نعلّقش الرندر عليه.
+      setTimeout(fin, 500);
+    }));
+  }
+  try { v.currentTime = want; } catch (e) {}
+}
+
 function render(t) {
   if (!DOC) return;
+  SEEKS = [];
   for (const [, n] of NODES) {
     const c = n.clip;
     const t0 = +c.t, dur = +c.dur, t1 = t0 + dur;
@@ -523,13 +557,8 @@ function render(t) {
       } else {
         placeMedia(n.layer._media, c, win, sw, sh, c.zoom, c.panX, c.panY);
       }
-      if (n.layer._isVid) {
-        const want = clamp((+c.in || 0) + lt, 0, 1e6);
-        const v = n.layer._media;
-        if (Math.abs(v.currentTime - want) > 0.06) {
-          try { v.currentTime = want; } catch (e) {}
-        }
-      }
+      if (n.layer._isVid)
+        seekVideo(n.layer._media, clamp((+c.in || 0) + lt, 0, 1e6));
     } else if (n.kind === 'sticker') {
       const el = n.layer._el;
       const size = +(c.size || 220);
@@ -600,6 +629,8 @@ function render(t) {
       el.style.transform = (base + ' ' + mv + sc + rot).trim() || 'none';
     }
   }
+  // الرندر بيستنى ده؛ المعاينة بتتجاهله
+  return SEEKS.length ? Promise.all(SEEKS) : null;
 }
 
 // ---------------------------------------------------- الواجهة البرمجية
