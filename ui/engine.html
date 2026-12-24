@@ -825,8 +825,12 @@ function boxes() {
     // بيلفّ اللاير فالمقاس المقيس بيبقى الإطار المحيط مش الصندوق
     if (n.kind === 'video') {
       const q = cropRect(n.clip);
+      // الإزاحة كسور من نافذة اللقطة مش من الكادر — ولقطة بإطار
+      // جهاز نافذتها أصغر بكتير، فالواجهة محتاجة تعرفها
       out.push({id: n.clip.id, kind: 'video', x: q.x, y: q.y,
-                w: q.w, h: q.h, rot: +n.clip.rot || 0});
+                w: q.w, h: q.h, rot: +n.clip.rot || 0,
+                win: Object.assign({x: 0, y: 0, w: W, h: H},
+                                   n.layer._win || {})});
       continue;
     }
     const r = el.getBoundingClientRect();

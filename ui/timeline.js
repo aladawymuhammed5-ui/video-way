@@ -947,10 +947,16 @@ function inspect() {
     else c[k] = v;
     if (k === 't' || k === 'dur') draw();
     // فيه حركة كاميرا؟ يبقى الأرقام دي بتخص النقطة اللي المؤشر عليها
-    if (['zoom', 'panX', 'panY'].includes(k) && c.camk && c.camk.length) {
-      const p = kfHere(c);
-      if (p) p[k] = c[k];
-      else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
+    if (['zoom', 'panX', 'panY'].includes(k)) {
+      if (c.camk && c.camk.length) {
+        const p = kfHere(c);
+        if (p) p[k] = c[k];
+        else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
+      } else if (c.cam) {
+        // الحركة القديمة بتتقرا بس — الرقم ده مش هيبان
+        toast('اللقطة دي فيها حركة كاميرا قديمة، فالرقم ده مش هيبان. ' +
+              'اضغط «حوّل الحركة القديمة» الأول.', 6000);
+      }
     }
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
     // فوقها مرة واحدة وقت التحميل، مش كل فريم
@@ -1667,12 +1673,43 @@ function bindGrab() {
     const got = clipById(id);
     if (!got) return;
     if (id !== SELC) { SELC = id; draw(); inspect(); drawGrab(); }
+    // الاختيار بيعيد بناء اللوحة، واللوحة بتغيّر عرض المعاينة.
+    // لو قسنا البداية قبل كده، أول سحبة بتنطّ. بنقيسها تاني
+    // دلوقتي — قراية الـrect بتجبر المتصفح يحسب المقاس الجديد.
+    const [ax2, ay2] = at(e);
     const b = BOXES.find(x => x.id === id);
-    GRAB = {id, handle, sx, sy, c: got.c, kind: b ? b.kind : 'video',
+    GRAB = {id, handle, sx: ax2, sy: ay2, c: got.c,
+            kind: b ? b.kind : 'video',
             b0: b ? {...b} : null,
             o: JSON.parse(JSON.stringify(got.c)), moved: false};
-    const [ux, uy] = unrot(GRAB, sx, sy);
+    const [ux, uy] = unrot(GRAB, ax2, ay2);
     GRAB.sx = ux; GRAB.sy = uy;
+
+    /* لقطة فيها حركة كاميرا: المحرّك بيقرا الكادر من الحركة
+       ويتجاهل zoom/panX/panY خالص. يعني السحب كان بيكتب في
+       أرقام ميتة والصورة ما بتتحركش — من غير أي رسالة.
+       القص والدوران مالهمش علاقة بالحركة فبيفضلوا شغّالين. */
+    const moving = !handle || handle.length === 2;   // سحب أو ركن
+    if (GRAB.kind === 'video' && moving) {
+      const cc = got.c;
+      if (cc.cam && !(cc.camk && cc.camk.length)) {
+        GRAB = null;
+        toast('اللقطة دي فيها حركة كاميرا قديمة. اضغط «حوّل الحركة ' +
+              'القديمة» في اللوحة الأول، وبعدين تقدر تسحبها.', 7000);
+        return;
+      }
+      if (cc.camk && cc.camk.length) {
+        const kf = kfHere(cc);
+        if (!kf) {
+          GRAB = null;
+          toast('المؤشر مش على نقطة حركة. روح لنقطة، أو اضغط ' +
+                '«📌 ثبّت الكادر» عشان تعمل واحدة.', 7000);
+          return;
+        }
+        GRAB.kf = kf;
+        GRAB.kf0 = Object.assign({}, kf);
+      }
+    }
     lay.setPointerCapture(e.pointerId);
     e.preventDefault();
   };
@@ -1754,9 +1791,16 @@ function apply(g, dx, dy, x, y) {
   const W = DOC.w, H = DOC.h;
 
   if (g.kind === 'video') {
+    // فيه حركة كاميرا؟ يبقى اللي بيتكتب هو نقطة الحركة اللي
+    // المؤشر عليها — هي اللي المحرّك بيرسم منها
+    const dst = g.kf || c, src = g.kf0 || o;
     if (!h) {
-      c.panX = +((+o.panX || 0) + dx / W).toFixed(4);
-      c.panY = +((+o.panY || 0) + dy / H).toFixed(4);
+      // النافذة مش الكادر: لقطة بإطار جهاز نافذتها ممكن تبقى
+      // ٥٦٥ بكسل بس، فالقسمة على ١٩٢٠ كانت بتخلّي السحب بطيء ٣ مرات
+      const win = (g.b0 && g.b0.win) || {w: W, h: H};
+      dst.panX = +((+src.panX || 0) + dx / (win.w || W)).toFixed(4);
+      dst.panY = +((+src.panY || 0) + dy / (win.h || H)).toFixed(4);
+      if (g.kf) { c.panX = dst.panX; c.panY = dst.panY; }
     } else if (h === 'rot') {
       c.rot = turn(g, x, y);
     } else if (h.length === 1) {
@@ -1775,7 +1819,9 @@ function apply(g, dx, dy, x, y) {
       const b = g.b0, [ax, ay] = anchorOf(b, h);
       const w0 = Math.abs(g.sx - ax) || 1;
       const r = Math.abs(x - ax) / w0;
-      c.zoom = +Math.max(0.1, Math.min(8, (+o.zoom || 1) * r)).toFixed(3);
+      dst.zoom = +Math.max(0.1, Math.min(8,
+        (+src.zoom || 1) * r)).toFixed(3);
+      if (g.kf) c.zoom = dst.zoom;
     }
     return;
   }
