@@ -872,3 +872,179 @@ addEventListener('DOMContentLoaded', () => {
   const b = document.getElementById('verNote');
   if (b) b.querySelector('button').onclick = () => location.reload();
 });
+
+/* ---------------------------------------------- بورد المراجعة
+   الفريمات بتتعرض بالثواني. تضغط على فريم، تحوّط بالماوس
+   وتكتب — والرسمة بتتحفظ **صورة مسطّحة** فوق الفريم، عشان
+   اللي بيقرا الملاحظة يشوف الدايرة بعينه مش إحداثيات. */
+
+let NB = null;          // {name, frames:[...], notes:{t -> {text, png}}}
+let NBCUR = null;       // الفريم المفتوح
+let NBPATHS = [];       // خطوط الرسمة الحالية
+
+function nbKey(t) { return (+t).toFixed(2); }
+
+async function nbLoad(path) {
+  const board = document.getElementById('nbBoard');
+  board.innerHTML = '<p class="muted">بيقطّع الفريمات…</p>';
+  let j;
+  try {
+    const r = await fetch('/api/board?p=' + encodeURIComponent(path)
+      + '&step=1.5' + (location.search ? '&' + location.search.slice(1) : ''));
+    j = await r.json();
+  } catch (e) { board.innerHTML = '<p class="muted">ما قدرناش نقرا الملف.</p>'; return; }
+  if (j.error) { board.innerHTML = '<p class="muted">' + j.error + '</p>'; return; }
+
+  NB = {name: j.name, frames: j.frames, notes: {}};
+  for (const n of (j.notes || [])) NB.notes[nbKey(n.t)] = {text: n.text || ''};
+
+  board.innerHTML = '';
+  for (const f of j.frames) {
+    const fig = document.createElement('figure');
+    fig.innerHTML = '<img loading="lazy" src="' + f.url + '" alt="">'
+      + '<figcaption><span>' + f.t.toFixed(2) + 'ث</span>'
+      + '<span class="mk"></span></figcaption>';
+    fig.onclick = () => nbOpen(f);
+    board.appendChild(fig);
+    f._fig = fig;
+  }
+  nbPaint();
+}
+
+function nbPaint() {
+  let n = 0;
+  for (const f of NB.frames) {
+    const got = NB.notes[nbKey(f.t)];
+    const has = !!(got && (got.text || got.png));
+    f._fig.classList.toggle('has', has);
+    f._fig.querySelector('.mk').textContent = has ? '●' : '';
+    if (has) n++;
+  }
+  document.getElementById('nbCount').textContent =
+    n ? (n + ' ملاحظة — متنسيش تحفظ') : '';
+}
+
+function nbOpen(f) {
+  NBCUR = f; NBPATHS = [];
+  const got = NB.notes[nbKey(f.t)] || {};
+  document.getElementById('nbT').textContent = 'عند ' + f.t.toFixed(2) + ' ثانية';
+  document.getElementById('nbTxt').value = got.text || '';
+  const img = document.getElementById('nbImg');
+  img.onload = () => {
+    const cv = document.getElementById('nbCv');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    nbDraw();
+  };
+  img.src = f.url;
+  document.getElementById('nbPane').hidden = false;
+}
+
+function nbDraw() {
+  const cv = document.getElementById('nbCv'), c = cv.getContext('2d');
+  c.clearRect(0, 0, cv.width, cv.height);
+  c.lineWidth = Math.max(3, cv.width / 110);
+  c.strokeStyle = '#ED6F5C';
+  c.lineCap = c.lineJoin = 'round';
+  for (const path of NBPATHS) {
+    if (path.length < 2) continue;
+    c.beginPath();
+    c.moveTo(path[0][0], path[0][1]);
+    for (const [x, y] of path.slice(1)) c.lineTo(x, y);
+    c.stroke();
+  }
+}
+
+function nbBind() {
+  const cv = document.getElementById('nbCv');
+  let on = false;
+  const at = e => {
+    const r = cv.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * cv.width,
+            (e.clientY - r.top) / r.height * cv.height];
+  };
+  cv.addEventListener('pointerdown', e => {
+    on = true;
+    // بيرمي لو المؤشر مش نشط — والرسم بيكمل عادي من غيره
+    try { cv.setPointerCapture(e.pointerId); } catch (x) {}
+    NBPATHS.push([at(e)]); nbDraw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!on) return;
+    NBPATHS[NBPATHS.length - 1].push(at(e)); nbDraw();
+  });
+  cv.addEventListener('pointerup', () => { on = false; });
+
+  document.getElementById('nbUndo').onclick = () => { NBPATHS.pop(); nbDraw(); };
+  document.getElementById('nbClear').onclick = () => { NBPATHS = []; nbDraw(); };
+  document.getElementById('nbDone').onclick = nbClose;
+  document.getElementById('nbPane').addEventListener('click', e => {
+    if (e.target.id === 'nbPane') nbClose();
+  });
+
+  document.getElementById('nbPick').onchange = e => {
+    if (e.target.value) nbLoad(e.target.value);
+  };
+  document.getElementById('nbSave').onclick = nbSave;
+}
+
+function nbClose() {
+  if (!NBCUR) { document.getElementById('nbPane').hidden = true; return; }
+  const txt = document.getElementById('nbTxt').value.trim();
+  const k = nbKey(NBCUR.t);
+  if (NBPATHS.length) {
+    // الرسمة والفريم في صورة واحدة — ده اللي بيتقري بعدين
+    const img = document.getElementById('nbImg');
+    const cv = document.getElementById('nbCv');
+    const flat = document.createElement('canvas');
+    flat.width = cv.width; flat.height = cv.height;
+    const c = flat.getContext('2d');
+    c.drawImage(img, 0, 0, flat.width, flat.height);
+    c.drawImage(cv, 0, 0);
+    NB.notes[k] = {text: txt, png: flat.toDataURL('image/png')};
+  } else if (txt) {
+    NB.notes[k] = Object.assign(NB.notes[k] || {}, {text: txt});
+  } else {
+    delete NB.notes[k];
+  }
+  NBCUR = null;
+  document.getElementById('nbPane').hidden = true;
+  nbPaint();
+}
+
+async function nbSave() {
+  if (!NB) return;
+  const notes = Object.keys(NB.notes).map(k => ({
+    t: +k, text: NB.notes[k].text || '', png: NB.notes[k].png || ''}));
+  const r = await fetch('/api/notes' + (location.search || ''), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: NB.name, notes})});
+  const j = await r.json();
+  toast(j.error ? j.error : ('اتحفظت ' + j.n + ' ملاحظة'), 4000);
+}
+
+async function nbFill() {
+  const sel = document.getElementById('nbPick');
+  if (!sel || sel.dataset.done) return;
+  sel.dataset.done = '1';
+  try {
+    const r = await fetch('/api/outputs' + (location.search || ''));
+    for (const o of await r.json()) {
+      const op = document.createElement('option');
+      op.value = o.path; op.textContent = o.name + ' · ' + o.mb + ' ميجا';
+      sel.appendChild(op);
+    }
+  } catch (e) { /* مفيش ناتج لسه */ }
+  try {
+    const r = await fetch('/api/edits' + (location.search || ''));
+    for (const e of await r.json()) {
+      const name = (typeof e === 'string') ? e : (e.name || e.id);
+      if (!name) continue;
+      const op = document.createElement('option');
+      op.value = 'edits/' + name + '.mp4';
+      op.textContent = name + ' (مونتاج)';
+      sel.appendChild(op);
+    }
+  } catch (e) { /* مفيش مونتاج */ }
+}
+
+addEventListener('DOMContentLoaded', () => { nbBind(); nbFill(); });

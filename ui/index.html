@@ -20,6 +20,7 @@
     <button class="tab" data-view="grab">استورد</button>
     <button class="tab" data-view="voice">صوت ← نص</button>
     <button class="tab" data-view="edit">المونتاج</button>
+    <button class="tab" data-view="note">مراجعة</button>
     <button class="tab" data-view="out">الناتج</button>
   </nav>
   <div class="grow"></div>
@@ -451,6 +452,30 @@
   الأداة اتحدّثت — الصفحة دي لسه شغّالة بالنسخة القديمة.
   <button type="button">حدّث الصفحة</button>
 </div>
+
+  <section class="view" data-view="note" hidden>
+    <div class="row">
+      <select id="nbPick"><option value="">اختار ريل…</option></select>
+      <button id="nbSave" class="go">احفظ الملاحظات</button>
+      <span id="nbCount" class="muted"></span>
+    </div>
+    <p class="muted">اضغط على أي فريم عشان تحوّط وتكتب عليه.</p>
+    <div id="nbBoard" class="board"></div>
+  </section>
+
+  <div id="nbPane" hidden>
+    <div id="nbCard">
+      <div class="row">
+        <strong id="nbT"></strong>
+        <button id="nbUndo" type="button">تراجع</button>
+        <button id="nbClear" type="button">امسح الرسم</button>
+        <button id="nbDone" type="button" class="go">تمام</button>
+      </div>
+      <div id="nbWrap"><img id="nbImg" alt=""><canvas id="nbCv"></canvas></div>
+      <textarea id="nbTxt" rows="3"
+        placeholder="اكتب اللي عايز تعدّله في اللحظة دي…"></textarea>
+    </div>
+  </div>
 <script src="/app.js"></script>
 <script src="/timeline.js"></script>
 </body>

@@ -12,6 +12,7 @@ app.py — واجهة محلية لأداة الريلز.
 
 import array
 import hashlib
+import base64
 import json
 import mimetypes
 import pathlib
@@ -46,7 +47,7 @@ PORT = 8760
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
                HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة",
-               HERE / "_drops", HERE / "_shots"]
+               HERE / "_drops", HERE / "_shots", HERE / "_review"]
 
 # الملفات اللي بتتسحب على التايم لاين بتتحفظ هنا
 DROPS = HERE / "_drops"
@@ -445,6 +446,74 @@ def named_files():
     except Exception:
         pass
     return out
+
+
+REVIEW = HERE / "_review"
+
+
+def review_board(path, step=1.5):
+    """يقطّع الريل فريمات ويرجّعها بتوقيتها. الفريمات بتتخزّن،
+    فالفتحة التانية فورية."""
+    mp4 = pathlib.Path(path).resolve()
+    if not mp4.exists():
+        raise FileNotFoundError(mp4)
+    d = REVIEW / mp4.stem
+    d.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(mp4)], capture_output=True, text=True)
+    dur = float((r.stdout or "0").strip() or 0)
+    times, t = [], 0.0
+    while t < dur:
+        times.append(round(t, 2))
+        t += step
+    out = []
+    for i, tt in enumerate(times):
+        jpg = d / ("f%03d.jpg" % i)
+        if not (jpg.exists() and jpg.stat().st_size > 0
+                and jpg.stat().st_mtime >= mp4.stat().st_mtime):
+            subprocess.run(
+                ["ffmpeg", "-v", "error", "-ss", str(tt), "-i", str(mp4),
+                 "-map", "0:v:0", "-frames:v", "1", "-vf", "scale=360:-2",
+                 "-y", str(jpg)],
+                capture_output=True)
+        if jpg.exists() and jpg.stat().st_size > 0:
+            out.append({"i": i, "t": tt,
+                        "url": "/file?p=" + urllib.parse.quote(str(jpg))})
+    return {"name": mp4.stem, "dur": round(dur, 2), "step": step,
+            "frames": out, "notes": review_read(mp4.stem)}
+
+
+def review_read(stem):
+    f = REVIEW / stem / "notes.json"
+    try:
+        return json.loads(f.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def review_write(stem, notes):
+    """بيحفظ الملاحظات، وكل رسمة بتتحفظ صورة مسطّحة جنبها."""
+    d = REVIEW / stem
+    d.mkdir(parents=True, exist_ok=True)
+    keep = []
+    for n in notes:
+        t = float(n.get("t") or 0)
+        item = {"t": round(t, 2), "text": (n.get("text") or "").strip()}
+        png = n.get("png") or ""
+        if png.startswith("data:image/png;base64,"):
+            raw = base64.b64decode(png.split(",", 1)[1])
+            f = d / ("mark-%06.2f.png" % t)
+            f.write_bytes(raw)
+            item["mark"] = str(f)
+        if item["text"] or item.get("mark"):
+            keep.append(item)
+    keep.sort(key=lambda x: x["t"])
+    tmp = d / "notes.json.tmp"
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(keep, ensure_ascii=False, indent=1))
+    tmp.replace(d / "notes.json")
+    return keep
 
 
 def outputs():
@@ -847,6 +916,13 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/outputs":
                 return self.send_json(outputs())
 
+            if p == "/api/board":
+                src = (q.get("p") or [""])[0]
+                if not src:
+                    return self.send_json({"error": "مفيش ملف"}, 400)
+                step = float((q.get("step") or ["1.5"])[0])
+                return self.send_json(review_board(src, step))
+
             if p == "/api/jobs":
                 jid = (q.get("id") or [None])[0]
                 with JOB_LOCK:
@@ -934,6 +1010,13 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "البيانات مش JSON سليم"}, 400)
 
         try:
+            if u.path == "/api/notes":
+                stem = (data.get("name") or "").strip()
+                if not stem or "/" in stem or "\\" in stem:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                keep = review_write(stem, data.get("notes") or [])
+                return self.send_json({"ok": True, "n": len(keep)})
+
             if u.path == "/api/edit":
                 E = edit_mod()
                 doc = data.get("doc")
