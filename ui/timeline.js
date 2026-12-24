@@ -456,6 +456,156 @@ function mergeLook(grade, look) {
 
 /* التدريج: توازن أبيض وظلال حقيقية — مش فلاتر CSS. المحرّك بيحوّلها
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
+/* ------------------------------------------------ محرّر المنحنيات
+   القناة المفتوحة بتفضل بين إعادات الرسم. الرسمة بتتعمل بنفس
+   curveTable بتاعة المحرّك، فاللي بتشوفه هو اللي بيترندر. */
+let CV_CH = 'luma';
+const CV_NAME = {luma: 'لوما', r: 'أحمر', g: 'أخضر', b: 'أزرق'};
+const CV_COLOR = {luma: '#1F1E1D', r: '#E04B3C', g: '#2F9E44', b: '#3B7DD8'};
+
+function cvPts(c, ch) {
+  const pts = VW_GRADE.cleanPts(((c.grade || {}).curves || {})[ch]);
+  return pts.length >= 2 ? pts : [[0, 0], [1, 1]];
+}
+
+/* بيرسم المسار والنقط — بيتنادى وقت السحب كمان فلازم يبقى سريع */
+function cvPaint(c) {
+  const box = $('#cvBox');
+  if (!box) return;
+  const pts = cvPts(c, CV_CH);
+  const n = 49;
+  const ys = VW_GRADE.curveTable(pts, n);
+  let d = '';
+  for (let i = 0; i < n; i++)
+    d += (i ? 'L' : 'M') + (i / (n - 1) * 100).toFixed(2) + ' ' +
+         ((1 - ys[i]) * 100).toFixed(2) + ' ';
+  box.querySelector('#cvPath').setAttribute('d', d);
+  box.querySelector('#cvPath').setAttribute('stroke', CV_COLOR[CV_CH]);
+  box.querySelector('#cvDots').innerHTML = pts.map((pt, i) =>
+    `<circle cx="${(pt[0] * 100).toFixed(2)}" cy="${((1 - pt[1]) * 100).toFixed(2)}"
+             r="3.2" data-i="${i}" fill="#FAF7EF"
+             stroke="${CV_COLOR[CV_CH]}" stroke-width="1.8"/>`).join('');
+  $$('#cvTab button').forEach(b =>
+    b.classList.toggle('on', b.dataset.cv === CV_CH));
+}
+
+function curveRows() {
+  const g = ['luma', 'r', 'g', 'b'].map(ch =>
+    `<button type="button" class="mini" data-cv="${ch}">${CV_NAME[ch]}</button>`
+  ).join('');
+  let grid = '';
+  for (let i = 1; i < 4; i++) {
+    const v = (i * 25).toFixed(0);
+    grid += `<line x1="${v}" y1="0" x2="${v}" y2="100"/>` +
+            `<line x1="0" y1="${v}" x2="100" y2="${v}"/>`;
+  }
+  return `<div class="fxbox"><b>المنحنيات</b>
+    <div class="row" id="cvTab" style="gap:4px">${g}</div>
+    <div id="cvBox" class="cvbox">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <g class="cvgrid">${grid}</g>
+        <line class="cvdiag" x1="0" y1="100" x2="100" y2="0"/>
+        <path id="cvPath" fill="none" stroke-width="2"
+              vector-effect="non-scaling-stroke"/>
+        <g id="cvDots"></g>
+      </svg>
+    </div>
+    <div class="row" style="gap:6px">
+      <button type="button" class="mini" id="cvReset">صفّر القناة</button>
+      <button type="button" class="mini" id="cvFilm">منحنى فيلم</button>
+    </div>
+    <div class="hint">دوس على المنحنى عشان تزوّد نقطة، واسحبها.
+      دوسة مزدوجة على نقطة بتشيلها. الشمال ظلال واليمين هايلايت.</div>
+    </div>`;
+}
+
+/* بيكتب نقط القناة في المستند */
+function cvWrite(c, ch, pts) {
+  const gr = VW_GRADE.read(c.grade);
+  gr.curves[ch] = pts;
+  const t = VW_GRADE.trim(gr);
+  if (t) c.grade = t; else delete c.grade;
+}
+
+function wireCurves(c) {
+  const box = $('#cvBox');
+  if (!box) return;
+  const svg = box.querySelector('svg');
+  cvPaint(c);
+
+  $$('#cvTab button').forEach(b => b.onclick = () => {
+    CV_CH = b.dataset.cv; cvPaint(c);
+  });
+
+  const xy = ev => {
+    const r = svg.getBoundingClientRect();
+    return [Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)),
+            Math.max(0, Math.min(1, 1 - (ev.clientY - r.top) / r.height))];
+  };
+
+  let drag = -1;
+  svg.addEventListener('pointerdown', ev => {
+    const pts = cvPts(c, CV_CH);
+    const [x, y] = xy(ev);
+    const dot = ev.target.closest('circle');
+    if (dot) drag = +dot.dataset.i;
+    else {
+      // نقطة جديدة في مكان الدوسة
+      let i = 0;
+      while (i < pts.length && pts[i][0] < x) i++;
+      pts.splice(i, 0, [x, y]);
+      drag = i;
+      cvWrite(c, CV_CH, pts); cvPaint(c); patchClip(c); queueSave();
+    }
+    svg.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+
+  svg.addEventListener('pointermove', ev => {
+    if (drag < 0) return;
+    const pts = cvPts(c, CV_CH);
+    const [x, y] = xy(ev);
+    // الطرفان بيتحرّكوا رأسي بس، والنقط الوسطانية ما بتعدّيش جيرانها
+    if (drag === 0) pts[0] = [0, y];
+    else if (drag === pts.length - 1) pts[drag] = [1, y];
+    else {
+      const lo = pts[drag - 1][0] + 0.02, hi = pts[drag + 1][0] - 0.02;
+      pts[drag] = [Math.max(lo, Math.min(hi, x)), y];
+    }
+    cvWrite(c, CV_CH, pts); cvPaint(c); patchClip(c);
+  });
+
+  const stop = ev => {
+    if (drag < 0) return;
+    drag = -1;
+    try { svg.releasePointerCapture(ev.pointerId); } catch (e) {}
+    queueSave();
+  };
+  svg.addEventListener('pointerup', stop);
+  svg.addEventListener('pointercancel', stop);
+
+  svg.addEventListener('dblclick', ev => {
+    const dot = ev.target.closest('circle');
+    if (!dot) return;
+    const pts = cvPts(c, CV_CH), i = +dot.dataset.i;
+    if (i === 0 || i === pts.length - 1 || pts.length <= 2) return;
+    pts.splice(i, 1);
+    cvWrite(c, CV_CH, pts); cvPaint(c); patchClip(c); queueSave();
+  });
+
+  const cr = $('#cvReset');
+  if (cr) cr.onclick = () => {
+    cvWrite(c, CV_CH, []); cvPaint(c); patchClip(c); queueSave();
+  };
+  const cf = $('#cvFilm');
+  if (cf) cf.onclick = () => {
+    // S خفيف على اللوما: أسود مرفوع شوية وهايلايت مقفول
+    CV_CH = 'luma';
+    cvWrite(c, 'luma', [[0, 0.03], [0.25, 0.20], [0.75, 0.80], [1, 0.97]]);
+    cvPaint(c); patchClip(c); queueSave();
+  };
+}
+
 function gradeRows(c) {
   const gr = VW_GRADE.read(c.grade);
   const sl = (path, lo, hi, st) => {
@@ -483,6 +633,7 @@ function gradeRows(c) {
       ${sl('basic.whitePoint',  0.6,   1, 0.005)}
     </details>
     </div>
+    ${curveRows()}
     <div class="fxbox"><b>نقط الإخراج</b>
     ${sl('out.black', 0, 0.18, 0.005)}
     ${sl('out.white', 0.72, 1, 0.005)}
@@ -676,6 +827,7 @@ function inspect() {
     if (t) c.grade = t; else delete c.grade;
     patchClip(c); queueSave();
   }));
+  wireCurves(c);
   const applyLookAll = (look, name) => {
     for (const tr2 of DOC.tracks) {
       if (tr2.kind !== 'video') continue;
@@ -697,6 +849,7 @@ function inspect() {
 
   const grr = $('#grReset');
   if (grr) grr.onclick = () => { delete c.grade; inspect(); patchClip(c); queueSave(); };
+
   const grm = $('#grMatch');
   if (grm) grm.onclick = async () => {
     if (!DOC) return;

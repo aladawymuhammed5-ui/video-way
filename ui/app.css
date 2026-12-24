@@ -7,6 +7,7 @@
   --coral-soft:#FBE3DD;
   --dim:#6B655C;                       /* حبر مخفّف — لسه مقروء على الكريمي */
   --line:var(--ink);
+  --accent:var(--coral);   /* التايم لاين بينادي عليه بالاسم ده */
   --bd:2px solid var(--ink);
   --sh:-3px 3px 0 var(--ink);
   --sh-lg:-5px 5px 0 var(--ink);
