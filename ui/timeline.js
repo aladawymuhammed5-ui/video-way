@@ -829,9 +829,16 @@ function inspect() {
         `<option value="${v}"${(c.fit||'cover')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الانتقال', `<select data-k="trans">${
       [['fade','تلاشي'],['whip','سحب'],['pop','نطّة'],['slide','زحلقة'],
-       ['zoom','زووم'],['blur','بلور'],['punch','اختراق']].map(([v,n]) =>
+       ['zoom','زووم'],['blur','بلور'],['punch','اختراق'],
+       ['wipe-r','كشف من اليمين'],['wipe-l','كشف من الشمال'],
+       ['wipe-u','كشف من تحت'],['wipe-d','كشف من فوق'],
+       ['wipe-dg','كشف قطري'],['wipe-c','كشف دايري'],
+       ['wipe-bl','شرائح'],].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'fade')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('طول الانتقال', num('transIn', c.transIn ?? 0.22, '0.02'));
+    // الكشف بيتكشف فوق اللي قبله، فله حافة — والباقي مالوش
+    if (String(c.trans || '').startsWith('wipe-'))
+      h += row('نعومة الحافة', num('transSoft', c.transSoft ?? 0.08, '0.01'));
     h += row('النسبة', `<select data-k="ratio">${
       [['','زي ما هي'],['9:16','٩:١٦ طولي'],['4:5','٤:٥'],['1:1','مربع'],
        ['4:3','٤:٣'],['3:4','٣:٤'],['16:9','١٦:٩ عرضي']].map(([v,n]) =>
@@ -880,8 +887,14 @@ function inspect() {
     h += row('النسبة', num('ar', c.ar ?? 0, '0.05'));
     h += row('الانتقال', `<select data-k="trans">${
       [['pop','نطّة'],['fade','تلاشي'],['whip','سحب'],['slide','زحلقة'],
+       ['wipe-r','كشف من اليمين'],['wipe-l','كشف من الشمال'],
+       ['wipe-u','كشف من تحت'],['wipe-d','كشف من فوق'],
+       ['wipe-dg','كشف قطري'],['wipe-c','كشف دايري'],
+       ['wipe-bl','شرائح'],
        ['zoom','زووم']].map(([v,n]) =>
         `<option value="${v}"${(c.trans||'pop')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    if (String(c.trans || '').startsWith('wipe-'))
+      h += row('نعومة الحافة', num('transSoft', c.transSoft ?? 0.08, '0.01'));
     h += `<div class="hint">المكان من ٠ لـ١ — ٠.٥ يعني النص. الملصق
       بيتحط فوق كل حاجة. النسبة ٠ = زي ما هي، و١ = مربع، و٠.٥٦ = طولي.</div>`;
   } else {
@@ -906,9 +919,14 @@ function inspect() {
       if (p) p[k] = c[k];
       else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
     }
-    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh']
+    // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
+    // فوقها مرة واحدة وقت التحميل، مش كل فريم
+    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans']
         .includes(k)) reloadEngine();
     else patchClip(c);
+    // الكشف ليه صف «نعومة الحافة» والباقي لأ — لازم نعيد بناء
+    // اللوحة عشان الصف يظهر ويختفي مع الاختيار
+    if (k === 'trans') inspect();
     queueSave();
   }));
   $$('#insp [data-gr]').forEach(el => el.addEventListener('input', () => {

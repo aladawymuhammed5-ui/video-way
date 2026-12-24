@@ -34,6 +34,11 @@ KINDS = ("video", "text", "audio", "sticker")
 FIT = ("device", "cover", "contain")
 # نسب القص للصورة والفيديو — "" يعني من غير قص
 RATIOS = ("", "9:16", "4:5", "1:1", "4:3", "16:9", "3:4")
+# الكشف (wipe-*) بيتكشف فوق اللقطة اللي قبله — المحرّك بيخلّيها
+# كاملة التعتيم وقته بدل ما تبهت.
+TRANS = ("fade", "whip", "pop", "slide", "zoom", "blur", "punch",
+         "wipe-r", "wipe-l", "wipe-u", "wipe-d", "wipe-dg",
+         "wipe-c", "wipe-bl")
 
 BRAND = {"ground": "#1F1E1D", "ink": "#FAF7EF", "accent": "#ED6F5C"}
 
@@ -135,6 +140,8 @@ def check(doc):
                 bad.append(f"{cid}: fit مش معروف {c['fit']!r}")
             if c.get("ratio") and c["ratio"] not in RATIOS:
                 bad.append(f"{cid}: نسبة مش معروفة {c['ratio']!r}")
+            if c.get("trans") and c["trans"] not in TRANS:
+                bad.append(f"{cid}: انتقال مش معروف {c['trans']!r}")
             if c.get("zoom") is not None and not 0.05 <= float(c["zoom"]) <= 12:
                 bad.append(f"{cid}: زووم غريب {c['zoom']}")
             for i, k in enumerate(c.get("camk") or []):
