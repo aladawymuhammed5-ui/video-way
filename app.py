@@ -496,6 +496,10 @@ def review_write(stem, notes):
     """بيحفظ الملاحظات، وكل رسمة بتتحفظ صورة مسطّحة جنبها."""
     d = REVIEW / stem
     d.mkdir(parents=True, exist_ok=True)
+    # ملاحظة جاية من غير رسمة: لو ليها رسمة متحفوظة قبل كده
+    # بتفضل. من غير ده، حفظ من المونتاج بيمسح رسم البورد.
+    was = {round(float(x.get("t") or 0), 2): x.get("mark")
+           for x in review_read(stem)}
     keep = []
     for n in notes:
         t = float(n.get("t") or 0)
@@ -506,6 +510,10 @@ def review_write(stem, notes):
             f = d / ("mark-%06.2f.png" % t)
             f.write_bytes(raw)
             item["mark"] = str(f)
+        if not item.get("mark"):
+            m = was.get(item["t"])
+            if m and pathlib.Path(m).exists():
+                item["mark"] = m
         if item["text"] or item.get("mark"):
             keep.append(item)
     keep.sort(key=lambda x: x["t"])
@@ -915,6 +923,28 @@ class H(BaseHTTPRequestHandler):
 
             if p == "/api/outputs":
                 return self.send_json(outputs())
+
+            if p == "/api/shot":
+                # فريم واحد من ريل متعمل — لزرار «حوّط» في المونتاج
+                nm = (q.get("name") or [""])[0]
+                tt = float((q.get("t") or ["0"])[0])
+                mp4 = EDITS_DIR / (nm + ".mp4")
+                if not nm or not mp4.exists():
+                    return self.send_json(
+                        {"error": "ارندر المونتاج الأول عشان تحوّط عليه"}, 404)
+                d = REVIEW / nm
+                d.mkdir(parents=True, exist_ok=True)
+                jpg = d / ("at-%06.2f.jpg" % tt)
+                subprocess.run(
+                    ["ffmpeg", "-v", "error", "-ss", str(tt), "-i", str(mp4),
+                     "-map", "0:v:0", "-frames:v", "1",
+                     "-vf", "scale=540:-2", "-y", str(jpg)],
+                    capture_output=True)
+                if not (jpg.exists() and jpg.stat().st_size > 0):
+                    return self.send_json({"error": "ما قدرناش نطلّع الفريم"}, 500)
+                return self.send_json(
+                    {"t": round(tt, 2), "name": nm,
+                     "url": "/file?p=" + urllib.parse.quote(str(jpg))})
 
             if p == "/api/board":
                 src = (q.get("p") or [""])[0]

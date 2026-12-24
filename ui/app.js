@@ -981,13 +981,94 @@ function nbBind() {
     if (e.target.id === 'nbPane') nbClose();
   });
 
+  const mb = document.getElementById('markBtn');
+  if (mb) mb.onclick = markNow;
   document.getElementById('nbPick').onchange = e => {
     if (e.target.value) nbLoad(e.target.value);
   };
   document.getElementById('nbSave').onclick = nbSave;
 }
 
+/* الملاحظة اللي اتعملت من المونتاج بتتحفظ على طول — مفيش بورد
+   مفتوح تجمّع فيه. {name, t} */
+let NBONE = null;
+
+function nbTime() {
+  const m = /(\d+):(\d+)\.(\d+)/.exec(
+    (document.getElementById('tc') || {}).textContent || '');
+  return m ? (+m[1] * 60 + +m[2] + +m[3] / 100) : 0;
+}
+
+async function markNow() {
+  const name = (document.getElementById('edPick') || {}).value || '';
+  if (!name) return toast('اختار مونتاج الأول', 3000);
+  const t = nbTime();
+  let j;
+  try {
+    const r = await fetch('/api/shot?name=' + encodeURIComponent(name)
+      + '&t=' + t + (location.search ? '&' + location.search.slice(1) : ''));
+    j = await r.json();
+  } catch (e) { return toast('ما قدرناش نجيب الفريم', 4000); }
+  if (j.error) return toast(j.error, 5000);
+
+  NBONE = {name: j.name, t: j.t};
+  NBCUR = {t: j.t, url: j.url};
+  NBPATHS = [];
+  document.getElementById('nbT').textContent =
+    'عند ' + j.t.toFixed(2) + ' ثانية — ' + j.name;
+  document.getElementById('nbTxt').value = '';
+  const img = document.getElementById('nbImg');
+  img.onload = () => {
+    const cv = document.getElementById('nbCv');
+    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    nbDraw();
+  };
+  img.src = j.url;
+  document.getElementById('nbPane').hidden = false;
+}
+
+async function nbSaveOne() {
+  const txt = document.getElementById('nbTxt').value.trim();
+  if (!NBPATHS.length && !txt) { NBONE = null; return; }
+  let png = '';
+  if (NBPATHS.length) {
+    const img = document.getElementById('nbImg');
+    const cv = document.getElementById('nbCv');
+    const flat = document.createElement('canvas');
+    flat.width = cv.width; flat.height = cv.height;
+    const c = flat.getContext('2d');
+    c.drawImage(img, 0, 0, flat.width, flat.height);
+    c.drawImage(cv, 0, 0);
+    png = flat.toDataURL('image/png');
+  }
+  // الموجود بيتقرا الأول عشان الحفظ ما يمسحش ملاحظة قديمة
+  let old = [];
+  try {
+    const r = await fetch('/api/board?p=' + encodeURIComponent(
+      'edits/' + NBONE.name + '.mp4')
+      + (location.search ? '&' + location.search.slice(1) : ''));
+    old = ((await r.json()).notes || []).filter(
+      n => Math.abs(n.t - NBONE.t) > 0.01).map(
+      n => ({t: n.t, text: n.text || '', png: ''}));
+  } catch (e) { /* أول ملاحظة */ }
+  // ملاحظة قديمة من غير png بترجع بنصّها بس — السيرفر بيسيب رسمتها
+  const r2 = await fetch('/api/notes' + (location.search || ''), {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: NBONE.name, keep: true,
+      notes: old.concat([{t: NBONE.t, text: txt, png}])})});
+  const j = await r2.json();
+  toast(j.error ? j.error : 'اتحفظت عند ' + NBONE.t.toFixed(2) + 'ث', 4000);
+  NBONE = null;
+}
+
 function nbClose() {
+  if (NBONE) {
+    const one = NBONE;
+    nbSaveOne();
+    NBCUR = null;
+    document.getElementById('nbPane').hidden = true;
+    return;
+  }
   if (!NBCUR) { document.getElementById('nbPane').hidden = true; return; }
   const txt = document.getElementById('nbTxt').value.trim();
   const k = nbKey(NBCUR.t);
