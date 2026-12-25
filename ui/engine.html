@@ -59,7 +59,20 @@
     padding:.06em .28em;border-radius:.1em;
     box-decoration-break:clone;-webkit-box-decoration-break:clone;
   }
+  /* الكلمة المهمة بوزن أتقل — اختياري بـ`hi:"bold"`.
+     لو خلّيناه افتراضي كان هيغيّر شكل كل ريل قديم. */
+  .cap.hi-bold em{font-weight:900;font-size:1.06em}
   .cap .wd{display:inline-block}
+  /* حجاب تحت: الكلام يفضل مقروء فوق أي لقطة فاتحة.
+     التعتيم والضباب بيتلاشوا لفوق بـmask عشان ما يبانش
+     للحجاب حد مستقيم في نص الكادر. */
+  .scrim{position:absolute;left:0;right:0;bottom:0;pointer-events:none;
+    background:linear-gradient(to top,
+      rgba(0,0,0,.82),rgba(0,0,0,.58) 42%,rgba(0,0,0,0));
+    backdrop-filter:blur(12px) saturate(.92);
+    -webkit-backdrop-filter:blur(12px) saturate(.92);
+    -webkit-mask-image:linear-gradient(to top,#000,#000 46%,transparent);
+    mask-image:linear-gradient(to top,#000,#000 46%,transparent)}
   /* رسمة باليد: دايرة أو خط تحت الكلام، بتترسم مع الوقت */
   .mark-svg{position:absolute;overflow:visible;pointer-events:none}
   .mark-svg path{fill:none;stroke-linecap:round;stroke-linejoin:round}
@@ -452,10 +465,18 @@ function buildText(layer, c) {
     if ((c.align || 'center') === 'right') el.style.marginInlineStart = '0';
     if ((c.align || 'center') === 'left')  el.style.marginInlineEnd = '0';
   }
+  if (c.hi === 'bold') el.classList.add('hi-bold');
   let inner = markup(c.text);
   if (c.anim === 'words') inner = wrapWords(inner);
   el.innerHTML = inner;
   if (c.mark) { el.classList.add('banded'); el.style.setProperty('--mark', c.mark); }
+  // الحجاب لاير تحت الكلام جوه نفس اللاير، فبيظهر ويختفي معاه
+  if (c.scrim) {
+    const sc = document.createElement('div');
+    sc.className = 'scrim';
+    sc.style.height = (c.scrim === true ? 860 : +c.scrim) + 'px';
+    layer.appendChild(sc);
+  }
   layer.appendChild(el);
   layer._el = el;
   layer._words = c.anim === 'words' ? [...el.querySelectorAll('.wd')] : null;
@@ -781,6 +802,19 @@ function render(t) {
       else if (anim === 'down') mv = `translateY(${lerp(-44, 0, u)}px)`;
       else if (anim === 'side') mv = `translateX(${lerp(-90, 0, u)}px)`;
       else if (anim === 'pop')  sc = ` scale(${lerp(0.82, 1, u)})`;
+      // ضباب داخل مع الحجم. `u` فيها إزاحة `trIn` فبتبدأ من نص
+      // الطريق — الضباب كان بيخلص قبل ما يبان. فده توقيته الخاص
+      // من بداية الكليب بالظبط.
+      if (anim === 'blur') {
+        const ub = ease(clamp(lt / Math.max(0.1, +(c.animIn ?? 0.42)), 0, 1));
+        sc = ` scale(${lerp(0.90, 1, ub)})`;
+        // الشرط لازم يمنع أول كتابة كمان، وإلا كتابة قيمة فاضية
+        // مرة واحدة بتغيّر رندر كليب مالوش الميزة
+        const bf = ub < 1 ? `blur(${((1 - ub) * 18).toFixed(2)}px)` : '';
+        if (el.style.filter !== bf && (bf || el.style.filter))
+          el.style.filter = bf;
+        el.style.opacity = ub;
+      }
       const rot = +c.rot ? ` rotate(${+c.rot}deg)` : '';
       el.style.transform = (base + ' ' + mv + sc + rot).trim() || 'none';
     }
