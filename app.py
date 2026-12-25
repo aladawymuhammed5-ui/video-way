@@ -12,9 +12,11 @@ app.py — واجهة محلية لأداة الريلز.
 
 import array
 import hashlib
+import io
 import base64
 import json
 import mimetypes
+import os
 import pathlib
 import re
 import secrets
@@ -47,7 +49,8 @@ PORT = 8760
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
                HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة",
-               HERE / "_drops", HERE / "_shots", HERE / "_review"]
+               HERE / "_drops", HERE / "_shots", HERE / "_review",
+               HERE / "_room"]
 
 # الملفات اللي بتتسحب على التايم لاين بتتحفظ هنا
 DROPS = HERE / "_drops"
@@ -482,6 +485,109 @@ def review_board(path, step=1.5):
                         "url": "/file?p=" + urllib.parse.quote(str(jpg))})
     return {"name": mp4.stem, "dur": round(dur, 2), "step": step,
             "frames": out, "notes": review_read(mp4.stem)}
+
+
+# ------------------------------------------------- غرفة مواد الريل
+# كل ريل ليه غرفة جنبه فيها اللي بيتبني منه: البريف، سكرين شوتس
+# الستايل اللي عايزينه، الفوتج، الأصول، والمراجعة. دي مجرد فولدرات
+# وملفات نص — فالمساعد بيقراها زي ما هي من غير أي API.
+#
+# أسماء الفولدرات إنجليزي عن قصد: المسار العربي بيكسر فلاتر ffmpeg.
+ROOM = HERE / "_room"
+SECTIONS = {
+    "ref": "ريفرنس — الستايل اللي عايزينه",
+    "footage": "فوتج — لقطات وبي-رول",
+    "assets": "أصول — لوجوهات وأيقونات",
+    "sfx": "مؤثرات صوتية",
+}
+TEXTS = {"brief": "brief.md", "notes": "notes.md"}
+
+
+def room_dir(name, make=False):
+    nm = (name or "").strip()
+    if not nm or "/" in nm or "\\" in nm or nm.startswith("."):
+        return None
+    d = ROOM / nm
+    if make:
+        for s in SECTIONS:
+            (d / s).mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def room_index(d):
+    try:
+        return json.loads((d / "index.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def room_read(name):
+    d = room_dir(name)
+    if d is None:
+        return {"error": "اسم مش سليم"}
+    idx = room_index(d)
+    out = {"name": name, "dir": str(d), "sections": {}}
+    for key, label in SECTIONS.items():
+        items = []
+        sub = d / key
+        if sub.is_dir():
+            for f in sorted(sub.iterdir()):
+                if f.is_file() and not f.name.startswith("."):
+                    items.append({"file": f.name, "path": str(f),
+                                  "size": f.stat().st_size,
+                                  "note": (idx.get(key) or {}).get(f.name, "")})
+        out["sections"][key] = {"label": label, "items": items}
+    for key, fn in TEXTS.items():
+        try:
+            out[key] = (d / fn).read_text(encoding="utf-8")
+        except Exception:
+            out[key] = ""
+    return out
+
+
+def room_write(name, data):
+    """نص البريف/المراجعة، وصف ملف، أو مسح ملف."""
+    d = room_dir(name, make=True)
+    if d is None:
+        return {"error": "اسم مش سليم"}
+    op = data.get("op")
+
+    if op == "text":
+        key = data.get("key")
+        if key not in TEXTS:
+            return {"error": "قسم مش معروف"}
+        # ملف مؤقت وبعدين استبدال — الكتابة المباشرة بتفضّي
+        # الملف قبل ما ترمي أي استثناء، فالكلام بيروح
+        tmp = d / (TEXTS[key] + ".tmp")
+        with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(data.get("value") or "")
+        os.replace(tmp, d / TEXTS[key])
+        return {"ok": True}
+
+    sec, fn = data.get("sec"), (data.get("file") or "")
+    if sec not in SECTIONS or "/" in fn or "\\" in fn or not fn:
+        return {"error": "ملف مش سليم"}
+
+    if op == "note":
+        idx = room_index(d)
+        idx.setdefault(sec, {})[fn] = (data.get("note") or "").strip()
+        tmp = d / "index.json.tmp"
+        with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(idx, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, d / "index.json")
+        return {"ok": True}
+
+    if op == "delete":
+        (d / sec / fn).unlink(missing_ok=True)
+        idx = room_index(d)
+        if idx.get(sec, {}).pop(fn, None) is not None:
+            tmp = d / "index.json.tmp"
+            with io.open(tmp, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(idx, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, d / "index.json")
+        return {"ok": True}
+
+    return {"error": "أمر مش معروف"}
 
 
 def review_read(stem):
@@ -929,6 +1035,9 @@ class H(BaseHTTPRequestHandler):
                 nm = (q.get("name") or [""])[0]
                 return self.send_json(review_read(nm) if nm else [])
 
+            if p == "/api/room":
+                return self.send_json(room_read((q.get("name") or [""])[0]))
+
             if p == "/api/air":
                 # بيحلّل بس وبيرجّع اللي لقاه — مابيغيّرش حاجة
                 nm = (q.get("name") or [""])[0]
@@ -1030,11 +1139,20 @@ class H(BaseHTTPRequestHandler):
         if n > 2_000_000_000:
             return self.send_json({"error": "الملف أكبر من ٢ جيجا"}, 400)
 
-        DROPS.mkdir(exist_ok=True)
-        dst = DROPS / name
+        # لو الرفع لغرفة ريل، بيروح لقسمه — غير كده يروح _drops
+        into = DROPS
+        rm = (q.get("room") or [""])[0]
+        sec = (q.get("sec") or [""])[0]
+        if rm and sec in SECTIONS:
+            d = room_dir(rm, make=True)
+            if d is None:
+                return self.send_json({"error": "اسم ريل مش سليم"}, 400)
+            into = d / sec
+        into.mkdir(parents=True, exist_ok=True)
+        dst = into / name
         i = 1
         while dst.exists():
-            dst = DROPS / f"{pathlib.Path(name).stem}-{i}{pathlib.Path(name).suffix}"
+            dst = into / f"{pathlib.Path(name).stem}-{i}{pathlib.Path(name).suffix}"
             i += 1
 
         left = n
@@ -1062,6 +1180,10 @@ class H(BaseHTTPRequestHandler):
             return self.send_json({"error": "البيانات مش JSON سليم"}, 400)
 
         try:
+            if u.path == "/api/room":
+                r = room_write((data.get("name") or ""), data)
+                return self.send_json(r, 400 if r.get("error") else 200)
+
             if u.path == "/api/air":
                 nm = (data.get("name") or "").strip()
                 if not nm or "/" in nm or "\\" in nm:

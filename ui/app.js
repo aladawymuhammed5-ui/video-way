@@ -1073,6 +1073,135 @@ async function airApply() {
   if (window.openDoc) openDoc(name);
 }
 
+/* ------------------------------------------- غرفة مواد الريل
+   البريف، سكرين شوتس الستايل اللي عايزينه، الفوتج، الأصول،
+   والمراجعة. كله ملفات على الهارد في `_room/<اسم الريل>/` —
+   فالمساعد بيقراها زي ما هي من غير ما يعدّي على الأداة. */
+const ROOM_SEC = [
+  ['ref', 'ريفرنس — الستايل اللي عايزينه', 'image/*'],
+  ['footage', 'فوتج — لقطات وبي-رول', 'video/*,image/*'],
+  ['assets', 'أصول — لوجوهات وأيقونات', 'image/*'],
+  ['sfx', 'مؤثرات صوتية', 'audio/*'],
+];
+let ROOM = null;
+const ROOM_T = {};
+
+function roomName() { return localStorage.getItem('vw.edit') || ''; }
+
+async function roomShow() {
+  if (!roomName()) return toast('افتح ريل الأول');
+  $('#roomPane').hidden = false;
+  $('#roomName').textContent = roomName();
+  $('#roomBody').innerHTML = '<div class="rempty">بنحمّل…</div>';
+  await roomLoad();
+}
+
+async function roomLoad() {
+  ROOM = await api('/api/room?name=' + encodeURIComponent(roomName()));
+  roomDraw();
+}
+
+function roomPost(body) {
+  return api('/api/room', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(Object.assign({name: roomName()}, body))});
+}
+
+// الحفظ بعد ما تسكت شويه، وكل خانة ليها مؤقتها — مؤقت واحد
+// مشترك كان بيضيّع اللي اتكتب في الخانة التانية
+function roomSoon(k, fn, ms = 700) {
+  clearTimeout(ROOM_T[k]);
+  ROOM_T[k] = setTimeout(fn, ms);
+}
+
+function roomDraw() {
+  const d = ROOM; if (!d) return;
+  const isImg = f => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f);
+  let h = `<label class="rlab" for="roomBrief">البريف — الهدف والجمهور والممنوعات</label>
+<textarea id="roomBrief" class="rtext" rows="4" placeholder="مثال: ريل لشركة ماكينات للخريجين. ممنوع أي أسعار غير اللي في البريف، ولا أي لينكات.">${esc(d.brief || '')}</textarea>
+<label class="rlab" for="roomNotes">المراجعة — اكتب ملاحظاتك وأنا بقراها</label>
+<textarea id="roomNotes" class="rtext" rows="4" placeholder="مثال: الثانية ١٢ الخلفية باينة متركبة. آخر ٤ ثواني فيه قطع في وسط الصوت.">${esc(d.notes || '')}</textarea>`;
+
+  for (const [key, label] of ROOM_SEC) {
+    const items = ((d.sections || {})[key] || {}).items || [];
+    h += `<section class="rsec"><div class="rhead">${label}
+<span class="grow"></span>
+<button type="button" class="mini" data-radd="${key}">＋ ضيف</button></div>
+<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا أو دوس</div>
+<div class="rgrid">`;
+    h += items.length ? items.map(it => `<figure class="ritem">
+${isImg(it.file)
+  ? `<img src="/file?p=${encodeURIComponent(it.path)}" alt="" loading="lazy">`
+  : `<div class="rno">${esc((it.file.split('.').pop() || '?').toUpperCase())}</div>`}
+<figcaption>
+<button type="button" class="rdel" data-rsec="${key}" data-rfile="${esc(it.file)}" title="امسح">×</button>
+<div class="rfn" title="${esc(it.file)}">${esc(it.file)}</div>
+<input class="rnote" data-rsec="${key}" data-rfile="${esc(it.file)}" value="${esc(it.note)}" placeholder="إيه المهم فيه؟">
+</figcaption></figure>`).join('') : '<div class="rempty">فاضي</div>';
+    h += `</div></section>`;
+  }
+  h += `<div class="rpath">${esc(d.dir || '')}</div>`;
+  $('#roomBody').innerHTML = h;
+  roomBind();
+}
+
+async function roomUp(sec, files) {
+  const list = [...files];
+  if (!list.length) return;
+  for (const f of list) {
+    const r = await fetch('/api/upload?name=' + encodeURIComponent(f.name) +
+      '&room=' + encodeURIComponent(roomName()) +
+      '&sec=' + encodeURIComponent(sec), {method: 'PUT', body: f});
+    const j = await r.json().catch(() => ({}));
+    if (j.error) return toast(j.error, 4000);
+  }
+  toast(list.length > 1 ? `${list.length} ملفات اتضافت` : 'اتضاف');
+  await roomLoad();
+}
+
+function roomPick(sec) {
+  const acc = (ROOM_SEC.find(s => s[0] === sec) || [])[2] || '';
+  const i = document.createElement('input');
+  i.type = 'file'; i.multiple = true; i.accept = acc;
+  i.onchange = () => roomUp(sec, i.files);
+  i.click();
+}
+
+function roomBind() {
+  const body = $('#roomBody');
+  $$('[data-radd]', body).forEach(b =>
+    b.onclick = () => roomPick(b.dataset.radd));
+
+  $$('.rdrop', body).forEach(z => {
+    const sec = z.dataset.rsec;
+    z.onclick = () => roomPick(sec);
+    z.ondragover = e => { e.preventDefault(); z.classList.add('over'); };
+    z.ondragleave = () => z.classList.remove('over');
+    z.ondrop = e => {
+      e.preventDefault(); z.classList.remove('over');
+      roomUp(sec, e.dataTransfer.files);
+    };
+  });
+
+  $$('.rdel', body).forEach(b => b.onclick = async () => {
+    await roomPost({op: 'delete', sec: b.dataset.rsec, file: b.dataset.rfile});
+    await roomLoad();
+  });
+
+  $$('.rnote', body).forEach(i => i.oninput = () =>
+    roomSoon('n:' + i.dataset.rsec + i.dataset.rfile, () =>
+      roomPost({op: 'note', sec: i.dataset.rsec,
+                file: i.dataset.rfile, note: i.value})));
+
+  for (const [id, key] of [['roomBrief', 'brief'], ['roomNotes', 'notes']]) {
+    const el = $('#' + id, body);
+    if (el) el.oninput = () => roomSoon(key, async () => {
+      await roomPost({op: 'text', key, value: el.value});
+      toast('اتحفظ', 900);
+    });
+  }
+}
+
 function bindHome() {
   const on = (id, fn) => {
     const b = document.getElementById(id); if (b) b.onclick = fn; };
@@ -1081,6 +1210,8 @@ function bindHome() {
   on('toolBoard', () => openTool('note',  'بورد المراجعة'));
   on('toolX', closeTool);
   on('airBtn', airScan);
+  on('roomBtn', roomShow);
+  on('roomX', () => { $('#roomPane').hidden = true; });
   on('airGo', airApply);
   on('airX', () => { document.getElementById('airPane').hidden = true; });
   const pane = document.getElementById('toolPane');

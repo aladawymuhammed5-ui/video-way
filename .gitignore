@@ -47,3 +47,5 @@ desktop.ini
 *.backup.json
 _review/
 _out/
+# مواد الريلز — بريف وريفرنس وفوتج العميل، شغل المستخدم
+_room/
