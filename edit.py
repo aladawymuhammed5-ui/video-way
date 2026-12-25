@@ -366,18 +366,28 @@ def _absolutise(doc, proxy=False, say=None):
     seen = {}
     for tr in d["tracks"]:
         for c in tr["clips"]:
-            if not c.get("src"):
-                continue
-            m = resolve_media(c["src"])
-            if not m:
-                continue
-            # الصوت بيتقرا من الأصل وقت الدمج — البروكسي للصورة بس
-            if proxy and tr.get("kind") == "video":
-                k = str(m.resolve())
-                if k not in seen:
-                    seen[k] = _proxy(m, say)
-                m = seen[k] or m
-            c["_url"] = m.as_uri()
+            if c.get("src"):
+                m = resolve_media(c["src"])
+                if m:
+                    # الصوت بيتقرا من الأصل وقت الدمج —
+                    # البروكسي للصورة بس
+                    if proxy and tr.get("kind") == "video":
+                        k = str(m.resolve())
+                        if k not in seen:
+                            seen[k] = _proxy(m, say)
+                        m = seen[k] or m
+                    c["_url"] = m.as_uri()
+            # صورة «بعد» في مكوّن قبل-وبعد
+            if c.get("src2"):
+                m2 = resolve_media(c["src2"])
+                if m2:
+                    c["_url2"] = m2.as_uri()
+            # أيقونة الإشعار
+            ic = (c.get("note") or {}).get("icon")
+            if ic:
+                m3 = resolve_media(ic)
+                if m3:
+                    c["note"]["_icon"] = m3.as_uri()
     return d
 
 

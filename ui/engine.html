@@ -60,6 +60,55 @@
   .chip-i.on .rh-n{color:var(--accent)}
   .chip-l{font-weight:700;font-size:.33em;color:var(--ink);
     text-shadow:0 .1em .4em #000000aa;padding-inline:.2em}
+
+  /* ============ عناصر الواجهة: إشعار · عدّاد · قايمة · قبل وبعد
+     كلهم زجاج داكن بنفس المنطق بتاع المعيّن — بيقرا على أي لقطة.
+     والمقاسات بالـem فـ`size` واحد بيكبّر العنصر كله. */
+  .glas{background:linear-gradient(145deg,#0000008c,#00000055);
+    backdrop-filter:blur(16px) saturate(.9);
+    -webkit-backdrop-filter:blur(16px) saturate(.9);
+    border:.012em solid #ffffff42;border-radius:.16em;
+    box-shadow:0 .09em .34em #00000066}
+
+  .stk.note{display:flex;align-items:center;gap:.16em;
+    padding:.14em .2em;direction:rtl;white-space:nowrap}
+  .note-i{width:.44em;height:.44em;flex:none;border-radius:.1em;
+    object-fit:cover;display:block}
+  .note-b{display:flex;flex-direction:column;gap:.05em}
+  .note-t{font-weight:800;font-size:.2em;color:var(--ink);line-height:1.2}
+  .note-x{font-weight:600;font-size:.17em;color:#ffffffc4;line-height:1.3}
+
+  .stk.ring{display:grid;place-items:center;width:1em;height:1em}
+  .stk.ring>*{grid-area:1/1}
+  .ring-s{width:1em;height:1em;transform:rotate(-90deg);display:block}
+  .ring-s circle{fill:none;stroke-linecap:round}
+  .ring-bg{stroke:#ffffff33}
+  .ring-fg{stroke:var(--accent)}
+  .ring-n{font-weight:900;font-size:.3em;color:var(--ink);
+    text-shadow:0 .06em .2em #000000a6;line-height:1}
+
+  .stk.ulist{display:flex;flex-direction:column;gap:.1em;
+    padding:.18em .22em;direction:rtl;white-space:nowrap}
+  .ul-i{display:flex;align-items:center;gap:.12em;
+    transform-origin:100% 50%}
+  .ul-d{width:.11em;height:.11em;flex:none;border-radius:50%;
+    background:var(--accent)}
+  .ul-t{font-weight:700;font-size:.2em;color:var(--ink);line-height:1.25}
+
+  /* قبل وبعد: الاتجاه rtl فـ«قبل» بتبقى على اليمين والسهم
+     بيروّح ناحية الشمال — نفس اتجاه القراءة */
+  .stk.vs{display:flex;align-items:center;gap:.14em;direction:rtl}
+  .vs-s{display:flex;flex-direction:column;align-items:center;gap:.08em;
+    transform-origin:50% 50%}
+  .vs-s img{width:1em;height:1em;object-fit:cover;display:block;
+    border-radius:.14em;border:.012em solid #ffffff42;
+    box-shadow:0 .08em .3em #00000073}
+  .vs-l{font-weight:800;font-size:.17em;color:var(--ink);
+    text-shadow:0 .08em .3em #000000aa}
+  .vs-a{width:.34em;height:.34em;flex:none;transform-origin:50% 50%}
+  .vs-a svg{width:100%;height:100%;display:block}
+  .vs-a path{fill:none;stroke:var(--accent);stroke-width:7;
+    stroke-linecap:round;stroke-linejoin:round}
   /* ضوء ناعم على اللقطة — بيتحط فوقها بمزج ضوئي */
   .lit{position:absolute;inset:0;pointer-events:none;opacity:0;
     mix-blend-mode:screen}
@@ -286,6 +335,10 @@ function buildShot(layer, c) {
 
 function buildSticker(layer, c) {
   if (c.chip) return buildChip(layer, c);
+  if (c.note) return buildNote(layer, c);
+  if (c.ring) return buildRing(layer, c);
+  if (c.list) return buildList(layer, c);
+  if (c.vs)   return buildVs(layer, c);
   const url = c._url || c.src || '';
   const el = document.createElement(url ? 'img' : 'div');
   el.className = 'stk';
@@ -332,7 +385,135 @@ function buildChip(layer, c) {
   }
   layer.appendChild(wrap);
   layer._el = wrap;
-  layer._chips = items;
+  layer._seq = items;
+}
+
+/* إشعار: كارت زجاج داكن فيه أيقونة وعنوان ونص.
+   `note: {icon:"...", title:"...", text:"..."}` */
+function buildNote(layer, c) {
+  const nt = c.note || {};
+  const el = document.createElement('div');
+  el.className = 'stk note glas';
+  const ic = nt._icon || nt.icon;
+  if (ic) {
+    const im = document.createElement('img');
+    im.className = 'note-i';
+    im.src = ic;
+    el.appendChild(im);
+  }
+  const b = document.createElement('div');
+  b.className = 'note-b';
+  if (nt.title) {
+    const h = document.createElement('div');
+    h.className = 'note-t';
+    h.textContent = nt.title;
+    b.appendChild(h);
+  }
+  if (nt.text) {
+    const x = document.createElement('div');
+    x.className = 'note-x';
+    x.textContent = nt.text;
+    b.appendChild(x);
+  }
+  el.appendChild(b);
+  layer.appendChild(el);
+  layer._el = el;
+}
+
+/* عدّاد دائري: خلفية رمادية وقوس بلون البراند ورقم في النص.
+   `ring: {to:85, unit:"%", full:100}` */
+function buildRing(layer, c) {
+  const rg = c.ring || {};
+  const el = document.createElement('div');
+  el.className = 'stk ring';
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'ring-s');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  const w = +(rg.w ?? 9), r = 50 - w / 2;
+  const len = 2 * Math.PI * r;
+  for (const k of ['ring-bg', 'ring-fg']) {
+    const ci = document.createElementNS(NS, 'circle');
+    ci.setAttribute('class', k);
+    ci.setAttribute('cx', 50); ci.setAttribute('cy', 50);
+    ci.setAttribute('r', r.toFixed(2));
+    ci.setAttribute('stroke-width', w);
+    svg.appendChild(ci);
+  }
+  const fg = svg.querySelector('.ring-fg');
+  fg.style.strokeDasharray = len.toFixed(2);
+  fg.style.strokeDashoffset = len.toFixed(2);
+  const num = document.createElement('span');
+  num.className = 'ring-n';
+  el.appendChild(svg);
+  el.appendChild(num);
+  layer.appendChild(el);
+  layer._el = el;
+  layer._ring = {fg, num, len};
+}
+
+/* قايمة بتتعدّ: مربّع زجاج والعناصر بتظهر واحد ورا التاني.
+   `list: {items:["..","..",".."], on:1}` */
+function buildList(layer, c) {
+  const ls = c.list || {};
+  const items = ls.items || [];
+  const on = ls.on == null ? null : +ls.on;
+  const el = document.createElement('div');
+  el.className = 'stk ulist glas';
+  const seq = [];
+  items.forEach((tx, i) => {
+    const it = document.createElement('div');
+    it.className = 'ul-i';
+    it._dim = (on != null && i !== on) ? 0.45 : 1;
+    const d = document.createElement('span');
+    d.className = 'ul-d';
+    const s = document.createElement('span');
+    s.className = 'ul-t';
+    s.textContent = tx;
+    it.appendChild(d); it.appendChild(s);
+    el.appendChild(it);
+    seq.push(it);
+  });
+  layer.appendChild(el);
+  layer._el = el;
+  layer._seq = seq;
+}
+
+/* قبل وبعد: صورتين وسهم بينهم. الصور من `src` و`src2`.
+   `vs: {la:"قبل", lb:"بعد"}` */
+function buildVs(layer, c) {
+  const v = c.vs || {};
+  const el = document.createElement('div');
+  el.className = 'stk vs';
+  const seq = [];
+  const panel = (url, lab) => {
+    const p = document.createElement('div');
+    p.className = 'vs-s';
+    p._dim = 1;
+    const im = document.createElement('img');
+    im.src = url || '';
+    p.appendChild(im);
+    if (lab) {
+      const l = document.createElement('span');
+      l.className = 'vs-l';
+      l.textContent = lab;
+      p.appendChild(l);
+    }
+    return p;
+  };
+  const a = panel(c._url || c.src, v.la);
+  const arrow = document.createElement('div');
+  arrow.className = 'vs-a';
+  arrow._dim = 1;
+  // سهم بسيط: خط وراس — ماشي ناحية الشمال زي اتجاه القراءة
+  arrow.innerHTML =
+    '<svg viewBox="0 0 100 100"><path d="M82 50 H22 M40 30 L20 50 L40 70"/></svg>';
+  const b = panel(c._url2 || c.src2, v.lb);
+  el.appendChild(a); el.appendChild(arrow); el.appendChild(b);
+  seq.push(a, arrow, b);
+  layer.appendChild(el);
+  layer._el = el;
+  layer._seq = seq;
 }
 
 /* قص المصدر لنسبة معيّنة قبل ما يتحط في الكادر.
@@ -799,12 +980,28 @@ function render(t) {
     } else if (n.kind === 'sticker') {
       const el = n.layer._el;
       const size = +(c.size || 220);
+      // العدّاد: القوس بيلف والرقم بيعدّ معاه
+      if (n.layer._ring) {
+        const rg = c.ring || {}, R2 = n.layer._ring;
+        const span = Math.max(0.1, +(rg.span ?? 0.9));
+        const u2 = ease(clamp(lt / span, 0, 1));
+        const a = +(rg.from ?? 0), b = +(rg.to ?? 100);
+        const v = lerp(a, b, u2);
+        const full = +(rg.full ?? 100);
+        // الكسر بيتقاس من `full` مش من `to` — عدّاد لـ٨٥ من ١٠٠
+        // لازم يقف عند ٨٥٪ من الدايرة مش يلفّها كلها
+        R2.fg.style.strokeDashoffset =
+          (R2.len * (1 - clamp(v / (full || 1), 0, 1))).toFixed(2);
+        R2.num.textContent =
+          (rg.dec ? v.toFixed(+rg.dec) : Math.round(v)) + (rg.unit || '');
+      }
+
       // الفصول بتظهر واحد ورا التاني، مش كلهم مرة واحدة
-      if (n.layer._chips) {
-        const span = +(c.chipIn ?? 0.5);
-        const k = n.layer._chips.length;
+      if (n.layer._seq) {
+        const span = +(c.seqIn ?? c.chipIn ?? 0.5);
+        const k = n.layer._seq.length;
         const step = span / Math.max(1, k);
-        n.layer._chips.forEach((it, ci) => {
+        n.layer._seq.forEach((it, ci) => {
           const u2 = ease(clamp((lt - ci * step) /
                                 Math.max(0.08, step * 1.7), 0, 1));
           it.style.opacity = u2 * it._dim;
