@@ -524,7 +524,9 @@ function seekVideo(v, want) {
   // اللي قبله — ده بيسقّط فريمات في الرندر. بنطلب نص الفريم.
   if (!PLAYING) want += 0.5 / ((DOC && +DOC.fps) || 30);
   const tol = PLAYING ? 0.06 : 0.004;
-  if (Math.abs(v.currentTime - want) <= tol) return;
+  const gap = Math.abs(v.currentTime - want);
+  if (gap <= tol) return;
+  const far = gap > 0.5;   // نقلة أول اللقطة، مش خطوة فريم
   if (!PLAYING) {
     SEEKS.push(new Promise(res => {
       let done = false;
@@ -537,7 +539,13 @@ function seekVideo(v, want) {
       v.addEventListener('seeked', fin, {once: true});
       // الفيديو ممكن ما يردّش خالص (آخر فريم، أو ملف باظ) —
       // ما نعلّقش الرندر عليه.
-      setTimeout(fin, 500);
+      //
+      // بس المهلة لازم تكون أطول من السحبة الكبيرة. أول اللقطة
+      // الفيديو بيتنقل ثواني لقدّام وده بياخد أكتر من نص ثانية.
+      // لو قطعناها بدري، الفريم اللي بعده بيطلب وقت جديد
+      // فبيلغي السحبة الجارية — الفيديو ما بيوصلش أبدًا واللقطة
+      // كلها بتترندر من فريم صفر من غير أي رسالة.
+      setTimeout(fin, far ? 4000 : 800);
     }));
   }
   try { v.currentTime = want; } catch (e) {}
