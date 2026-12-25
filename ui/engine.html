@@ -34,6 +34,32 @@
   /* ملصق: صورة أو إيموچي بيتحط في أي مكان على الكادر */
   .stk{position:absolute;left:0;top:0;line-height:1;display:block;
     transform-origin:50% 50%;user-select:none}
+  /* ليستكل الفصول: معيّن بتدرّج خفيف وحد رفيع ورقم في النص.
+     المقاسات كلها بالـem فالحجم كله بيتحكّم فيه `size` واحد.
+     الاتجاه rtl عشان الفصل الأول يبقى على اليمين. */
+  .stk.chip{display:flex;align-items:center;white-space:nowrap;
+    gap:.24em;direction:rtl}
+  .stk.chip.ltr{direction:ltr}
+  .chip-i{display:flex;align-items:center;gap:.14em;
+    transform-origin:50% 50%}
+  /* زجاج داكن مش فاتح: الفاتح بيختفي على لقطة شاشة بيضا،
+     وده بيقرا على أي خلفية. الضباب بيفك اللي وراه. */
+  .rh{width:1em;height:1em;flex:none;border-radius:.15em;
+    transform:rotate(45deg);
+    background:linear-gradient(135deg,#00000070,#00000030);
+    backdrop-filter:blur(9px) saturate(.9);
+    -webkit-backdrop-filter:blur(9px) saturate(.9);
+    border:.016em solid #ffffff85;
+    box-shadow:0 .08em .3em #00000073;
+    display:flex;align-items:center;justify-content:center}
+  /* الرقم بيترجع ٤٥ عشان يفضل واقف جوه المعيّن */
+  .rh-n{transform:rotate(-45deg);font-weight:800;font-size:.44em;
+    color:var(--ink);line-height:1;text-shadow:0 .04em .12em #000000a6}
+  .chip-i.on .rh{border-color:var(--accent);border-width:.022em;
+    background:linear-gradient(135deg,#00000070,#00000030)}
+  .chip-i.on .rh-n{color:var(--accent)}
+  .chip-l{font-weight:700;font-size:.33em;color:var(--ink);
+    text-shadow:0 .1em .4em #000000aa;padding-inline:.2em}
   /* ضوء ناعم على اللقطة — بيتحط فوقها بمزج ضوئي */
   .lit{position:absolute;inset:0;pointer-events:none;opacity:0;
     mix-blend-mode:screen}
@@ -259,12 +285,54 @@ function buildShot(layer, c) {
 }
 
 function buildSticker(layer, c) {
+  if (c.chip) return buildChip(layer, c);
   const url = c._url || c.src || '';
   const el = document.createElement(url ? 'img' : 'div');
   el.className = 'stk';
   if (url) el.src = url; else el.textContent = c.emoji || '★';
   layer.appendChild(el);
   layer._el = el;
+}
+
+/* ليستكل الفصول.
+
+   `chip: {list: [1,2,3], on: 1}`  صف فصول، اللي في `on` مضيء
+   `chip: {n: 2, label: "ابني البراند"}`  فصل واحد ومعاه اسمه
+
+   كله DOM مش صورة، عشان كل عنصر يظهر لوحده بتأخير، والألوان
+   تمشي مع `--ink` و`--accent` بتوع المستند. */
+function buildChip(layer, c) {
+  const ch = c.chip || {};
+  const list = (ch.list && ch.list.length) ? ch.list : [ch.n ?? 1];
+  const on = ch.on == null ? null : +ch.on;
+  const wrap = document.createElement('div');
+  wrap.className = 'stk chip' + (ch.dir === 'ltr' ? ' ltr' : '');
+  const items = [];
+  for (const num of list) {
+    const it = document.createElement('div');
+    it.className = 'chip-i' + (on != null && +num === on ? ' on' : '');
+    // المعتّم بيتحسب في الأنيميشن مش بـclass — الحركة بتكتب
+    // opacity كل فريم فكانت هتمسح أي قيمة من الستايل
+    it._dim = (on != null && +num !== on) ? 0.4 : 1;
+    const rh = document.createElement('div');
+    rh.className = 'rh';
+    const nm = document.createElement('span');
+    nm.className = 'rh-n';
+    nm.textContent = num;
+    rh.appendChild(nm);
+    it.appendChild(rh);
+    if (ch.label && list.length === 1) {
+      const lb = document.createElement('span');
+      lb.className = 'chip-l';
+      lb.textContent = ch.label;
+      it.appendChild(lb);
+    }
+    wrap.appendChild(it);
+    items.push(it);
+  }
+  layer.appendChild(wrap);
+  layer._el = wrap;
+  layer._chips = items;
 }
 
 /* قص المصدر لنسبة معيّنة قبل ما يتحط في الكادر.
@@ -731,6 +799,18 @@ function render(t) {
     } else if (n.kind === 'sticker') {
       const el = n.layer._el;
       const size = +(c.size || 220);
+      // الفصول بتظهر واحد ورا التاني، مش كلهم مرة واحدة
+      if (n.layer._chips) {
+        const span = +(c.chipIn ?? 0.5);
+        const k = n.layer._chips.length;
+        const step = span / Math.max(1, k);
+        n.layer._chips.forEach((it, ci) => {
+          const u2 = ease(clamp((lt - ci * step) /
+                                Math.max(0.08, step * 1.7), 0, 1));
+          it.style.opacity = u2 * it._dim;
+          it.style.transform = `scale(${lerp(0.7, 1, u2)})`;
+        });
+      }
       if (el.tagName === 'IMG') {
         el.style.width = size + 'px';
         el.style.height = +c.ar ? (size / +c.ar) + 'px' : 'auto';
