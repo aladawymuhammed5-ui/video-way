@@ -156,7 +156,9 @@ def fix(src, m, clean, level, has_video, audio_only, dst, say=print):
         ":measured_LRA={}:measured_thresh={}:offset={}:linear=true"
         .format(level, m["input_i"], m["input_tp"], m["input_lra"],
                 m["input_thresh"], m["target_offset"]))
-    chain.append("alimiter=limit=0.94")      # شبكة أمان أخيرة
+    # `level` الافتراضي بيرفع الناتج للسقف، و AAC بيزوّد فوقه
+    # تجاوز بين العيّنات. 0.89 = ‎−1 dBFS‎ بيسيب هامش للاتنين.
+    chain.append("alimiter=level=disabled:limit=0.89")
 
     args = ["ffmpeg", "-v", "error", "-stats", "-y", "-i", str(src),
             "-af", ",".join(chain), "-c:a", "aac", "-b:a", "192k",
