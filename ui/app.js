@@ -1098,7 +1098,8 @@ async function roomShow() {
 
 async function roomLoad() {
   ROOM = await api('/api/room?name=' + encodeURIComponent(roomName()));
-  roomDraw();
+  if (!$('#roomPane').hidden) roomDraw();
+  binDraw();
 }
 
 function roomPost(body) {
@@ -1118,9 +1119,9 @@ function roomDraw() {
   const d = ROOM; if (!d) return;
   const isImg = f => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f);
   let h = `<label class="rlab" for="roomBrief">البريف — الهدف والجمهور والممنوعات</label>
-<textarea id="roomBrief" class="rtext" rows="4" placeholder="مثال: ريل لشركة ماكينات للخريجين. ممنوع أي أسعار غير اللي في البريف، ولا أي لينكات.">${esc(d.brief || '')}</textarea>
+<textarea id="roomBrief" data-rtext="brief" class="rtext" rows="4" placeholder="مثال: ريل لشركة ماكينات للخريجين. ممنوع أي أسعار غير اللي في البريف، ولا أي لينكات.">${esc(d.brief || '')}</textarea>
 <label class="rlab" for="roomNotes">المراجعة — اكتب ملاحظاتك وأنا بقراها</label>
-<textarea id="roomNotes" class="rtext" rows="4" placeholder="مثال: الثانية ١٢ الخلفية باينة متركبة. آخر ٤ ثواني فيه قطع في وسط الصوت.">${esc(d.notes || '')}</textarea>`;
+<textarea id="roomNotes" data-rtext="notes" class="rtext" rows="4" placeholder="مثال: الثانية ١٢ الخلفية باينة متركبة. آخر ٤ ثواني فيه قطع في وسط الصوت.">${esc(d.notes || '')}</textarea>`;
 
   for (const [key, label] of ROOM_SEC) {
     const items = ((d.sections || {})[key] || {}).items || [];
@@ -1142,7 +1143,90 @@ ${isImg(it.file)
   }
   h += `<div class="rpath">${esc(d.dir || '')}</div>`;
   $('#roomBody').innerHTML = h;
-  roomBind();
+  roomBind($('#roomBody'));
+}
+
+/* ===== لوحة المواد المثبّتة جوه المونتاج =====
+   فولدرات بتتفتح زي بن المشروع في برامج المونتاج. العمود ضيّق
+   فما ينفعش نرصّ كل الأقسام تحت بعض زي النافذة. */
+const BIN_ALL = [['brief', 'البريف'], ['notes', 'المراجعة']]
+  .concat(ROOM_SEC.map(s => [s[0], s[1].split(' — ')[0]]));
+let BIN_AT = null;                       // الفولدر المفتوح
+
+const FOLDER_SVG =
+  '<svg width="38" height="38" viewBox="0 0 48 48" fill="none" ' +
+  'stroke="#ED6F5C" stroke-width="3.4" stroke-linejoin="round">' +
+  '<path d="M5 14a3 3 0 0 1 3-3h10l4 5h18a3 3 0 0 1 3 3v18a3 3 0 0 1-3 3' +
+  'H8a3 3 0 0 1-3-3z"/></svg>';
+
+function binCount(key) {
+  const d = ROOM || {};
+  if (key === 'brief' || key === 'notes')
+    return (d[key] || '').trim() ? 'مكتوب' : 'فاضي';
+  const n = (((d.sections || {})[key] || {}).items || []).length;
+  return n ? n + (n === 1 ? ' ملف' : ' ملفات') : 'فاضي';
+}
+
+function binDraw() {
+  const box = $('#binBody');
+  if (!box) return;
+  if (!roomName()) {
+    box.innerHTML = '<div class="empty">افتح مستند مونتاج الأول.</div>';
+    return;
+  }
+  if (!ROOM) { box.innerHTML = '<div class="rempty">بنحمّل…</div>'; return; }
+
+  if (BIN_AT === null) {
+    box.innerHTML =
+      `<div class="bin-h"><strong>${esc(roomName())}</strong>
+<span class="grow"></span>
+<button type="button" class="bin-b" id="binWide">وسّع</button></div>
+<div class="bin-g">` +
+      BIN_ALL.map(([k, n]) => `<button type="button" class="bin-f" data-bk="${k}">
+${FOLDER_SVG}<div class="bin-n">${esc(n)}</div>
+<div class="bin-c">${esc(binCount(k))}</div></button>`).join('') +
+      `</div><div class="rpath">${esc((ROOM || {}).dir || '')}</div>`;
+    $$('[data-bk]', box).forEach(b =>
+      b.onclick = () => { BIN_AT = b.dataset.bk; binDraw(); });
+    $('#binWide', box).onclick = roomShow;
+    return;
+  }
+
+  const key = BIN_AT;
+  const name = (BIN_ALL.find(x => x[0] === key) || [, key])[1];
+  let h = `<div class="bin-h">
+<button type="button" class="bin-b" id="binBack">→ رجوع</button>
+<strong>${esc(name)}</strong></div>`;
+
+  if (key === 'brief' || key === 'notes') {
+    h += `<textarea data-rtext="${key}" class="rtext" rows="16"
+placeholder="${key === 'brief'
+  ? 'الهدف والجمهور والممنوعات — أنا بقراه قبل ما أبدأ.'
+  : 'ملاحظاتك على الريل — أنا بقراها.'}">${esc(ROOM[key] || '')}</textarea>`;
+  } else {
+    const isImg = f => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f);
+    const items = ((ROOM.sections || {})[key] || {}).items || [];
+    h += `<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا أو دوس</div>
+<div class="rgrid">` + (items.length ? items.map(it => `<figure class="ritem">
+${isImg(it.file)
+  ? `<img src="/file?p=${encodeURIComponent(it.path)}" alt="" loading="lazy">`
+  : `<div class="rno">${esc((it.file.split('.').pop() || '?').toUpperCase())}</div>`}
+<figcaption>
+<button type="button" class="rdel" data-rsec="${key}" data-rfile="${esc(it.file)}" title="امسح">×</button>
+<div class="rfn" title="${esc(it.file)}">${esc(it.file)}</div>
+<input class="rnote" data-rsec="${key}" data-rfile="${esc(it.file)}" value="${esc(it.note)}" placeholder="إيه المهم فيه؟">
+</figcaption></figure>`).join('') : '<div class="rempty">فاضي</div>') + '</div>';
+  }
+  box.innerHTML = h;
+  $('#binBack', box).onclick = () => { BIN_AT = null; binDraw(); };
+  roomBind(box);
+}
+
+function binTab(which) {
+  $$('.ptab').forEach(b => b.classList.toggle('on', b.dataset.p === which));
+  $('#insp').hidden = which !== 'insp';
+  $('#roomBin').hidden = which !== 'bin';
+  if (which === 'bin') roomLoad();
 }
 
 async function roomUp(sec, files) {
@@ -1167,8 +1251,9 @@ function roomPick(sec) {
   i.click();
 }
 
-function roomBind() {
-  const body = $('#roomBody');
+// بتتنادى على اللوحة المثبّتة وعلى النافذة، فالمكان بيتبعت
+function roomBind(body) {
+  if (!body) return;
   $$('[data-radd]', body).forEach(b =>
     b.onclick = () => roomPick(b.dataset.radd));
 
@@ -1193,13 +1278,15 @@ function roomBind() {
       roomPost({op: 'note', sec: i.dataset.rsec,
                 file: i.dataset.rfile, note: i.value})));
 
-  for (const [id, key] of [['roomBrief', 'brief'], ['roomNotes', 'notes']]) {
-    const el = $('#' + id, body);
-    if (el) el.oninput = () => roomSoon(key, async () => {
+  // بالـdata مش بالـid: الاتنين (اللوحة والنافذة) ممكن يرسموا
+  // نفس الخانة، والـid المكرّر بيخلّي الربط يمسك واحدة بس
+  $$('[data-rtext]', body).forEach(el => {
+    const key = el.dataset.rtext;
+    el.oninput = () => roomSoon(key, async () => {
       await roomPost({op: 'text', key, value: el.value});
       toast('اتحفظ', 900);
     });
-  }
+  });
 }
 
 function bindHome() {
@@ -1210,7 +1297,12 @@ function bindHome() {
   on('toolBoard', () => openTool('note',  'بورد المراجعة'));
   on('toolX', closeTool);
   on('airBtn', airScan);
-  on('roomBtn', roomShow);
+  on('roomBtn', () => binTab('bin'));
+  $$('.ptab').forEach(b => b.onclick = () => binTab(b.dataset.p));
+  // بينادى عليها من `timeline.js` بعد ما الاسم الجديد يتكتب
+  window.binOnDoc = () => {
+    if ($('#roomBin') && !$('#roomBin').hidden) { BIN_AT = null; roomLoad(); }
+  };
   on('roomX', () => { $('#roomPane').hidden = true; });
   on('airGo', airApply);
   on('airX', () => { document.getElementById('airPane').hidden = true; });

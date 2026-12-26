@@ -2192,6 +2192,9 @@ async function openDoc(name) {
   UNDO.length = REDO.length = 0;
   SNAP = snapshot();
   localStorage.setItem('vw.edit', name);
+  // لوحة المواد بتقرا الاسم من هنا — ونداء من حدث `change` بتاع
+  // القايمة بيسبق السطر ده، فكانت بتجيب مواد الريل القديم
+  if (window.binOnDoc) window.binOnDoc();
   await loadMarks();
   draw(); inspect(); fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
