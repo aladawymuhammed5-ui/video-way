@@ -37,9 +37,13 @@ FIT = ("device", "cover", "contain")
 RATIOS = ("", "9:16", "4:5", "1:1", "4:3", "16:9", "3:4")
 # الكشف (wipe-*) بيتكشف فوق اللقطة اللي قبله — المحرّك بيخلّيها
 # كاملة التعتيم وقته بدل ما تبهت.
+# لازم تفضل مظبوطة مع `ui/engine.html` و`ui/timeline.js`. الستة
+# بتوع كانفا اتزادوا في المحرّك وفي قايمة الواجهة وفضلت الليستة
+# دي ناقصة — فالقايمة كانت بتعرضهم والفحص بيرفض الحفظ بعدها
 TRANS = ("fade", "whip", "pop", "slide", "zoom", "blur", "punch",
          "wipe-r", "wipe-l", "wipe-u", "wipe-d", "wipe-dg",
-         "wipe-c", "wipe-bl", "grow")
+         "wipe-c", "wipe-bl", "grow",
+         "push", "stack", "chop", "flow", "match", "colour")
 
 BRAND = {"ground": "#1F1E1D", "ink": "#FAF7EF", "accent": "#ED6F5C"}
 
@@ -114,6 +118,10 @@ def resolve_media(src):
 
 
 # ------------------------------------------------------------ الفحص
+# عناصر الواجهة اللي الملصق ممكن يرسمها بنفسه — `README-TIMELINE.md`
+UI_PARTS = ("chip", "note", "ring", "list", "vs", "bar")
+
+
 def check(doc):
     """بيرجّع ليستة مشاكل. فاضية = سليم."""
     bad = []
@@ -135,7 +143,10 @@ def check(doc):
             if t < 0:
                 bad.append(f"{cid}: بداية سالبة")
             if t < prev_end - 1e-6:
-                bad.append(f"{cid} متداخل مع {prev_id} على نفس التراك {tr['id']}")
+                # `tr["id"]` كان بيرمي KeyError على تراك من غير رقم،
+                # فالفحص كان بيكسر بدل ما يقول التداخل اللي لقاه
+                nm = tr.get("name") or tr.get("id") or tr.get("kind")
+                bad.append(f"{cid} متداخل مع {prev_id} على نفس التراك {nm}")
             prev_end, prev_id = t + dur, cid
             if c.get("fit") and c["fit"] not in FIT:
                 bad.append(f"{cid}: fit مش معروف {c['fit']!r}")
@@ -167,9 +178,13 @@ def check(doc):
                 bad.append(f"{cid}: مش لاقي الملف {src}")
             if tr["kind"] == "text" and not str(c.get("text", "")).strip():
                 bad.append(f"{cid}: كليب نص فاضي")
-            if tr["kind"] == "sticker" and not (c.get("src")
-                                                or str(c.get("emoji", "")).strip()):
-                bad.append(f"{cid}: ملصق من غير صورة ولا إيموچي")
+            # عناصر الواجهة بترسم نفسها — مالهاش صورة ولا إيموچي.
+            # الفحص كان بيرفضها وهي شغّالة في المحرّك، فكل مونتاج
+            # فيه إشعار أو عدّاد أو قايمة كان بيتمنع من الحفظ.
+            if tr["kind"] == "sticker" and not (
+                    c.get("src") or str(c.get("emoji", "")).strip()
+                    or any(c.get(k) for k in UI_PARTS)):
+                bad.append(f"{cid}: ملصق من غير صورة ولا إيموچي ولا عنصر واجهة")
     return bad
 
 
