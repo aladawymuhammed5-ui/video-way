@@ -335,6 +335,59 @@
   </section>
 </main>
 
+<main id="v-sound" class="view" hidden>
+  <section class="pad">
+    <h2>الصوت</h2>
+    <p class="note">
+      تسجيل صوته واطي؟ حطه هنا. الأداة بتقيسه <b>على جهازك</b>، بتشيل
+      الهدير والهسهسة، وبترفعه لمستوى قياسي. الصورة بتتنسخ زي ما هي —
+      الصوت بس اللي بيتعاد، فحتى ملف ساعة بياخد دقايق.
+    </p>
+    <p class="note">
+      <b>ليه مش مجرد رفع صوت:</b> التسجيل الواطي غالبًا قممه لازقة في
+      السقف — نقرة ماوس، كحّة، خبطة مكتب. رفع مباشر بيكسرها. الأداة
+      بتلجم القمم الأول وبعدين بترفع الجسم.
+    </p>
+
+    <label>الملف
+      <div class="line">
+        <input id="snSrc" placeholder="اختار فيديو أو ملف صوت">
+        <button type="button" class="mini" id="snPick">اختار…</button>
+        <button type="button" class="mini" id="snUp">ارفع…</button>
+      </div>
+    </label>
+    <input type="file" id="snFile" accept="audio/*,video/*" hidden>
+
+    <div class="row" style="margin-top:14px; align-items:flex-end">
+      <label style="max-width:190px">المستوى
+        <select id="snLevel">
+          <option value="-16">كلام وشرح (−16)</option>
+          <option value="-14">سوشيال وريلز (−14)</option>
+          <option value="-12">عالي (−12)</option>
+        </select>
+      </label>
+      <label style="max-width:190px">شيل الضوضاء
+        <select id="snClean">
+          <option value="0">من غير</option>
+          <option value="1" selected>خفيفة</option>
+          <option value="2">متوسطة</option>
+          <option value="3">قوية</option>
+        </select>
+      </label>
+      <label style="font-size:13px;color:var(--dim);max-width:150px">
+        <input type="checkbox" id="snOnly"> صوت بس من غير صورة</label>
+      <span class="grow"></span>
+      <button type="button" class="mini" id="snCheck">اقيس بس</button>
+      <button type="button" class="go" id="snRun">نقّي وارفع</button>
+    </div>
+
+    <div id="snOut" hidden style="margin-top:20px">
+      <h2 style="margin:0 0 8px" id="snSum">—</h2>
+      <div id="snSay" class="stack"></div>
+    </div>
+  </section>
+</main>
+
 <main id="v-edit" class="view">
   <div class="ed-top">
     <select id="edPick"></select>
@@ -358,6 +411,8 @@
             title="هات فيديو من لينك أو من جهازك">⬇ استورد</button>
     <button type="button" class="mini" id="toolVoice"
             title="فرّغ الصوت لسطور بمواعيدها">🎙 صوت ← نص</button>
+    <button type="button" class="mini" id="toolSound"
+            title="نقّي الصوت من الضوضاء وارفعه لمستوى قياسي">🔊 الصوت</button>
     <button type="button" class="mini" id="toolBoard"
             title="كل فريمات الريل بالثواني">▦ البورد</button>
     <button type="button" class="mini" id="zoomOut">−</button>

@@ -299,6 +299,7 @@ function poll(id) {
           fetch: 'الملف نزل في <code>_drops/</code> — تحت تقدر تحوّله أو تضيفه للمونتاج.',
           convert: 'الملف اتحوّل — تحت تقدر تضيفه للمونتاج.',
           transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
+          sound: 'خلص — الأرقام تحت.',
           analyze: 'التحليل خلص — الأرقام والصورة تحت.',
           cutout: 'العزل خلص — نزل على تراك جديد فوق اللقطة الأصلية.',
           match: 'اللقطات اتوحّدت — التعريض والحرارة اتظبطوا على كل لقطة.',
@@ -312,6 +313,7 @@ function poll(id) {
         else if (RENDER_KIND === 'cutout') { window.vwCutoutDone?.(); }
         else if (RENDER_KIND === 'times') { fillTimes(); }
         else if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
+        else if (RENDER_KIND === 'sound') { snLoadResult(); }
         else if (RENDER_KIND === 'fetch') { gbLoad('fetched'); }
         else if (RENDER_KIND === 'convert') { gbLoad('converted'); }
         else if (RENDER_KIND === 'analyze') { anLoad(); }
@@ -575,6 +577,54 @@ function vcDraw() {
     () => { VC.lines[+el.dataset.vx].text = el.value; });
   box.querySelectorAll('[data-vd]').forEach(el => el.onclick =
     () => { VC.lines.splice(+el.dataset.vd, 1); vcDraw(); });
+}
+
+// ------------------------------------------------------------- الصوت
+async function snLoadResult() {
+  let r;
+  try { r = await api('/api/sound-result'); }
+  catch (e) { return toast('ما طلعش قياس: ' + e.message, 6000); }
+
+  const lv = +$('#snLevel').value;
+  const b = r.before || {};
+  const gap = b.i == null ? null : lv - b.i;
+  const say = [];
+  if (b.i == null) say.push('ما قدرتش أقيس — الملف غالبًا مفيهوش صوت مسموع.');
+  else if (gap >= 6) say.push(`الصوت كان واطي بـ${gap.toFixed(0)} ديسيبل.`);
+  else if (gap <= -3) say.push(`الصوت كان عالي بـ${(-gap).toFixed(0)} ديسيبل.`);
+  else say.push('مستوى الصوت كان كويس.');
+  if (b.tp != null && b.tp > -1)
+    say.push(`والقمم كانت لازقة في السقف (${b.tp.toFixed(1)} dBTP) — ` +
+             'رفع مباشر كان هيكسرها.');
+  if (b.lra != null && b.lra > 14)
+    say.push(`والفرق بين الهمس والعالي كبير (${b.lra.toFixed(0)} LU).`);
+
+  $('#snSum').textContent = r.out
+    ? `خلص — المستوى بقى ${lv} LUFS`
+    : (b.i == null ? 'مفيش صوت' : `الصوت دلوقتي ${b.i.toFixed(1)} LUFS`);
+  $('#snSay').innerHTML = say.map(s => `<p class="note">${s}</p>`).join('') +
+    (r.out ? `<p class="note">الملف: <code>${r.out}</code> ` +
+             `(${r.mb} ميجا)</p>`
+           : '<p class="note">ده قياس بس — دوس <b>نقّي وارفع</b> للتنفيذ.</p>');
+  $('#snOut').hidden = false;
+}
+
+function snGo(fix) {
+  const src = $('#snSrc').value.trim();
+  if (!src) return errNear($('#snRun'), 'اختار ملف الأول.');
+  $('#snOut').hidden = true;
+  $('#overlay').hidden = false;
+  $('#jobLog').textContent = '';
+  $('#jobClose').disabled = true;
+  $('#jobTitle').textContent = fix ? 'بينقّي ويرفع…' : 'بيقيس الصوت…';
+  RENDER_KIND = 'sound';
+  api('/api/sound', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({src, fix,
+      level: +$('#snLevel').value, clean: +$('#snClean').value,
+      audio_only: $('#snOnly').checked})})
+    .then(j => poll(j.id))
+    .catch(e => errNear($('#snRun'), 'ما بدأش: ' + e.message));
 }
 
 async function vcLoadResult() {
@@ -1287,6 +1337,24 @@ function bindHome() {
     const b = document.getElementById(id); if (b) b.onclick = fn; };
   on('toolGrab',  () => openTool('grab',  'استورد'));
   on('toolVoice', () => openTool('voice', 'صوت ← نص'));
+  on('toolSound', () => openTool('sound', 'الصوت'));
+  on('snCheck', () => snGo(false));
+  on('snRun', () => snGo(true));
+  on('snPick', async () => {
+    const { path } = await api('/api/pick?kind=audio');
+    if (path) $('#snSrc').value = path;
+  });
+  on('snUp', () => $('#snFile').click());
+  $('#snFile').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      toast('بيرفع ' + f.name + '…', 60000);
+      $('#snSrc').value = (await window.vwUpload(f)).src;
+      toast('اترفع: ' + f.name);
+    } catch (err) { toast('ما اترفعش: ' + err.message, 6000); }
+  };
   on('toolBoard', () => openTool('note',  'بورد المراجعة'));
   on('toolX', closeTool);
   on('airBtn', airScan);

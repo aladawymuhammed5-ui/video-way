@@ -725,6 +725,17 @@ def start_job(kind, target, extra=None):
                "--width", str(e.get("width", 720)),
                "--json", str(HERE / "_work" / "cutout.json")]
         total_hint = "عزل"
+    elif kind == "sound":
+        e = extra or {}
+        cmd = [sys.executable, "-I", "-X", "utf8", "sound.py", target,
+               "--level", str(e.get("level", -16)),
+               "--clean", str(e.get("clean", 1)),
+               "--json", str(HERE / "_work" / "sound.json")]
+        if e.get("fix"):
+            cmd.append("--fix")
+        if e.get("audio_only"):
+            cmd.append("--audio-only")
+        total_hint = "صوت"
     elif kind == "match":
         cmd = [sys.executable, "-I", "-X", "utf8", "match.py", target,
                "--apply"]
@@ -1014,6 +1025,13 @@ class H(BaseHTTPRequestHandler):
                     "fetch.json" if p.endswith("fetched") else "convert.json")
                 if not f.exists():
                     return self.send_json({"error": "مفيش نتيجة لسه"}, 404)
+                return self.send_json(
+                    json.loads(f.read_text(encoding="utf-8")))
+
+            if p == "/api/sound-result":
+                f = HERE / "_work" / "sound.json"
+                if not f.exists():
+                    return self.send_json({"error": "مفيش قياس لسه"}, 404)
                 return self.send_json(
                     json.loads(f.read_text(encoding="utf-8")))
 
@@ -1359,6 +1377,21 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json(
                     {"id": start_job("transcribe",
                                      str(E.resolve_media(src)))})
+
+            if u.path == "/api/sound":
+                src = (str(data.get("src") or "")).strip()
+                E = edit_mod()
+                if not src or not E.resolve_media(src):
+                    return self.send_json({"error": "مش لاقي الملف"}, 404)
+                f = HERE / "_work" / "sound.json"
+                f.unlink(missing_ok=True)
+                return self.send_json(
+                    {"id": start_job("sound", str(E.resolve_media(src)), {
+                        "fix": bool(data.get("fix")),
+                        "level": float(data.get("level", -16)),
+                        "clean": int(data.get("clean", 1)),
+                        "audio_only": bool(data.get("audio_only")),
+                    })})
 
             if u.path == "/api/edit-new":
                 E = edit_mod()
