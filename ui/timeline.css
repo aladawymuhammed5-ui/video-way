@@ -32,74 +32,88 @@
   color: var(--dim); font-size: 14px; text-align: center; padding: 20px;
 }
 
-/* عمود جنب المعاينة فيه تبويبين: خصائص اللقطة ومواد الريل.
-   المواد كانت نافذة بتفتح فوق — دلوقتي لوحة مثبّتة زي بن
-   المشروع في برامج المونتاج. */
+/* المساحة جنب المعاينة مقسومة نصّين: خصائص اللقطة ومواد الريل،
+   الاتنين ظاهرين مع بعض. كانوا تبويبين بتبدّل بينهم، والمساحة
+   كانت واسعة وفاضية فمفيش داعي تخبّي واحد عشان تشوف التاني. */
 #sidePane {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px;
+  flex: 1; min-width: 0; display: flex; gap: 12px;
 }
-.ptabs { display: flex; gap: 6px; flex: none; }
-.ptab {
-  background: #1b1a19; color: var(--dim); font-family: inherit;
-  border: 1px solid var(--line); border-radius: 8px 8px 0 0;
-  padding: 6px 14px; font-size: 13px; cursor: pointer; font-weight: 600;
+.spane {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px;
 }
-.ptab.on { background: var(--panel); color: var(--accent);
-           border-bottom-color: var(--panel); }
+.spl {
+  flex: none; font-size: 12px; font-weight: 700; color: var(--dim);
+  padding-inline-start: 4px;
+}
 
+/* نفس ستايل `#insp` بالظبط: طيني بحد حبر وظل حاد. أول نسخة
+   عملتها داكنة بـ`var(--panel)` — والاسم ده «وضع داكن قديم»،
+   فيه قاعدة `#insp` تانية بعدين بتحطّ الطيني فوقه. اللوحتين
+   جنب بعض فأي اختلاف بيبان على طول. */
 #roomBin {
-  flex: 1; min-width: 0; overflow-y: auto;
-  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px;
-  background: var(--panel);
+  flex: 1; min-width: 0; min-height: 0; overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--clay); border: var(--bd); border-radius: 10px;
+  box-shadow: var(--sh); color: var(--ink);
 }
 /* شبكة الفولدرات — زي بن المشروع */
 .bin-g { display: grid; gap: 10px;
          grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
-/* اللون صريح مش `var(--ink)`: الحبر في الواجهة غامق (#1F1E1D)
-   واللوحة دي داكنة، فالاسم كان بيترسم أسود على أسود — باين في
-   الـDOM ومقروء بالكود، ومختفي تمامًا على الشاشة. */
 .bin-f {
-  background: #1b1a19; border: 1px solid var(--line); border-radius: 9px;
+  background: var(--cream); color: var(--ink); font-family: inherit;
+  border: var(--bd); border-radius: 8px; box-shadow: var(--sh);
   padding: 12px 8px 9px; text-align: center; cursor: pointer;
-  font-family: inherit; color: #FAF7EF;
 }
-.bin-f:hover { border-color: var(--accent); }
+.bin-f:hover { background: var(--coral-soft); }
 .bin-f svg { display: block; margin: 0 auto 7px; }
-.bin-n { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-.bin-c { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+.bin-n { font-size: 12.5px; font-weight: 800; line-height: 1.3; }
+.bin-c { font-size: 11.5px; color: var(--dim); margin-top: 3px;
+         font-weight: 600; }
 .bin-h { display: flex; align-items: center; gap: 9px; margin-bottom: 11px; }
-.bin-h strong { font-size: 14px; color: var(--accent); }
-.bin-b {
-  background: #1b1a19; color: #FAF7EF; font-family: inherit;
-  border: 1px solid var(--line); border-radius: 7px;
-  padding: 4px 11px; font-size: 13px; cursor: pointer; flex: none;
+.bin-h strong {
+  font-size: 13px; color: var(--ink); font-weight: 800;
+  background: var(--cream); border: var(--bd); border-radius: 6px;
+  padding: 4px 9px;
 }
-.bin-b:hover { border-color: var(--accent); }
+.bin-b {
+  background: var(--cream); color: var(--ink); font-family: inherit;
+  border: var(--bd); border-radius: 6px; box-shadow: var(--sh);
+  padding: 4px 11px; font-size: 13px; font-weight: 700;
+  cursor: pointer; flex: none;
+}
+.bin-b:hover { background: var(--coral-soft); }
 /* الاتجاه صريح: جوه المونتاج الخانة بتورث ltr، فالبريف العربي
    كان بيترصّ على الشمال في آخر لوحة عرضها ١١٦٩px — بيبان فاضي */
 #roomBin .rtext {
   width: 100%; box-sizing: border-box; direction: rtl; text-align: right;
-  background: #1b1a19; color: #FAF7EF;
-  border: 1px solid var(--line); border-radius: 7px;
+  background: var(--cream); color: var(--ink);
+  border: var(--bd); border-radius: 6px; font-weight: 600;
   padding: 9px 11px; font-family: inherit; font-size: 13px; line-height: 1.7;
 }
 #roomBin .rpath { color: var(--dim); font-size: 11.5px; margin-top: 12px;
                   direction: ltr; text-align: left; word-break: break-all; }
-#roomBin .rfn, #roomBin .rempty { color: #FAF7EF; }
+#roomBin .rfn { color: var(--ink); font-weight: 700; }
+#roomBin .rempty { color: var(--dim); font-size: 12.5px; }
 #roomBin .rdrop {
-  border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px 10px;
-  text-align: center; color: var(--dim); font-size: 12.5px; cursor: pointer;
+  border: 2px dashed var(--ink); border-radius: 8px; padding: 14px 10px;
+  text-align: center; color: var(--dim); font-size: 12.5px;
+  font-weight: 700; cursor: pointer;
 }
-#roomBin .rdrop.over { border-color: var(--accent); color: var(--accent); }
+#roomBin .rdrop.over { background: var(--coral-soft); color: var(--ink); }
 #roomBin .rnote {
-  background: #141312; color: #FAF7EF; border: 1px solid var(--line);
-  border-radius: 6px; padding: 4px 7px; font-family: inherit; font-size: 11.5px;
+  background: var(--cream); color: var(--ink); border: var(--bd);
+  border-radius: 6px; padding: 4px 7px; font-family: inherit;
+  font-size: 11.5px; font-weight: 600;
   width: 100%; box-sizing: border-box; margin-top: 4px;
+}
+#roomBin .ritem {
+  background: var(--cream); border: var(--bd); border-radius: 8px;
+  padding: 6px; margin: 0;
 }
 #roomBin .rgrid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
 
 #insp {
-  flex: 1; min-width: 0; overflow-y: auto;
+  flex: 1; min-width: 0; min-height: 0; overflow-y: auto;
   border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px;
   background: var(--panel);
 }
@@ -356,6 +370,7 @@
 /* ---------- نافذة أصغر */
 @media (max-width:1100px){
   .ed-mid{flex-direction:column; gap:12px}
+  #sidePane{flex-direction:column}
   #insp{max-height:230px}
 }
 

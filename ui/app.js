@@ -1222,13 +1222,6 @@ ${isImg(it.file)
   roomBind(box);
 }
 
-function binTab(which) {
-  $$('.ptab').forEach(b => b.classList.toggle('on', b.dataset.p === which));
-  $('#insp').hidden = which !== 'insp';
-  $('#roomBin').hidden = which !== 'bin';
-  if (which === 'bin') roomLoad();
-}
-
 async function roomUp(sec, files) {
   const list = [...files];
   if (!list.length) return;
@@ -1297,12 +1290,11 @@ function bindHome() {
   on('toolBoard', () => openTool('note',  'بورد المراجعة'));
   on('toolX', closeTool);
   on('airBtn', airScan);
-  on('roomBtn', () => binTab('bin'));
-  $$('.ptab').forEach(b => b.onclick = () => binTab(b.dataset.p));
+  // اللوحة ظاهرة على طول دلوقتي، فالزرار بيفتح النسخة الواسعة
+  on('roomBtn', roomShow);
   // بينادى عليها من `timeline.js` بعد ما الاسم الجديد يتكتب
-  window.binOnDoc = () => {
-    if ($('#roomBin') && !$('#roomBin').hidden) { BIN_AT = null; roomLoad(); }
-  };
+  window.binOnDoc = () => { BIN_AT = null; roomLoad(); };
+  binDraw();
   on('roomX', () => { $('#roomPane').hidden = true; });
   on('airGo', airApply);
   on('airX', () => { document.getElementById('airPane').hidden = true; });
