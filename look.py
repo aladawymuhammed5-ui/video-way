@@ -305,9 +305,21 @@ def contrast(doc, resolve):
             continue
         for c in tr.get("clips", []):
             cid = c.get("id", "?")
-            if c.get("box") or c.get("mark") or c.get("plate"):
+            if c.get("box") or c.get("mark"):
                 continue           # بياخد خلفيته معاه
-            bg, note = _bg_lum(doc, c, resolve)
+            if c.get("plate"):
+                # مشهد لوحة: الخلفية **لون معروف بالظبط**، مش
+                # تقدير — فده أدق فحص في الملف كله. كان بيتعدّى
+                # مع الصندوق والشريط، فنص داكن على لوحة داكنة
+                # مكانش حد هيشوفه.
+                pv = c.get("plate")
+                pv = st.get("ground") if pv is True else pv
+                bg = hex_lum(pv) if isinstance(pv, str) else None
+                if bg is None:
+                    continue
+                note = None
+            else:
+                bg, note = _bg_lum(doc, c, resolve)
             if bg is None:
                 if note:
                     out.append(f"{cid}: {note}")
@@ -326,8 +338,14 @@ def contrast(doc, resolve):
                 if rt >= WARN_AT:
                     continue
                 how = "مش باين" if rt < BAD_AT else "ضعيف"
-                fix = ("زوّد `scrim`" if not c.get("scrim")
-                       else "حطّ `box` أو `mark`")
+                if c.get("plate"):
+                    # الحجاب والصندوق مالهمش معنى على لوحة:
+                    # الخلفية لون مكتوب في الكليب نفسه.
+                    fix = "غيّر لون النص أو لون اللوحة"
+                elif not c.get("scrim"):
+                    fix = "زوّد `scrim`"
+                else:
+                    fix = "حطّ `box` أو `mark`"
                 out.append(
                     f"{cid}: {what} {how} — لونه سطوعه {fl:.0f} "
                     f"وخلفيته {bg:.0f}، النسبة {rt:.1f}. {fix}")
