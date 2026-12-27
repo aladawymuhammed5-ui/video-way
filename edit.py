@@ -9,7 +9,7 @@ edit.py — مستند المونتاج. ده قلب فيديو واي.
     python -I edit.py --list                 # المستندات الموجودة
     python -I edit.py --new اسم              # مستند فاضي
     python -I edit.py --check اسم            # يفحص من غير رندر
-    python -I edit.py --look اسم             # يفحص القراية بس
+    python -I edit.py --look اسم             # القراية والحركة بس
     python -I edit.py --render اسم           # MP4
 
 الشكل مأخوذ من OpenTimelineIO (معيار الصناعة) من غير المكتبة نفسها:
@@ -449,7 +449,7 @@ def _mux(doc, frames, fps, out):
 
 # ------------------------------------------------------------ CLI
 def look_warn(doc):
-    """تنبيهات القراية من `look.py`.
+    """تنبيهات الشكل من `look.py`: القراية والحركة.
 
     `check` بيفحص هندسة المستند و`warn` بيمسك مفاجأتين في الرندر.
     الاتنين ما بيشوفوش **اللي هيطلع على الشاشة** — وده كان أكبر
@@ -468,10 +468,13 @@ def look_warn(doc):
         sp.loader.exec_module(look)
     except Exception as e:
         return [f"فحص القراية مش شغّال: {type(e).__name__}: {e}"]
-    try:
-        return look.contrast(doc, resolve_media)
-    except Exception as e:                       # ما يوقّفش الفحص
-        return [f"فحص القراية وقع: {type(e).__name__}: {e}"]
+    out = []
+    for fn, nm in ((look.contrast, "القراية"), (look.still, "الحركة")):
+        try:
+            out += fn(doc, resolve_media)
+        except Exception as e:                   # ما يوقّفش الفحص
+            out.append(f"فحص {nm} وقع: {type(e).__name__}: {e}")
+    return out
 
 
 def main():
@@ -517,7 +520,7 @@ def main():
         ws = look_warn(load(name))
         for w in ws:
             print("  ⚠", w)
-        print("القراية سليمة ✓" if not ws else f"{len(ws)} تنبيه قراية")
+        print("الشكل سليم ✓" if not ws else f"{len(ws)} تنبيه شكل")
     elif cmd == "--render":
         out = render(name)
         mb = out.stat().st_size / 1e6

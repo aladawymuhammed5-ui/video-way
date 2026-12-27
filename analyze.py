@@ -7,8 +7,14 @@ analyze.py — فكّك ريل: الكاتس فين، وكل لقطة قد إي�
 
 بيطلّع:
   • أرقام الإيقاع: عدد الكاتس، متوسط اللقطة، أقصر وأطول
+  • **الحركة**: متوسطها ومنحناها بالثانية وكام ثانية ساكنة
   • صورة واحدة فيها كل لقطة بفريم وطولها مكتوب تحتها
   • فريم لكل لقطة لوحده في `_shots/<اسم>/`
+
+عدّ الكاتس لوحده بيكدب على الإيقاع: ريل اتقرى «٣ كاتس ومتوسط
+لقطة ١٢.٥ث» فبان بطيء، ومتوسط حركته طلع ١٣.٨٩ — الحركة كانت
+**جوه اللقطة** مش في القطع. وريفرنس بنفسجي غامق طلع «٠ كات»
+وهو فيه تلات تغييرات حادة. علشان كده الحركة بتتقاس دايمًا.
 
 ملحوظة: الطريقة دي بتمسك **القطع الحاد** كويس. الترانزيشن الناعم
 (تلاشي · سحب · زووم) ممكن يتعدّى أو يتعدّ كاتين — فالنتيجة بتفرّق
@@ -183,6 +189,26 @@ def analyze(src, sens=0.3, quiet=False):
     return res
 
 
+def motion_profile(src, fps=10):
+    """متوسط الحركة ومنحناها بالثانية.
+
+    نفس حساب `look.motion` — لو اتغيّر هناك يتغيّر هنا.
+    """
+    import importlib.util as iu
+    sp = iu.spec_from_file_location(
+        "look", pathlib.Path(__file__).parent / "look.py")
+    lk = iu.module_from_spec(sp)
+    sp.loader.exec_module(lk)
+    avg, d = lk.motion(src, fps=fps)
+    if len(d) < 2:
+        return {"avg": 0.0, "per_sec": [], "dead": 0}
+    n = len(d) // fps
+    per = [round(float(d[i * fps:(i + 1) * fps].mean()), 1)
+           for i in range(max(1, n))]
+    return {"avg": round(float(avg), 2), "per_sec": per,
+            "dead": int((d < 0.4).sum()), "frames": int(len(d))}
+
+
 def main():
     ap = argparse.ArgumentParser(description="فكّك ريل: الكاتس والإيقاع")
     ap.add_argument("src")
@@ -192,12 +218,28 @@ def main():
     a = ap.parse_args()
 
     r = analyze(a.src, a.sens)
+    try:
+        r["motion"] = motion_profile(a.src)
+    except Exception as e:
+        r["motion"] = {"avg": 0.0, "per_sec": [], "dead": 0,
+                       "error": str(e)}
     print()
     print(f"  {r['cuts']} كات في {r['seconds']:.0f} ثانية "
           f"({r['hard_cuts']} منهم قطع حاد)")
     print(f"  متوسط اللقطة: {r['avg']:.2f}ث")
     print(f"  أقصر لقطة: {r['min']:.2f}ث عند {r['min_at']:.1f}")
     print(f"  أطول لقطة: {r['max']:.2f}ث عند {r['max_at']:.1f}")
+    m = r.get("motion") or {}
+    if m.get("per_sec"):
+        fr = max(1, m.get("frames", 1))
+        print()
+        print(f"  الحركة: متوسط {m['avg']:.2f} · "
+              f"ساكن {m['dead']*100//fr}% من الوقت")
+        print("  كل ثانية: " + " ".join(f"{v:.0f}" for v in m["per_sec"]))
+        # الأرقام دي كلها مقيسة بنفس إعداد `look.motion`
+        # (١٠ فريم/ث على ٩٦×١٧٠). الرقم بيتغيّر مع الإعداد، فما
+        # ينفعش تقارن رقم من هنا برقم اتحسب بإعداد تاني.
+        print("  (بنفس الإعداد: ريل ماشي ٦–٩ · تحت ٢ ميت)")
     print()
     for s in r["shots"]:
         mark = "" if s["kind"] == "قطع" else "  ~ يمكن ترانزيشن"

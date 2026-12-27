@@ -163,17 +163,23 @@ def text_rect(c):
 
 
 # ------------------------------------------------------- الحركة
-def motion(path, fps=10, w=96, h=170):
+def motion(path, ss=0.0, dur=None, fps=10, w=96, h=170):
     """متوسط فرق الفريم عن اللي قبله. ده مقياس الحركة الحقيقي.
 
     عدّ الكاتس بيكدب: ريفرنس بنفسجي غامق من أول فريم لآخر فريم
     طلع «٠ كات» وهو فيه تلات تغييرات حادة. وريل تاني طلع «٣ كاتس
     ومتوسط لقطة ١٢.٥ث» فاتقرى بطيء، ومتوسط حركته ١٣.٨٩.
     """
-    r = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v:0",
-         "-vf", f"fps={fps},scale={w}:{h},format=gray",
-         "-f", "rawvideo", "-"], capture_output=True)
+    cmd = ["ffmpeg", "-v", "error"]
+    if ss and ss > 0.02:
+        cmd += ["-ss", f"{ss:.3f}"]
+    cmd += ["-i", str(path)]
+    if dur:
+        cmd += ["-t", f"{float(dur):.3f}"]
+    cmd += ["-map", "0:v:0", "-vf",
+            f"fps={fps},scale={w}:{h},format=gray",
+            "-f", "rawvideo", "-"]
+    r = subprocess.run(cmd, capture_output=True)
     a = np.frombuffer(r.stdout, np.uint8)
     n = len(a) // (w * h)
     if n < 2:
@@ -325,4 +331,110 @@ def contrast(doc, resolve):
                 out.append(
                     f"{cid}: {what} {how} — لونه سطوعه {fl:.0f} "
                     f"وخلفيته {bg:.0f}، النسبة {rt:.1f}. {fix}")
+    return out
+
+
+# ------------------------------------------------------- فحص الحركة
+# معايرة من ريل خواطر: اللقطات اللي اتقرت «ساكنة» قياسها كان
+# ٠.١٥–١.٧٠، واللي اتقرت حيّة ٣.١٥–١٤.٠٢. الحد بينهم.
+STILL_AT = 2.5
+# ٤٪ زووم على طول اللقطة هو الـKen Burns المتعارف عليه، وهو
+# اللي بيمنع الكادر إنه «يموت». تحت ٣٪ مش بيبان.
+CAM_AT = 0.03
+
+
+def _lerp(ks, at):
+    """قيمة المفاتيح عند لحظة — استكمال خطّي، وثبات برّه المدى."""
+    if not ks:
+        return None
+    if at <= ks[0][0]:
+        return ks[0][1]
+    if at >= ks[-1][0]:
+        return ks[-1][1]
+    for (t0, v0), (t1, v1) in zip(ks, ks[1:]):
+        if t0 <= at <= t1:
+            u = 0 if t1 == t0 else (at - t0) / (t1 - t0)
+            return [p + (q - p) * u for p, q in zip(v0, v1)]
+    return ks[-1][1]
+
+
+def cam_travel(c, dur=None):
+    """أكبر سفر في حركة الكاميرا **جوه اللقطة المعروضة**.
+
+    الحركة ممكن تمتد أطول من اللقطة: لقطة طولها ١.٨ث وحركتها
+    مكتوبة لـ٥ث وأول جزء فيها ثابت — فحساب السفر على الحركة كلها
+    بيقول «بتتحرّك» واللي بيتعرض ساكن. تلات لقطات فاتوا كده.
+
+    الإزاحة بتتضرب في اتنين لأن سفر ٠.٠٢ في كل اتجاه بيحرّك
+    الصورة بعرض ٤٪ من الكادر — نفس إحساس زووم ٤٪.
+    """
+    ks, mode = [], None
+    if c.get("camk"):
+        mode = "camk"
+        for k in sorted(c["camk"], key=lambda x: float(x.get("t", 0))):
+            ks.append((float(k.get("t", 0)),
+                       [float(k.get("zoom") or 1),
+                        float(k.get("panX") or 0),
+                        float(k.get("panY") or 0)]))
+    elif c.get("cam"):
+        mode = "cam"                 # الشكل القديم: [[t, cx, cy, w], …]
+        try:
+            for p in sorted(c["cam"], key=lambda x: float(x[0])):
+                ks.append((float(p[0]),
+                           [float(p[1]), float(p[2]), float(p[3])]))
+        except Exception:
+            return 0.0
+    if len(ks) < 2:
+        return 0.0
+    d = float(dur if dur else ks[-1][0]) or ks[-1][0]
+    rows = [_lerp(ks, d * i / 8.0) for i in range(9)]
+    rng = [max(r[i] for r in rows) - min(r[i] for r in rows)
+           for i in range(3)]
+    if mode == "camk":
+        return max(rng[0], rng[1] * 2, rng[2] * 2)
+    # cam: (cx, cy, w) جوه الصورة — الزووم من تغيّر العرض،
+    # والإزاحة من تحرّك المركز منسوبة للعرض
+    w = max(r[2] for r in rows) or 1.0
+    return max(rng[2] / w, rng[0] / w, rng[1] / w)
+
+
+def still(doc, resolve):
+    """تنبيهات اللقطة الميتة. ليستة فاضية يعني تمام.
+
+    ده اللي خلّى ريل كامل يترفض بـ«مفيش حركات فيه كتير»: خمس
+    لقطات من اتناشر كانت ساكنة (مودال بيقفل الصفحة فالسكرول
+    مابيشتغلش فيها) ومفيش حاجة قالت — لا الفحص ولا التنبيهات.
+
+    اللقطة الساكنة **اللي عليها حركة كاميرا مش ساكنة في الناتج**،
+    علشان كده الشرطين لازم يتحققوا مع بعض.
+    """
+    out = []
+    for tr in doc.get("tracks", []):
+        if (tr.get("kind") or "") != "video":
+            continue
+        for c in tr.get("clips", []):
+            cid, src = c.get("id", "?"), c.get("src")
+            if not src:
+                continue
+            dur = float(c.get("dur") or 0)
+            # القصّة الخاطفة مالهاش علاقة بالسكون — دي قطعة
+            # بتعدّي في عشر فريمات ونصّها انتقال
+            if dur < 0.5:
+                continue
+            if cam_travel(c, dur) >= CAM_AT:
+                continue                      # الكاميرا بتحرّكها
+            p = resolve(src)
+            if p is None:
+                continue
+            if pathlib.Path(p).suffix.lower() in STILLS:
+                out.append(
+                    f"{cid}: صورة ثابتة من غير حركة كاميرا — "
+                    f"هتترندر فريم مجمّد {dur:.1f}ث. "
+                    f"حطّ `camk`")
+                continue
+            m, _ = motion(p, float(c.get("in") or 0), dur)
+            if m < STILL_AT:
+                out.append(
+                    f"{cid}: اللقطة ساكنة (حركة {m:.1f}) ومفيش حركة "
+                    f"كاميرا — حطّ `camk` بزووم ٤٪ أو غيّر المادة")
     return out
