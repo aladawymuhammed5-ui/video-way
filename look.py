@@ -1,0 +1,328 @@
+# -*- coding: utf-8 -*-
+"""قياس الشكل: السطوع والتباين والحركة.
+
+ليه الملف ده موجود
+------------------
+`check` في `edit.py` بيفحص **هندسة المستند** — تسعتاشر بند عن
+schema وتداخل كليبات وقيم مش معروفة وملفات ناقصة. و`warn` بيمسك
+مفاجأتين في الرندر: كودك HEVC، واللقطة الأطول من مادتها.
+
+مفيش حاجة خالص بتفحص **اللي هيطلع على الشاشة**. ستاشر مصيدة من
+مية وتلتاشر في `CLAUDE.md` من نوع «حاجة مابتبانش على خلفيتها» —
+أكبر فئة في الجدول كله: الأيقونة الغامقة على الداكن، النص الأبيض
+على شاشة الكمبيوتر، الزجاج الفاتح، والهالة اللي اتقريت بقناة
+الأحمر لوحدها. وكلها اتكشفت **بعد رندر كامل**.
+
+الملف ده بيدّي الأرقام اللي الفحص ده محتاجها. `contrast.py`
+بيستعمله، وتنبيه اللقطة الساكنة وملف تعريف الحركة في
+`analyze.py` هيستعملوا نفس الدوال.
+"""
+import pathlib
+import subprocess
+
+import numpy as np
+from PIL import Image
+
+W, H = 1080, 1920
+SAFE_T, SAFE_B, PAD = 220, 420, 72   # نفس أرقام `ui/engine.html`
+STILLS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif")
+
+
+# ------------------------------------------------------- السطوع
+def lum(rgb):
+    """سطوع مدرك. القناة الواحدة بتكدب: هالة دافية بترفع الأخضر
+    والأزرق وبتسيب الأحمر مطروح منه الظل، فقراية قناة الأحمر
+    بتقول «أغمق» وهي أفتح (١٢٠ مقابل ١٠٣ في الحالة دي)."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def hex_lum(c):
+    c = str(c).lstrip("#")
+    if len(c) == 3:
+        c = "".join(ch * 2 for ch in c)
+    try:
+        v = [int(c[i:i + 2], 16) for i in (0, 2, 4)]
+    except ValueError:
+        return None
+    return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]
+
+
+def ratio(a, b):
+    """نسبة تباين على طريقة WCAG بس بالسطوع المدرك — القيمة
+    المطلقة مش مهمة، المقارنة بين لقطة ولقطة هي المهمة."""
+    hi, lo = max(a, b), min(a, b)
+    return (hi + 16) / (lo + 16)
+
+
+# ------------------------------------------------------- الفريمات
+def frame_at(path, t):
+    """فريم واحد من ملف، PIL RGB. None لو فشل.
+
+    الصور الثابتة ليها مسار لوحدها: `-ss` على صورة بيرجّع صفر
+    بايت حتى بـ`-ss 0`.
+    """
+    path = pathlib.Path(path)
+    if not path.exists():
+        return None
+    if path.suffix.lower() in STILLS:
+        try:
+            return Image.open(path).convert("RGB")
+        except Exception:
+            return None
+    cmd = ["ffmpeg", "-v", "error"]
+    if t > 0.02:
+        cmd += ["-ss", f"{t:.3f}"]
+    cmd += ["-i", str(path), "-map", "0:v:0", "-frames:v", "1",
+            "-f", "image2pipe", "-vcodec", "png", "-"]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode or len(r.stdout) < 100:
+        return None
+    import io
+    try:
+        return Image.open(io.BytesIO(r.stdout)).convert("RGB")
+    except Exception:
+        return None
+
+
+def cover(im, w=W, h=H):
+    """يملا الكادر زي `fit:"cover"` في المحرّك.
+
+    الزووم والإزاحة بيتجاهلوا عن قصد: حساب الكاميرا بيتعمل في
+    `camkTriples` وإعادة كتابته هنا بتكرّر رياضة دقيقة في مكانين.
+    ولقياس **متوسط سطوع شريط عريض** الفرق مهمل — زووم ١.٠٤
+    بيزحلق المحتوى ٢٪ والمتوسط بيفضل هو هو.
+    """
+    k = max(w / im.width, h / im.height)
+    nw, nh = max(1, round(im.width * k)), max(1, round(im.height * k))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    x, y = (nw - w) // 2, (nh - h) // 2
+    return im.crop((x, y, x + w, y + h))
+
+
+# ------------------------------------------------------- الحجاب
+def scrim_alpha(y_from_bottom, height):
+    """تعتيم الحجاب عند ارتفاع معيّن — نسخة طبق الأصل من الـCSS
+    في `ui/engine.html`:
+
+        background: linear-gradient(to top,
+            rgba(0,0,0,.82), rgba(0,0,0,.58) 42%, rgba(0,0,0,0))
+        mask-image:  linear-gradient(to top, #000, #000 46%, transparent)
+
+    الناتج = تعتيم التدرّج × قناع التدرّج. التضبيب
+    (`backdrop-filter: blur(12px)`) مش محسوب لأنه ما بيغيّرش
+    **متوسط** السطوع، بيوزّعه بس.
+    """
+    if not height or height <= 0:
+        return 0.0
+    u = y_from_bottom / float(height)
+    if u >= 1:
+        return 0.0
+    g = (0.82 + (0.58 - 0.82) * (u / 0.42)) if u <= 0.42 \
+        else 0.58 * (1 - u) / (1 - 0.42)
+    m = 1.0 if u <= 0.46 else (1 - u) / (1 - 0.46)
+    return max(0.0, g * m)
+
+
+# ------------------------------------------------------- صندوق النص
+# متوسط عرض الحرف العربي في Cairo بولد، كسر من حجم الخط. مقيس
+# على كابشنز الريلز الموجودة: ٢٢ حرف في سطر عند حجم ٧٦ وعرض ٩٣٦.
+CHAR_EM = 0.48
+
+
+def text_lines(text, size, avail):
+    """عدد السطور بعد اللف. تقدير — بس كفاية لتحديد ارتفاع
+    الصندوق، والتنبيه مش محتاج دقة البكسل."""
+    per = max(1, int(avail / max(1.0, CHAR_EM * size)))
+    n = 0
+    for part in str(text).replace("\\n", "\n").split("\n"):
+        plain = part.replace("*", "")
+        n += max(1, -(-len(plain) // per))
+    return n
+
+
+def text_rect(c):
+    """صندوق كليب النص في إحداثيات الكادر: (x0, y0, x1, y1).
+
+    من `ui/engine.html`: `left = right = c.x ?? PAD`، والموضع
+    `bottom` بيحط **قاع** الصندوق على `c.y` من تحت الكادر.
+    """
+    x = int(c.get("x", PAD))
+    x0, x1 = x, W - x
+    size = float(c.get("size") or 76)
+    lh = float(c.get("lh") or 1.34)
+    h = text_lines(c.get("text", ""), size, x1 - x0) * size * lh
+    place = c.get("place") or "bottom"
+    if place == "top":
+        y0 = float(c.get("y", SAFE_T))
+    elif place == "mid":
+        y0 = H / 2 - h / 2
+    else:
+        y0 = H - float(c.get("y", SAFE_B + 180)) - h
+    return (x0, int(round(y0)), x1, int(round(y0 + h)))
+
+
+# ------------------------------------------------------- الحركة
+def motion(path, fps=10, w=96, h=170):
+    """متوسط فرق الفريم عن اللي قبله. ده مقياس الحركة الحقيقي.
+
+    عدّ الكاتس بيكدب: ريفرنس بنفسجي غامق من أول فريم لآخر فريم
+    طلع «٠ كات» وهو فيه تلات تغييرات حادة. وريل تاني طلع «٣ كاتس
+    ومتوسط لقطة ١٢.٥ث» فاتقرى بطيء، ومتوسط حركته ١٣.٨٩.
+    """
+    r = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:v:0",
+         "-vf", f"fps={fps},scale={w}:{h},format=gray",
+         "-f", "rawvideo", "-"], capture_output=True)
+    a = np.frombuffer(r.stdout, np.uint8)
+    n = len(a) // (w * h)
+    if n < 2:
+        return 0.0, np.zeros(0)
+    a = a[:n * w * h].reshape(n, h, w).astype(np.float32)
+    d = np.abs(np.diff(a, axis=0)).mean(axis=(1, 2))
+    return float(d.mean()), d
+
+
+# ------------------------------------------------------- فحص القراية
+# معايرة على حالات حقيقية من ريل خواطر، مش على رقم من كتاب:
+#  · أحمر `#D32F2F` (٩٦) على خلفية ٩١–١٧٦ → نسبة ١.٢–١.٧،
+#    والنص كان **مختفي** في الرندر فعلاً.
+#  · أبيض (٢٥٥) على خلفية ٩٥–١١٣ → نسبة ٢.١–٢.٤، وكان
+#    **مقروء تمامًا**.
+# فالحد بين الاتنين، مش ٣.٠ بتاعة WCAG: `.cap` فيها
+# `text-shadow: 0 10px 44px #000B` بتغمّق اللي حوالين الحروف
+# نفسها، فالنص بيقرا عند نسبة أقل من النص العادي.
+WARN_AT, BAD_AT = 1.9, 1.45
+
+
+def _under(doc, t):
+    """اللقطة اللي تحت النص عند لحظة معيّنة — أعلى تراك فيديو
+    بيغطّي الوقت ده. المحرّك بيرتّب التراكات بنوعها، و`z` بيغلب."""
+    best = None
+    for tr in doc.get("tracks", []):
+        if (tr.get("kind") or "") != "video":
+            continue
+        z = float(tr.get("z", 0))
+        for c in tr.get("clips", []):
+            s = float(c.get("t", 0))
+            if s - 1e-6 <= t < s + float(c.get("dur", 0)):
+                if best is None or z >= best[0]:
+                    best = (z, c)
+    return best[1] if best else None
+
+
+def _sticker_over(doc, t, rect):
+    """فيه ملصق شغّال بيغطّي صندوق النص؟
+
+    هندسته من `ui/engine.html`: `size` هو العرض، `ar` = عرض/ارتفاع،
+    و`x`/`y` كسور من الكادر لـ**مركز** العنصر.
+    """
+    x0, y0, x1, y1 = rect
+    for tr in doc.get("tracks", []):
+        if (tr.get("kind") or "") != "sticker":
+            continue
+        for c in tr.get("clips", []):
+            s = float(c.get("t", 0))
+            if not (s - 1e-6 <= t < s + float(c.get("dur", 0))):
+                continue
+            w = float(c.get("size") or 0)
+            if w <= 0:
+                continue
+            h = w / float(c.get("ar") or 1)
+            cx, cy = float(c.get("x", .5)) * W, float(c.get("y", .5)) * H
+            if (cx - w / 2 < x1 and cx + w / 2 > x0
+                    and cy - h / 2 < y1 and cy + h / 2 > y0):
+                return True
+    return False
+
+
+def _bg_lum(doc, c, resolve):
+    """متوسط سطوع اللي ورا النص، بعد الحجاب."""
+    x0, y0, x1, y1 = text_rect(c)
+    y0, y1 = max(0, y0), min(H, y1)
+    if y1 <= y0:
+        return None, "صندوق النص برّه الكادر"
+    t = float(c.get("t", 0)) + min(0.5, float(c.get("dur", 0)) * 0.5)
+    vc = _under(doc, t)
+    # `fit` غير cover معناه إن المادة جوه نافذة أصغر من الكادر
+    # (إطار جهاز مثلاً) والباقي خلفية. حساب النافذة بيتعمل في
+    # `baseFit` في المحرّك، وإعادة كتابته هنا بتكرّر رياضة دقيقة
+    # في مكانين. أحسن نقول «ما قدرتش أحكم» من إننا نكدب: كابشن
+    # أبيض تحت إطار موبايل طلع «نسبة ١.٠» وهو على أسود ومقروء.
+    if vc is not None and str(vc.get("fit") or "cover") not in (
+            "cover", "fill"):
+        return None, None
+    # التدريج بيغيّر السطوع كله: تعريض ٠.٦٢ وظلال ‎−٠.١٨‎ نزّلوا
+    # لقطة من ١٩٨ لحوالي ٧٠ في الرندر، فالقراية بتقول «مش باين»
+    # وهو باين. حساب التدريج في `ui/grade.js` — نسخه هنا بيحطّه
+    # في مكانين، وده بالظبط اللي `README-COLOR.md` بيحذّر منه.
+    if vc is not None and (vc.get("grade") or {}).get("on"):
+        return None, None
+    # ملصق مغطّي مكان النص (حجاب علوي مثلاً) بيغيّر الخلفية كمان
+    if _sticker_over(doc, t, (x0, y0, x1, y1)):
+        return None, None
+    if vc is None:
+        g = hex_lum((doc.get("style") or {}).get("ground") or "#000000")
+        base = np.full((y1 - y0, x1 - x0), g if g is not None else 0.0)
+    else:
+        p = resolve(vc.get("src"))
+        if p is None:
+            return None, None
+        im = frame_at(p, float(vc.get("in") or 0)
+                      + (t - float(vc.get("t", 0))))
+        if im is None:
+            return None, None
+        base = lum(np.asarray(cover(im)).astype(np.float32))[y0:y1, x0:x1]
+
+    sc = c.get("scrim")
+    if sc:
+        hgt = 860 if sc is True else float(sc)
+        rows = np.array([1 - scrim_alpha(H - y, hgt)
+                         for y in range(y0, y1)], dtype=np.float32)
+        base = base * rows[:, None]
+    return float(base.mean()), None
+
+
+def contrast(doc, resolve):
+    """تنبيهات القراية. بترجّع ليستة نصوص — فاضية يعني تمام.
+
+    بتعدّي على الكلام نفسه ولون الكلمة المهمة كمان، لأن التانية
+    بتاخد `accent` مش لون الكليب: أحمر `#D32F2F` سطوعه ٩٦ وخلفية
+    الكابشن كانت ٩١ — النص اختفى والكليب لونه أبيض فعادي.
+    """
+    out = []
+    st = doc.get("style") or {}
+    ink = st.get("ink") or "#FFFFFF"
+    acc = st.get("accent") or ink
+    for tr in doc.get("tracks", []):
+        if (tr.get("kind") or "") != "text":
+            continue
+        for c in tr.get("clips", []):
+            cid = c.get("id", "?")
+            if c.get("box") or c.get("mark") or c.get("plate"):
+                continue           # بياخد خلفيته معاه
+            bg, note = _bg_lum(doc, c, resolve)
+            if bg is None:
+                if note:
+                    out.append(f"{cid}: {note}")
+                continue
+            body = c.get("color") or ink
+            cols = [("الكلام", body)]
+            # لو الاتنين نفس اللون التنبيه بيتكرّر على فاضي
+            if "*" in str(c.get("text", "")) and \
+                    str(acc).lower() != str(body).lower():
+                cols.append(("الكلمة المهمة", acc))
+            for what, col in cols:
+                fl = hex_lum(col)
+                if fl is None:
+                    continue
+                rt = ratio(fl, bg)
+                if rt >= WARN_AT:
+                    continue
+                how = "مش باين" if rt < BAD_AT else "ضعيف"
+                fix = ("زوّد `scrim`" if not c.get("scrim")
+                       else "حطّ `box` أو `mark`")
+                out.append(
+                    f"{cid}: {what} {how} — لونه سطوعه {fl:.0f} "
+                    f"وخلفيته {bg:.0f}، النسبة {rt:.1f}. {fix}")
+    return out

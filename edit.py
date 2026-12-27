@@ -9,6 +9,7 @@ edit.py — مستند المونتاج. ده قلب فيديو واي.
     python -I edit.py --list                 # المستندات الموجودة
     python -I edit.py --new اسم              # مستند فاضي
     python -I edit.py --check اسم            # يفحص من غير رندر
+    python -I edit.py --look اسم             # يفحص القراية بس
     python -I edit.py --render اسم           # MP4
 
 الشكل مأخوذ من OpenTimelineIO (معيار الصناعة) من غير المكتبة نفسها:
@@ -277,6 +278,8 @@ def render(name, out=None, fps=None, quiet=False):
     if not quiet:
         for w in warn(doc):
             print("  ⚠", w)
+        for w in look_warn(doc):
+            print("  ⚠", w)
 
     fps = fps or doc["fps"]
     total = doc_end(doc)
@@ -445,6 +448,32 @@ def _mux(doc, frames, fps, out):
 
 
 # ------------------------------------------------------------ CLI
+def look_warn(doc):
+    """تنبيهات القراية من `look.py`.
+
+    `check` بيفحص هندسة المستند و`warn` بيمسك مفاجأتين في الرندر.
+    الاتنين ما بيشوفوش **اللي هيطلع على الشاشة** — وده كان أكبر
+    مصدر رندرات ضايعة: كلمة حمرا على زرار أحمر في `ريل-مكتبة`
+    طلعت مش مقرويّة خالص، وما حدش قال.
+
+    الاستيراد جوه الدالة عشان `numpy` و`PIL` ما يتحمّلوش في كل
+    رندر وكل `--list`.
+    """
+    # `python -I` بيشيل مجلد السكربت من `sys.path`، فـ`import look`
+    # العادي بيرمي ModuleNotFoundError — والأداة كلها بتتنادى بـ`-I`.
+    try:
+        import importlib.util as _iu
+        sp = _iu.spec_from_file_location("look", HERE / "look.py")
+        look = _iu.module_from_spec(sp)
+        sp.loader.exec_module(look)
+    except Exception as e:
+        return [f"فحص القراية مش شغّال: {type(e).__name__}: {e}"]
+    try:
+        return look.contrast(doc, resolve_media)
+    except Exception as e:                       # ما يوقّفش الفحص
+        return [f"فحص القراية وقع: {type(e).__name__}: {e}"]
+
+
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ("-h", "--help"):
@@ -476,12 +505,19 @@ def main():
         bad = check(doc)
         for w in warn(doc):
             print("  ⚠", w)
+        for w in look_warn(doc):
+            print("  ⚠", w)
         if not bad:
             print("سليم ✓")
         else:
             for b in bad:
                 print("  ✗", b)
             sys.exit(1)
+    elif cmd == "--look":
+        ws = look_warn(load(name))
+        for w in ws:
+            print("  ⚠", w)
+        print("القراية سليمة ✓" if not ws else f"{len(ws)} تنبيه قراية")
     elif cmd == "--render":
         out = render(name)
         mb = out.stat().st_size / 1e6
