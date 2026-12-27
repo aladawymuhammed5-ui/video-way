@@ -170,7 +170,11 @@ def check(doc):
                 if not isinstance(k, dict) or "t" not in k:
                     bad.append(f"{cid}: نقطة كاميرا {i} مش سليمة")
                     continue
-                if float(k["t"]) < -1e-6 or float(k["t"]) > dur + 1e-6:
+                # سماحية فريم: اللقطة بتتكتب مقرّبة لرقمين عشريين
+                # والنقطة بالرقم الكامل، فـ١.٠٩٣٣ على لقطة ١.٠٩
+                # كان بيوقّف الرندر — وده تقريب مش خطأ.
+                tol = 1.0 / float(doc.get("fps") or 30)
+                if float(k["t"]) < -tol or float(k["t"]) > dur + tol:
                     bad.append(f"{cid}: نقطة كاميرا عند {k['t']}ث برّه الكليب")
                 if not 0.05 <= float(k.get("zoom", 1)) <= 12:
                     bad.append(f"{cid}: زووم غريب في نقطة الكاميرا {k.get('zoom')}")
@@ -449,7 +453,7 @@ def _mux(doc, frames, fps, out):
 
 # ------------------------------------------------------------ CLI
 def look_warn(doc):
-    """تنبيهات الشكل من `look.py`: القراية والحركة.
+    """تنبيهات الشكل من `look.py`: القراية والحركة والمساحة.
 
     `check` بيفحص هندسة المستند و`warn` بيمسك مفاجأتين في الرندر.
     الاتنين ما بيشوفوش **اللي هيطلع على الشاشة** — وده كان أكبر
@@ -469,9 +473,12 @@ def look_warn(doc):
     except Exception as e:
         return [f"فحص القراية مش شغّال: {type(e).__name__}: {e}"]
     out = []
-    for fn, nm in ((look.contrast, "القراية"), (look.still, "الحركة")):
+    jobs = ((look.contrast, "القراية", True),
+            (look.still, "الحركة", True),
+            (look.space, "المساحة", False))
+    for fn, nm, needs_media in jobs:
         try:
-            out += fn(doc, resolve_media)
+            out += fn(doc, resolve_media) if needs_media else fn(doc)
         except Exception as e:                   # ما يوقّفش الفحص
             out.append(f"فحص {nm} وقع: {type(e).__name__}: {e}")
     return out

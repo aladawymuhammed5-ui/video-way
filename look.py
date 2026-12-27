@@ -438,3 +438,91 @@ def still(doc, resolve):
                     f"{cid}: اللقطة ساكنة (حركة {m:.1f}) ومفيش حركة "
                     f"كاميرا — حطّ `camk` بزووم ٤٪ أو غيّر المادة")
     return out
+
+
+# ------------------------------------------------------- فحص المساحة
+def _safe(doc):
+    sf = doc.get("safe") or {}
+    return (float(sf.get("t") or SAFE_T), float(sf.get("b") or SAFE_B))
+
+
+def _box(c, kind):
+    """صندوق كليب في إحداثيات الكادر، أو None لو مش معروف."""
+    if kind == "text":
+        return text_rect(c)
+    if kind == "sticker":
+        w = float(c.get("size") or 0)
+        if w <= 0:
+            return None
+        h = w / float(c.get("ar") or 1)
+        cx, cy = float(c.get("x", .5)) * W, float(c.get("y", .5)) * H
+        return (cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+    return None
+
+
+def space(doc):
+    """المنطقة الآمنة والتداخل بين العناصر.
+
+    واجهة إنستجرام بتغطّي ٢٢٠px من فوق و٤٢٠px من تحت. كارت نهاية
+    بـ`place:"mid"` قاعه طلع ٣٨٧ — جوه المنطقة المغطّاة، واتكشف
+    بالقياس اليدوي مش بفحص.
+
+    **الحكم على الحافة المعروفة بالظبط بس.** `place:"bottom"`
+    بيحط قاع الصندوق على `y` بالضبط، و`top` بيحط قمّته — دول
+    أرقام مش تقدير. الحافة التانية محتاجة ارتفاع الصندوق، وده
+    بيتقدّر من لف السطور: كابشن `size:400` اتحسب ٨ سطور وارتفاع
+    ٤٢٨٨ وهو بيترندر سطرين. التقدير اللي بيطلع أطول من نص الكادر
+    بيتسيب من غير حكم بدل ما ينبّه غلط.
+    """
+    out = []
+    st, sb = _safe(doc)
+    items = []
+    for tr in doc.get("tracks", []):
+        k = tr.get("kind") or ""
+        if k not in ("text", "sticker"):
+            continue
+        for c in tr.get("clips", []):
+            b = _box(c, k)
+            if not b:
+                continue
+            cid = c.get("id", "?")
+            # ملصق بعرض الكادر = تدريج أو حجاب، المفروض يوصل
+            # للحواف. ده مش محتوى.
+            full = k == "sticker" and (b[2] - b[0]) >= W * 0.95
+            sane = (b[3] - b[1]) <= H * 0.5
+            place = (c.get("place") or "bottom") if k == "text" else None
+            if not full:
+                # الحافة المضبوطة
+                if place == "bottom" and b[3] > H - sb + 1:
+                    out.append(f"{cid}: قاعه {H - b[3]:.0f} من تحت "
+                               f"والحد {sb:.0f} — واجهة إنستجرام "
+                               f"بتغطّيه")
+                elif place == "top" and b[1] < st - 1:
+                    out.append(f"{cid}: قمّته {b[1]:.0f} والحد "
+                               f"{st:.0f} — واجهة إنستجرام بتغطّيه")
+                if sane:                      # الحافة المقدّرة
+                    if place != "top" and b[1] < st - 1:
+                        out.append(f"{cid}: بيطلع فوق المنطقة الآمنة "
+                                   f"(قمّته {b[1]:.0f} والحد {st:.0f})")
+                    if place != "bottom" and b[3] > H - sb + 1:
+                        out.append(f"{cid}: بينزل تحت المنطقة الآمنة "
+                                   f"(قاعه {H - b[3]:.0f} من تحت)")
+            if sane and not full:
+                items.append((tr.get("id") or k, c, b))
+    for i, (ti, ci, bi) in enumerate(items):
+        for tj, cj, bj in items[i + 1:]:
+            if ti == tj:
+                continue           # نفس التراك — `check` بيمسكه
+            s1 = float(ci.get("t", 0))
+            e1 = s1 + float(ci.get("dur") or 0)
+            s2 = float(cj.get("t", 0))
+            e2 = s2 + float(cj.get("dur") or 0)
+            if not (s2 < e1 - 1e-6 and e2 > s1 + 1e-6):
+                continue
+            ox = min(bi[2], bj[2]) - max(bi[0], bj[0])
+            oy = min(bi[3], bj[3]) - max(bi[1], bj[1])
+            if ox > 8 and oy > 8:
+                out.append(
+                    f"{ci.get('id','?')} و{cj.get('id','?')} متداخلين "
+                    f"في نفس الوقت ({ox:.0f}×{oy:.0f}px)")
+    return out
