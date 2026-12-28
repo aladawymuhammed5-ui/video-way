@@ -535,3 +535,18 @@
   width:7px; height:7px; border-radius:50%;
   background:var(--coral); box-shadow:0 0 0 1.5px var(--ink); z-index:3;
 }
+
+/* ===================================== طبقات التدريج */
+.glrow{display:flex; gap:5px; flex-wrap:wrap; align-items:center;
+  margin:0 0 8px}
+.gl{
+  position:relative; padding:5px 11px; border:var(--bd); border-radius:6px;
+  background:var(--cream); color:var(--ink); font:inherit; font-size:12px;
+  font-weight:700; cursor:pointer; line-height:1.3;
+}
+.gl.on{background:var(--accent); color:#FAF7EF; border-color:var(--ink)}
+.gl i{font-style:normal; margin-inline-start:4px; color:var(--accent);
+  font-size:15px; line-height:0; vertical-align:middle}
+.gl.on i{color:#FAF7EF}
+.gl.add{font-size:14px; padding:4px 9px}
+.gl.del{color:#B3261E; margin-inline-start:auto}

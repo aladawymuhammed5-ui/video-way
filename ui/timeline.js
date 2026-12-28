@@ -487,12 +487,12 @@ const MK = {x: 'المكان الأفقي', y: 'المكان الرأسي',
 
 function maskGuide(c) {
   if (!FRAME || !FRAME.contentWindow) return;
-  const m = (VW_GRADE.read(c && c.grade).mask) || null;
+  const m = (c ? gRead(c).mask : null) || null;
   FRAME.contentWindow.postMessage({vw: 'maskguide', mask: m}, '*');
 }
 
 function maskRows(c) {
-  const m = VW_GRADE.read(c.grade).mask;
+  const m = gRead(c).mask;
   if (!m) {
     return `<div class="fxbox"><b>قناع التدريج</b>
       <div class="row"><button type="button" class="go" id="mkAdd">
@@ -533,10 +533,9 @@ function maskRows(c) {
 }
 
 function mkWrite(c, patch) {
-  const gr = VW_GRADE.read(c.grade);
+  const gr = gRead(c);
   gr.mask = Object.assign({}, VW_GRADE.MASK_DEF, gr.mask || {}, patch);
-  const t = VW_GRADE.trim(gr);
-  if (t) c.grade = t; else delete c.grade;
+  gPut(c, gr);
 }
 
 function wireMask(c) {
@@ -546,10 +545,9 @@ function wireMask(c) {
   };
   const del = $('#mkDel');
   if (del) del.onclick = () => {
-    const gr = VW_GRADE.read(c.grade);
+    const gr = gRead(c);
     delete gr.mask;
-    const t = VW_GRADE.trim(gr);
-    if (t) c.grade = t; else delete c.grade;
+    gPut(c, gr);
     inspect(); patchClip(c); maskGuide(c); queueSave();
   };
   $$('#mkKind button').forEach(b => b.onclick = () => {
@@ -577,7 +575,7 @@ const CV_NAME = {luma: 'لوما', r: 'أحمر', g: 'أخضر', b: 'أزرق'};
 const CV_COLOR = {luma: '#1F1E1D', r: '#E04B3C', g: '#2F9E44', b: '#3B7DD8'};
 
 function cvPts(c, ch) {
-  const pts = VW_GRADE.cleanPts(((c.grade || {}).curves || {})[ch]);
+  const pts = VW_GRADE.cleanPts((gRaw(c) || {}).curves ? (gRaw(c).curves || {})[ch] : null);
   return pts.length >= 2 ? pts : [[0, 0], [1, 1]];
 }
 
@@ -634,10 +632,9 @@ function curveRows() {
 
 /* بيكتب نقط القناة في المستند */
 function cvWrite(c, ch, pts) {
-  const gr = VW_GRADE.read(c.grade);
+  const gr = gRead(c);
   gr.curves[ch] = pts;
-  const t = VW_GRADE.trim(gr);
-  if (t) c.grade = t; else delete c.grade;
+  gPut(c, gr);
 }
 
 function wireCurves(c) {
@@ -751,7 +748,7 @@ function whFrom(x, y) {
 }
 
 function wheelRows(c) {
-  const gr = VW_GRADE.read(c.grade);
+  const gr = gRead(c);
   const w = gr.wheels;
   return `<div class="fxbox"><b>عجلات الألوان</b>
     <div class="whs">${WH.map(([k, lab]) => {
@@ -772,13 +769,12 @@ function wireWheels(c) {
     const disc = el.querySelector('.whdisc');
     const dot = el.querySelector('i');
     const set = (o, save) => {
-      const gr = VW_GRADE.read(c.grade);
+      const gr = gRead(c);
       gr.wheels[key] = o;
       const [x, y] = whXY(o);
       dot.style.transform =
         `translate(${(x * WR).toFixed(1)}px,${(y * WR).toFixed(1)}px)`;
-      const t = VW_GRADE.trim(gr);
-      if (t) c.grade = t; else delete c.grade;
+      gPut(c, gr);
       patchClip(c);
       if (save) queueSave();
     };
@@ -809,8 +805,83 @@ function wireWheels(c) {
   });
 }
 
+
+/* ---------------------------------------- طبقات التدريج (النودز)
+   `c.grade` هي الطبقة الأولى و`c.grade.more[]` اللي فوقها. كل
+   طبقة بتشتغل على ناتج اللي تحتها وليها قناعها — تدرّج الخلفية
+   في طبقة والوش في طبقة فوقها.
+
+   اللوحة بتعدّل الطبقة المختارة بس، فكل القراية والكتابة بتعدّي
+   من `gRead`/`gPut` بدل `c.grade` على طول. */
+let GL = 0;                       // الطبقة اللي اللوحة بتعدّلها
+
+function gRaw(c) {
+  if (!GL) return c.grade;
+  return ((c.grade || {}).more || [])[GL - 1];
+}
+
+function gRead(c) { return VW_GRADE.read(gRaw(c)); }  // لا تبدّل
+
+function gPut(c, gr) {
+  const t = VW_GRADE.trim(gr);
+  if (!GL) {
+    // الطبقات الزيادة بتتحفظ مهما كانت الطبقة الأولى
+    const more = (c.grade || {}).more;
+    if (t) { c.grade = t; if (more) c.grade.more = more; }
+    else if (more) c.grade = {more: more};
+    else delete c.grade;
+    return;
+  }
+  const g = c.grade || (c.grade = {});
+  const more = g.more || (g.more = []);
+  more[GL - 1] = t || {};
+}
+
+function gCount(c) { return 1 + (((c.grade || {}).more || []).length); }
+
+function layerRows(c) {
+  const n = gCount(c);
+  let h = '<div class="glrow">';
+  for (let i = 0; i < n; i++) {
+    const has = i === 0 ? !!c.grade : !!(VW_GRADE.trim(
+      VW_GRADE.read(((c.grade || {}).more || [])[i - 1])));
+    h += `<button type="button" class="gl${i === GL ? ' on' : ''}"
+            data-gl="${i}" title="${i ? 'طبقة فوق اللي تحتها' : 'الطبقة الأساسية'}"
+            >${i === 0 ? 'أساسي' : i}${has ? '<i>•</i>' : ''}</button>`;
+  }
+  h += `<button type="button" class="gl add" data-gladd title="طبقة جديدة فوق">＋</button>`;
+  if (GL > 0) h += `<button type="button" class="gl del" data-gldel
+      title="احذف الطبقة دي">✕</button>`;
+  h += '</div>';
+  return h;
+}
+
+function wireLayers(c) {
+  $$('#insp [data-gl]').forEach(el => el.onclick = () => {
+    GL = +el.dataset.gl; inspect();
+  });
+  const a = $('#insp [data-gladd]');
+  if (a) a.onclick = () => {
+    const g = c.grade || (c.grade = {});
+    const more = g.more || (g.more = []);
+    if (more.length >= 6) return toast('ستّ طبقات فوق الأساسية كفاية.');
+    more.push({});
+    GL = more.length;
+    inspect(); queueSave();
+  };
+  const d = $('#insp [data-gldel]');
+  if (d) d.onclick = () => {
+    const more = ((c.grade || {}).more) || [];
+    more.splice(GL - 1, 1);
+    if (!more.length && c.grade) delete c.grade.more;
+    if (c.grade && !Object.keys(c.grade).length) delete c.grade;
+    GL = 0;
+    inspect(); reloadEngine(); queueSave();
+  };
+}
+
 function gradeRows(c) {
-  const gr = VW_GRADE.read(c.grade);
+  const gr = gRead(c);
   const sl = (path, lo, hi, st) => {
     const [sec, k] = path.split('.');
     const v = gr[sec][k];
@@ -818,7 +889,8 @@ function gradeRows(c) {
      <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
             value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
   };
-  return `<div class="fxbox"><b>التصحيح الأساسي</b>
+  return `${layerRows(c)}
+    <div class="fxbox"><b>التصحيح الأساسي</b>
     ${sl('basic.temp',       -0.6, 0.6, 0.01)}
     ${sl('basic.tint',       -0.4, 0.4, 0.01)}
     ${sl('basic.exposure',    0.6, 1.6, 0.01)}
@@ -1132,14 +1204,14 @@ function inspect() {
   }));
   $$('#insp [data-gr]').forEach(el => el.addEventListener('input', () => {
     // أول لمسة بتحوّل الشكل القديم المسطّح لأقسام وتسيبه كده
-    const gr = VW_GRADE.read(c.grade);
+    const gr = gRead(c);
     const [sec, k] = el.dataset.gr.split('.');
     gr[sec][k] = parseFloat(el.value);
     el.nextElementSibling.textContent = (+el.value).toFixed(2);
-    const t = VW_GRADE.trim(gr);
-    if (t) c.grade = t; else delete c.grade;
+    gPut(c, gr);
     patchClip(c); queueSave();
   }));
+  wireLayers(c);
   wireCurves(c);
   wireWheels(c);
   wireMask(c);

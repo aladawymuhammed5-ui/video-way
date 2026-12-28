@@ -141,6 +141,18 @@
       });
     });
 
+    /* الطبقات الزيادة. كل واحدة بتتقري بنفس `read` فبتاخد نفس
+       الشكل الكامل — بس من غير `more` جوّه `more` (طبقة واحدة
+       مستوى واحد؛ التداخل مالوش معنى هنا). */
+    if (Array.isArray(g.more) && g.more.length) {
+      o.more = [];
+      for (var li = 0; li < g.more.length && li < 7; li++) {
+        var L = read(g.more[li]);
+        delete L.more;
+        o.more.push(L);
+      }
+    }
+
     if (g.mask && typeof g.mask === 'object') {
       o.mask = {};
       for (var mk in MASK_DEF) {
@@ -195,6 +207,17 @@
         if (gr.mask[mk] !== MASK_DEF[mk]) m[mk] = gr.mask[mk];
       m.kind = gr.mask.kind;     // النوع بيتحفظ دايمًا
       out.mask = m;
+    }
+    /* الطبقة الفاضية بتتشال. بس الطبقة اللي ليها قناع بتتحفظ حتى
+       لو تدريجها محايد: القناع لوحده مقصود — بتعزل منطقة عشان
+       اللي فوقها يشتغل جوّاها. */
+    if (Array.isArray(gr.more) && gr.more.length) {
+      var ls = [];
+      for (var li = 0; li < gr.more.length; li++) {
+        var t2 = trim(gr.more[li]);
+        if (t2) ls.push(t2);
+      }
+      if (ls.length) out.more = ls;
     }
     return Object.keys(out).length ? out : null;
   }
@@ -332,9 +355,18 @@
      جاما ← نقط الدخول ← منحنى النبرة ← توازن اللون ← تشبّع ← نقط الإخراج.
      الجاما الأول وإلا بتزحزح الأطراف، ونقط الإخراج آخر حاجة عشان
      اللوك ما يتمسحش. ملف قديم بيطلّع نفس البدائل بالظبط. */
-  function svg(gr, W, H) {
+  function svgOne(gr, W, H, base, outName) {
     var b = gr.basic, o = gr.out, s = '';
-    if (!gr.on || b.on === false) return '';
+    if (!gr.on || b.on === false) {
+      // الطبقة المقفولة لازم تمرّر اللي قبلها، مش ترجّع فاضي —
+      // وإلا الطبقة اللي بعدها بتبدأ من اللقطة الخام
+      return (base && outName)
+        ? '<feOffset dx="0" dy="0" in="' + base + '" result="' + outName + '"/>'
+        : '';
+    }
+    // أول بدائل الطبقة لازم تاخد ناتج اللي قبلها صراحة: البديل
+    // اللي من غير `in` بياخد السورس لو هو الأول في الفلتر
+    if (base) s += '<feOffset dx="0" dy="0" in="' + base + '"/>';
 
     if (b.gamma !== 1)
       s += fn3('gamma', 'amplitude="1" exponent="' + (1 / b.gamma).toFixed(4) +
@@ -383,14 +415,16 @@
     var cv = gr.curves;
     if (cv && cv.on !== false) {
       var N = 65, j;
-      var base = isIdentity(cleanPts(cv.luma))
+      // الاسم مش `base`: `var` نطاقها الدالة كلها، فكانت بتغطّي
+      // باراميتر الطبقة وبتخلّي القناع يركّب على اللقطة الخام
+      var lumaT = isIdentity(cleanPts(cv.luma))
         ? null : curveTable(cv.luma, N);
       var tv = {}, any = false;
       ['r', 'g', 'b'].forEach(function (ch) {
         var own = isIdentity(cleanPts(cv[ch])) ? null : cleanPts(cv[ch]);
-        if (!base && !own) return;
+        if (!lumaT && !own) return;
         var xs = [];
-        for (j = 0; j < N; j++) xs.push(base ? base[j] : j / (N - 1));
+        for (j = 0; j < N; j++) xs.push(lumaT ? lumaT[j] : j / (N - 1));
         tv[ch] = own ? curveAt(own, xs) : xs;
         any = true;
       });
@@ -435,8 +469,26 @@
         '<feFuncA type="table" tableValues="' + tv + '"/>' +
         '</feComponentTransfer>' +
         '<feComposite in="G" in2="MC" operator="in" result="IN"/>' +
-        '<feComposite in="IN" in2="SourceGraphic" operator="over"/>';
+        '<feComposite in="IN" in2="' + (base || 'SourceGraphic') +
+        '" operator="over"/>';
     }
+    if (outName) s += '<feOffset dx="0" dy="0" result="' + outName + '"/>';
+    return s;
+  }
+
+  /* الطبقات: `grade` نفسها هي الطبقة الأولى، و`grade.more[]` اللي
+     فوقها. كل طبقة بتشتغل على **ناتج** اللي تحتها، وليها قناعها
+     — يعني تدرّج الخلفية في طبقة والوش في طبقة فوقها.
+
+     الشكل ده بيخلّي كل ملف قديم زي ما هو بالحرف: من غير `more`
+     الناتج هو نفس الناتج القديم بالظبط. */
+  function svg(gr, W, H) {
+    var more = gr.more || [];
+    if (!more.length) return svgOne(gr, W, H, null, null);
+    var s = svgOne(gr, W, H, null, 'L0'), i;
+    for (i = 0; i < more.length; i++)
+      s += svgOne(more[i], W, H, 'L' + i,
+                  i === more.length - 1 ? null : 'L' + (i + 1));
     return s;
   }
 
