@@ -2897,4 +2897,152 @@ function scWire() {
 }
 scWire();
 
+/* ========================================= معرض اللقطات
+
+   لقطة = فريم من محرّك الرندر + **تدريج الكليب اللي عنده**.
+   بتقارن بيها، وبتطبّق تدريجها على أي لقطة تانية. */
+let ST = [], ST_ON = null;
+
+async function stOpen() {
+  if (!DOC) return toast('افتح مونتاج الأول.');
+  $('#stillOv').hidden = false;
+  $('#stCmp').hidden = true;
+  await stLoad();
+}
+
+async function stLoad() {
+  const r = await api('/api/stills?name=' + encodeURIComponent(DOC.name));
+  ST = r.stills || [];
+  stDraw();
+}
+
+function stDraw() {
+  const box = $('#stList');
+  if (!ST.length) {
+    box.innerHTML = `<p class="note">مفيش لقطات محفوظة. حطّ المؤشر
+      على الشكل اللي عاجبك واضغط «احفظ الفريم ده».</p>`;
+    return;
+  }
+  box.innerHTML = ST.map(s => `<div class="stcard${
+      ST_ON === s.id ? ' on' : ''}" data-st="${s.id}">
+    <img src="${s.url}" title="اضغط للمقارنة">
+    <div class="stm"><b>${(+s.t).toFixed(2)}ث</b>
+      <button type="button" data-stdel="${s.id}" title="احذف">✕</button></div>
+    <div class="stg">${s.grade ? 'معاها تدريج' : 'من غير تدريج'}</div>
+  </div>`).join('');
+  $$('#stList img').forEach(el => el.onclick =
+    () => stCompare(el.closest('.stcard').dataset.st));
+  $$('#stList [data-stdel]').forEach(el => el.onclick = async () => {
+    await api('/api/still/del', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: DOC.name, id: el.dataset.stdel})});
+    if (ST_ON === el.dataset.stdel) { ST_ON = null; $('#stCmp').hidden = true; }
+    await stLoad();
+  });
+}
+
+async function stGrab() {
+  const b = $('#stGrab');
+  b.disabled = true; b.textContent = 'بياخد…';
+  try {
+    const h = SELC && findClip(SELC);
+    await api('/api/still', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: DOC.name, t: T,
+        clip: h ? h.c.id : '', grade: h ? (h.c.grade || null) : null})});
+    await stLoad();
+    toast('اتحفظت');
+  } catch (e) { /* api بيعمل toast */ }
+  b.disabled = false; b.textContent = 'احفظ الفريم ده';
+}
+
+/* المقارنة: اللقطة المحفوظة جنب الفريم اللي المؤشر عليه دلوقتي،
+   وتحتيهم فرق الأرقام — مش بالعين. */
+async function stCompare(id) {
+  const s = ST.find(x => x.id === id);
+  if (!s) return;
+  ST_ON = id; stDraw();
+  const box = $('#stCmp');
+  box.hidden = false;
+  box.innerHTML = `<p class="note">بياخد الفريم الحالي…</p>`;
+  let now;
+  try {
+    now = await api(`/api/frame?name=${encodeURIComponent(DOC.name)}&t=${T}`);
+  } catch (e) { box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="stpair">
+      <figure><figcaption>اللقطة المحفوظة · ${(+s.t).toFixed(2)}ث</figcaption>
+        <img id="stA" src="${s.url}"></figure>
+      <figure><figcaption>اللي المؤشر عليه · ${tc(T)}</figcaption>
+        <img id="stB" src="${now.url}"></figure>
+    </div>
+    <table class="stdiff" id="stD"></table>
+    <div class="row" style="margin-top:12px">
+      <button type="button" class="go" id="stApply"${
+        s.grade ? '' : ' disabled'}>طبّق تدريجها على اللقطة المختارة</button>
+      <span class="hint">${s.grade ? '' : 'اللقطة دي اتحفظت من غير تدريج'}</span>
+    </div>`;
+  stDiff();
+  $('#stApply').onclick = () => stApply(s);
+}
+
+function stStat(img) {
+  const W = 128, Hh = 112;
+  const cv = document.createElement('canvas');
+  cv.width = W; cv.height = Hh;
+  const c = cv.getContext('2d', {willReadFrequently: true});
+  c.drawImage(img, 0, 0, W, Hh);
+  const px = c.getImageData(0, 0, W, Hh).data, n = W * Hh;
+  const m = [0, 0, 0];
+  let lum = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    m[0] += px[i]; m[1] += px[i + 1]; m[2] += px[i + 2];
+    lum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  }
+  return {r: m[0] / n, g: m[1] / n, b: m[2] / n, lum: lum / n};
+}
+
+function stDiff() {
+  const a = $('#stA'), b = $('#stB');
+  // الصورتين لازم يكونوا محمّلين قبل القراية، وإلا الأرقام صفر
+  const go = () => {
+    if (!a.complete || !b.complete) return;
+    const A = stStat(a), B = stStat(b);
+    const row = (lab, x, y) => {
+      const d = y - x;
+      return `<tr><th>${lab}</th><td>${x.toFixed(1)}</td>
+        <td>${y.toFixed(1)}</td>
+        <td>${d > 0 ? '+' : ''}${d.toFixed(1)}</td></tr>`;
+    };
+    $('#stD').innerHTML =
+      `<tr><th></th><th>المحفوظة</th><th>الحالية</th><th>الفرق</th></tr>`
+      + row('السطوع', A.lum, B.lum) + row('أحمر', A.r, B.r)
+      + row('أخضر', A.g, B.g) + row('أزرق', A.b, B.b)
+      + row('الدفا (أحمر−أزرق)', A.r - A.b, B.r - B.b);
+  };
+  a.complete && b.complete ? go() : (a.onload = b.onload = go);
+}
+
+function stApply(s) {
+  const h = SELC && findClip(SELC);
+  if (!h) return toast('اختار لقطة في التايم لاين الأول.');
+  if (h.tr.kind !== 'video') return toast('التدريج للقطات الفيديو بس.');
+  if (!s.grade) return;
+  h.c.grade = JSON.parse(JSON.stringify(s.grade));
+  reloadEngine(); queueSave();
+  toast(`التدريج اتطبّق على ${h.c.id}`);
+}
+
+function stWire() {
+  const b = $('#stillOv');
+  if (!b) return;
+  $('#stillBtn').onclick = stOpen;
+  $('#stClose').onclick = () => { b.hidden = true; };
+  $('#stGrab').onclick = stGrab;
+  b.addEventListener('pointerdown', e => { if (e.target === b) b.hidden = true; });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !b.hidden) b.hidden = true;
+  });
+}
+stWire();
+
 })();

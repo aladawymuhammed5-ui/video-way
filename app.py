@@ -468,6 +468,39 @@ def named_files():
 REVIEW = HERE / "_review"
 
 
+def _stills_index(name):
+    return REVIEW / name / "stills" / "index.json"
+
+
+def stills_read(name):
+    p = _stills_index(name)
+    if not p.exists():
+        return []
+    try:
+        rows = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return []
+    # الصورة ممكن تكون اتمسحت من برّه — اللقطة من غير صورتها
+    # بتوقّع المعرض من غير أي رسالة
+    out = []
+    for r in rows if isinstance(rows, list) else []:
+        f = REVIEW / name / "stills" / (str(r.get("id")) + ".jpg")
+        if f.exists():
+            out.append(r)
+    return out
+
+
+def stills_write(name, rows):
+    p = _stills_index(name)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    # ملف مؤقت وبعدين استبدال: الفتح بـ"w" بيفضّي الملف قبل أي
+    # استثناء، فلو الكتابة وقعت المعرض كله بيروح
+    t = p.with_suffix(".json.tmp")
+    with io.open(t, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(rows, ensure_ascii=False, indent=2) + "\n")
+    t.replace(p)
+
+
 def review_board(path, step=1.5):
     """يقطّع الريل فريمات ويرجّعها بتوقيتها. الفريمات بتتخزّن،
     فالفتحة التانية فورية."""
@@ -1137,6 +1170,12 @@ class H(BaseHTTPRequestHandler):
                     {"t": round(tt, 2), "name": nm,
                      "url": "/file?p=" + urllib.parse.quote(str(jpg))})
 
+            if p == "/api/stills":
+                nm = (q.get("name") or [""])[0]
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                return self.send_json({"stills": stills_read(nm)})
+
             if p == "/api/frame":
                 # فريم من محرّك الرندر — للسكوب. بياخد ~٣ث فمش
                 # بيتنادى مع كل سحبة، بزرار بس.
@@ -1409,6 +1448,43 @@ class H(BaseHTTPRequestHandler):
                     "dur": float(data.get("dur") or 0) or None,
                     "feather": float(data.get("feather") or 3),
                     "box": box})})
+
+            if u.path == "/api/still":
+                nm = str(data.get("name") or "")
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                tt = float(data.get("t") or 0)
+                d = REVIEW / nm / "stills"
+                d.mkdir(parents=True, exist_ok=True)
+                sid = "s%08.3f" % tt
+                jpg = d / (sid + ".jpg")
+                try:
+                    edit_mod().frame_at(nm, tt, jpg)
+                except SystemExit as e:
+                    return self.send_json({"error": str(e)}, 400)
+                rows = [r for r in stills_read(nm) if r.get("id") != sid]
+                rows.append({"id": sid, "t": round(tt, 3),
+                             "clip": data.get("clip") or "",
+                             "note": data.get("note") or "",
+                             "grade": data.get("grade") or None,
+                             "url": "/file?p=" + urllib.parse.quote(str(jpg))})
+                rows.sort(key=lambda r: r.get("t") or 0)
+                stills_write(nm, rows)
+                return self.send_json({"stills": rows})
+
+            if u.path == "/api/still/del":
+                nm = str(data.get("name") or "")
+                sid = str(data.get("id") or "")
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                rows = [r for r in stills_read(nm) if r.get("id") != sid]
+                stills_write(nm, rows)
+                f = REVIEW / nm / "stills" / (sid + ".jpg")
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+                return self.send_json({"stills": rows})
 
             if u.path == "/api/space":
                 S = space_mod()

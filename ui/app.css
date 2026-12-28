@@ -474,6 +474,33 @@ textarea{
 }
 .flowlayer b{font-weight:800}
 
+/* ============================================== اللقطات */
+#stillOv{position:fixed; inset:0; z-index:8500; background:#1F1E1DCC;
+  display:flex; align-items:center; justify-content:center; padding:20px}
+#stillOv[hidden]{display:none}
+#stillOv>.panel{background:var(--cream); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh-lg); padding:16px; max-width:1060px; width:100%;
+  max-height:94vh; overflow:auto}
+.stgrid{display:flex; flex-wrap:wrap; gap:12px; margin-top:12px}
+.stcard{width:132px; border:var(--bd); border-radius:8px; overflow:hidden;
+  background:var(--clay); box-shadow:var(--sh)}
+.stcard.on{border-color:var(--coral); box-shadow:-3px 3px 0 var(--coral)}
+.stcard img{width:100%; display:block; cursor:pointer}
+.stcard .stm{padding:5px 7px; font-size:11px; display:flex; gap:5px;
+  align-items:center}
+.stcard .stm b{opacity:.65; font-weight:700}
+.stcard .stm button{margin-inline-start:auto; border:0; background:none;
+  cursor:pointer; font:inherit; color:#B3261E; padding:0 2px}
+.stcard .stg{font-size:10.5px; opacity:.6; padding:0 7px 6px}
+#stCmp{margin-top:16px; border-top:var(--bd); padding-top:14px}
+.stpair{display:flex; gap:12px; align-items:flex-start}
+.stpair figure{flex:1; margin:0; min-width:0}
+.stpair figcaption{font-size:12px; font-weight:800; margin-bottom:5px}
+.stpair img{width:100%; border:var(--bd); border-radius:6px; display:block}
+.stdiff{width:100%; border-collapse:collapse; margin-top:12px; font-size:13px}
+.stdiff th,.stdiff td{border:var(--bd); padding:6px 9px; text-align:center}
+.stdiff th{background:var(--clay); font-weight:800}
+
 /* ============================================== السكوب */
 #scopeOv{position:fixed; inset:0; z-index:8500; background:#1F1E1DCC;
   display:flex; align-items:center; justify-content:center; padding:20px}

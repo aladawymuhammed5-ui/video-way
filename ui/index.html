@@ -419,6 +419,8 @@
             title="كل فريمات الريل بالثواني">▦ البورد</button>
     <button type="button" class="mini" id="scopeBtn"
             title="يقيس الفريم من محرّك الرندر — مش من المعاينة">📊 السكوب</button>
+    <button type="button" class="mini" id="stillBtn"
+            title="فريمات محفوظة بتدريجها — للمقارنة">🖼 اللقطات</button>
     <button type="button" class="mini" id="zoomOut">−</button>
     <button type="button" class="mini" id="zoomIn">+</button>
     <label style="font-size:13px;color:var(--dim)">
@@ -500,6 +502,23 @@
     <div id="flowList"></div>
   </div>
 </main>
+
+<!-- ================================================= اللقطات -->
+<div id="stillOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">اللقطات</h2>
+      <span class="grow"></span>
+      <button type="button" class="go" id="stGrab">احفظ الفريم ده</button>
+      <button type="button" class="mini" id="stClose">اقفل</button>
+    </div>
+    <p class="note">بتحفظ الفريم <b>وتدريجه معاه</b>. بعد كده تقارن
+      أي لقطة بيه، أو تطبّق تدريجه عليها — عشان الريل كله يطلع
+      بنفس اللوك.</p>
+    <div id="stList" class="stgrid"></div>
+    <div id="stCmp" hidden></div>
+  </div>
+</div>
 
 <!-- ================================================= السكوب -->
 <div id="scopeOv" hidden>
