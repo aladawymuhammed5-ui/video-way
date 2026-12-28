@@ -912,10 +912,11 @@ function inspect() {
     h += gradeRows(c);
     h += fxRows(c);
   } else if (tr.kind === 'sticker') {
-    h += row(c.src ? 'الملف' : 'الإيموچي', c.src
+    h += coSection(c);
+    if (!c.callout) h += row(c.src ? 'الملف' : 'الإيموچي', c.src
       ? `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`
       : `<input data-k="emoji" value="${(c.emoji||'').replace(/"/g,'&quot;')}">`);
-    h += row('المقاس',   num('size', c.size ?? 220, '4'));
+    h += row('المقاس',   num('size', c.size ?? (c.callout ? 320 : 220), '4'));
     h += row('يمين/شمال', num('x', c.x ?? 0.5, '0.01'));
     h += row('فوق/تحت',  num('y', c.y ?? 0.5, '0.01'));
     h += row('الدوران',  num('rot', c.rot ?? 0, '1'));
@@ -951,6 +952,7 @@ function inspect() {
   box.innerHTML = h + KEYS;
 
   if (tr.kind === 'text') wireBg(c);
+  if (tr.kind === 'sticker') wireCo(c);
   const tb = $('#trackC');
   if (tb) tb.onclick = async () => {
     tb.disabled = true;
@@ -1000,7 +1002,7 @@ function inspect() {
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
     // فوقها مرة واحدة وقت التحميل، مش كل فريم
     if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans',
-         'torn', 'under']
+         'torn', 'under', 'callout']
         .includes(k)) reloadEngine();
     else patchClip(c);
     // الكشف ليه صف «نعومة الحافة» والباقي لأ — لازم نعيد بناء
@@ -2442,6 +2444,62 @@ window.initTimeline = function () {
         بيقيس القراية الفعلية قبل الرندر.</div>
       ${cur < 0 ? '<div class="hint">الشكل الحالي مخصّص بالإيد.</div>' : ''}
     </div>`;
+  }
+
+  /* ----------------------------------------- الإشارة المرسومة
+
+     أشكال الرسم كانت موجودة في المحرّك من زمان بس **على كليب النص
+     بس** (`draw`)، ومحدش كان يعرف بيها لأنها مش في الواجهة ولا في
+     أي مستند. دلوقتي بقت ملصق مستقل ينفع يأشّر على أي حتة في
+     الكادر — وليها لوحة. */
+  const CO_KINDS = [
+    ['مفيش',   null],
+    ['سهم',    'arrow'],
+    ['دايرة',  'circle'],
+    ['خط',     'underline'],
+    ['قوس',    'bracket'],
+  ];
+
+  function coSection(c) {
+    const cur = c.callout ? (c.callout.kind || 'arrow') : null;
+    const chips = CO_KINDS.map(([name, k], i) =>
+      `<button type="button" class="bgchip${k === cur ? ' on' : ''}"
+         data-co="${i}" title="${name}">
+         <span class="coprev co-${k || 'off'}"></span>
+         <span class="bglab">${name}</span></button>`).join('');
+    const co = c.callout || {};
+    const more = c.callout ? `
+      <div class="row"><label>اللون</label>
+        <input type="color" data-cok="color" value="${co.color || '#F6230F'}"></div>
+      <div class="row"><label>السُمك</label>
+        <input type="number" data-cok="w" step="1" value="${co.w ?? 12}"></div>
+      <div class="row"><label>زمن الرسم</label>
+        <input type="number" data-cok="drawIn" step="0.05"
+               value="${co.drawIn ?? 0.33}"></div>` : '';
+    return `<div class="bgsec">
+      <div class="bghead">إشارة مرسومة</div>
+      <div class="bggrid">${chips}</div>
+      ${more}
+      <div class="hint">بتترسم مع الوقت زي القلم. مقيسة من ريفرنس:
+        الرسم ٠.٣٣ث والإشارة كلها بتعيش ٠.٥٠ث — سيبها أطول من كده
+        وهي بتبقى زحمة. كل إشارة تراك لوحدها.</div>
+    </div>`;
+  }
+
+  function wireCo(c) {
+    $$('#insp [data-co]').forEach(el => el.addEventListener('click', () => {
+      const k = CO_KINDS[+el.dataset.co][1];
+      if (!k) delete c.callout;
+      else c.callout = Object.assign(
+        {color: '#F6230F', w: 12, drawIn: 0.33}, c.callout || {}, {kind: k});
+      reloadEngine(); inspect(); queueSave();
+    }));
+    $$('#insp [data-cok]').forEach(el => el.addEventListener('input', () => {
+      if (!c.callout) return;
+      const k = el.dataset.cok;
+      c.callout[k] = k === 'color' ? el.value : (+el.value || 0);
+      reloadEngine(); queueSave();
+    }));
   }
 
   /* بتتنادى من `inspect()` بعد ما اللوحة تتبني */

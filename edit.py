@@ -120,7 +120,7 @@ def resolve_media(src):
 
 # ------------------------------------------------------------ الفحص
 # عناصر الواجهة اللي الملصق ممكن يرسمها بنفسه — `README-TIMELINE.md`
-UI_PARTS = ("chip", "note", "ring", "list", "vs", "bar")
+UI_PARTS = ("chip", "note", "ring", "list", "vs", "bar", "callout")
 
 
 def check(doc):
