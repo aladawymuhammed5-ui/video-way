@@ -417,6 +417,8 @@
             title="نقّي الصوت من الضوضاء وارفعه لمستوى قياسي">🔊 الصوت</button>
     <button type="button" class="mini" id="toolBoard"
             title="كل فريمات الريل بالثواني">▦ البورد</button>
+    <button type="button" class="mini" id="scopeBtn"
+            title="يقيس الفريم من محرّك الرندر — مش من المعاينة">📊 السكوب</button>
     <button type="button" class="mini" id="zoomOut">−</button>
     <button type="button" class="mini" id="zoomIn">+</button>
     <label style="font-size:13px;color:var(--dim)">
@@ -498,6 +500,34 @@
     <div id="flowList"></div>
   </div>
 </main>
+
+<!-- ================================================= السكوب -->
+<div id="scopeOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">السكوب</h2>
+      <span class="tc" id="scT">00:00.00</span>
+      <span class="grow"></span>
+      <button type="button" class="go" id="scGo">قيس الفريم ده</button>
+      <button type="button" class="mini" id="scClose">اقفل</button>
+    </div>
+    <p class="note">الفريم بيتاخد من <b>محرّك الرندر</b> مش من
+      المعاينة — المعاينة كروم تاني بإعدادات تانية، وفيه ملفات
+      بتبان فيها وبتترندر سودا. بياخد ٣ ثواني.</p>
+    <div id="scBody" hidden>
+      <div class="scwrap">
+        <div class="scshot"><img id="scImg" alt=""></div>
+        <div class="scpanes">
+          <div class="scpane"><b>RGB Parade</b>
+            <canvas id="scPar" width="512" height="190"></canvas></div>
+          <div class="scpane"><b>هيستوجرام</b>
+            <canvas id="scHis" width="512" height="130"></canvas></div>
+        </div>
+      </div>
+      <table id="scNum" class="scnum"></table>
+    </div>
+  </div>
+</div>
 
 <!-- ================================================= المساحة -->
 <!-- الشاشة لازم تكون <main id="v-..."> واسمها متكتب في قايمة

@@ -355,6 +355,43 @@ def render(name, out=None, fps=None, quiet=False):
     return out
 
 
+def frame_at(name, t, out=None):
+    """فريم واحد من **محرّك الرندر** نفسه — مش من المعاينة.
+
+    المعاينة في الواجهة كروم تاني بإعدادات تانية: ملف HEVC بيبان
+    فيها وبيترندر أسود. فأي قياس لازم يتاخد من هنا.
+
+    `proxy=False`: البروكسي بيفيد لما تسحب فريم ورا فريم، وعمل
+    نسخة كاملة عشان صورة واحدة ضياع ١٢ ثانية.
+    """
+    doc = load(name)
+    bad = check(doc)
+    if bad:
+        raise SystemExit("المستند فيه مشاكل: " + bad[0])
+    out = pathlib.Path(out) if out else (
+        HERE / "_work" / f"edit_{name}" / "peek.jpg")
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    from playwright.sync_api import sync_playwright
+    engine = (HERE / "ui" / "engine.html").resolve().as_uri()
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        pg = br.new_page(viewport={"width": doc["w"], "height": doc["h"]},
+                         device_scale_factor=1)
+        pg.goto(engine)
+        pg.wait_for_function("window.VW && window.VW.ready === true",
+                             timeout=20000)
+        pg.evaluate("doc => window.VW.load(doc)", _absolutise(doc))
+        pg.wait_for_timeout(400)
+        pg.evaluate("t => window.VW.render(t)", float(t))
+        pg.screenshot(path=str(out), type="jpeg", quality=95)
+        br.close()
+    # ffmpeg بيعمل ملف صفر بايت وقت الفشل — نفس الحكاية هنا
+    if not (out.exists() and out.stat().st_size > 1000):
+        raise SystemExit("ما قدرناش نطلّع الفريم")
+    return out
+
+
 VID_EXT = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".mpg"}
 PROXY = HERE / "_work" / "proxy"
 

@@ -474,6 +474,26 @@ textarea{
 }
 .flowlayer b{font-weight:800}
 
+/* ============================================== السكوب */
+#scopeOv{position:fixed; inset:0; z-index:8500; background:#1F1E1DCC;
+  display:flex; align-items:center; justify-content:center; padding:20px}
+#scopeOv[hidden]{display:none}
+#scopeOv>.panel{background:var(--cream); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh-lg); padding:16px; max-width:1180px; width:100%;
+  max-height:94vh; overflow:auto}
+.scwrap{display:flex; gap:14px; align-items:flex-start; margin-top:10px}
+.scshot{flex:0 0 190px; border:var(--bd); border-radius:6px; overflow:hidden;
+  background:var(--clay)}
+.scshot img{width:100%; display:block}
+.scpanes{flex:1; min-width:0; display:flex; flex-direction:column; gap:12px}
+.scpane b{display:block; font-size:12px; opacity:.65; margin-bottom:5px}
+.scpane canvas{width:100%; height:auto; display:block; border:var(--bd);
+  border-radius:6px; background:#141312}
+.scnum{width:100%; border-collapse:collapse; margin-top:14px; font-size:13px}
+.scnum th,.scnum td{border:var(--bd); padding:6px 9px; text-align:center}
+.scnum th{background:var(--clay); font-weight:800}
+.scnum td.warn{background:#FFF3CD; font-weight:700}
+
 /* ============================================== المساحة */
 .sprow{display:flex;align-items:center;gap:10px;margin:8px 0}
 .sprow>label{min-width:68px;font-weight:700}

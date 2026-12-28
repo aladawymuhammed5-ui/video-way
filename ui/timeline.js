@@ -2657,4 +2657,152 @@ function bindMenu() {
 }
 bindMenu();
 
+/* ========================================= السكوب
+
+   بيقيس الفريم من **محرّك الرندر** مش من المعاينة: المعاينة كروم
+   تاني بإعدادات تانية — ملف HEVC بيبان فيها وبيترندر أسود، وده
+   اتكشف مرة بعد رندر كامل.
+
+   جوه الـIIFE: محتاج `T` و`DOC`. */
+const SC_W = 168, SC_H = 150;      // عيّنة لكل قناة في الباريد
+
+function scOpen() {
+  if (!DOC) return toast('افتح مونتاج الأول.');
+  $('#scopeOv').hidden = false;
+  $('#scT').textContent = tc(T);
+  scRun();
+}
+
+async function scRun() {
+  const b = $('#scGo');
+  b.disabled = true; b.textContent = 'بيقيس…';
+  try {
+    const r = await api(`/api/frame?name=${encodeURIComponent(DOC.name)}&t=${T}`);
+    await scDraw(r.url);
+    $('#scBody').hidden = false;
+  } catch (e) { /* api بيعمل toast بالخطأ */ }
+  b.disabled = false; b.textContent = 'قيس الفريم ده';
+}
+
+function scDraw(url) {
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      $('#scImg').src = url;
+      const off = document.createElement('canvas');
+      off.width = SC_W; off.height = SC_H;
+      const o = off.getContext('2d', {willReadFrequently: true});
+      o.drawImage(im, 0, 0, SC_W, SC_H);
+      const px = o.getImageData(0, 0, SC_W, SC_H).data;
+      scParade(px); scHist(px); scNums(px);
+      res();
+    };
+    im.onerror = () => res();
+    im.src = url;
+  });
+}
+
+function scParade(px) {
+  const cv = $('#scPar'), c = cv.getContext('2d');
+  const W = cv.width, Hh = cv.height, gap = 6;
+  const pw = (W - gap * 2) / 3;
+  c.fillStyle = '#141312'; c.fillRect(0, 0, W, Hh);
+  // خطوط ٠ · ٢٥ · ٥٠ · ٧٥ · ١٠٠٪
+  c.strokeStyle = '#FFFFFF1A'; c.lineWidth = 1;
+  for (let k = 0; k <= 4; k++) {
+    const y = Math.round(Hh - k / 4 * (Hh - 1)) + 0.5;
+    c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+  }
+  const cols = ['#FF4D4D', '#49E06B', '#4DA6FF'];
+  for (let ch = 0; ch < 3; ch++) {
+    const x0 = ch * (pw + gap);
+    c.fillStyle = cols[ch];
+    c.globalAlpha = 0.09;
+    for (let y = 0; y < SC_H; y++) {
+      for (let x = 0; x < SC_W; x++) {
+        const v = px[(y * SC_W + x) * 4 + ch] / 255;
+        c.fillRect(x0 + x / SC_W * pw, (1 - v) * (Hh - 2) + 1, 1.3, 1.3);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+}
+
+function scHist(px) {
+  const cv = $('#scHis'), c = cv.getContext('2d');
+  const W = cv.width, Hh = cv.height;
+  c.fillStyle = '#141312'; c.fillRect(0, 0, W, Hh);
+  const h = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+  for (let i = 0; i < px.length; i += 4)
+    for (let ch = 0; ch < 3; ch++) h[ch][px[i + ch]]++;
+  // القمة بتتاخد من غير الطرفين: لقطة فيها سما بيضا كبيرة قمّتها
+  // عند ٢٥٥ فبتسطّح كل اللي تحتها
+  let peak = 1;
+  for (let ch = 0; ch < 3; ch++)
+    for (let v = 1; v < 255; v++) peak = Math.max(peak, h[ch][v]);
+  const cols = ['#FF4D4D', '#49E06B', '#4DA6FF'];
+  c.globalCompositeOperation = 'lighter';
+  for (let ch = 0; ch < 3; ch++) {
+    c.fillStyle = cols[ch]; c.globalAlpha = 0.55;
+    for (let v = 0; v < 256; v++) {
+      const y = Math.min(1, h[ch][v] / peak) * (Hh - 2);
+      c.fillRect(v / 256 * W, Hh - y, W / 256 + 0.6, y);
+    }
+  }
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+}
+
+function scNums(px) {
+  const n = px.length / 4;
+  const st = [0, 1, 2].map(ch => {
+    let lo = 255, hi = 0, sum = 0, clip = 0, crush = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const v = px[i + ch];
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+      sum += v;
+      if (v >= 254) clip++;
+      if (v <= 1) crush++;
+    }
+    return {lo, hi, mean: sum / n, clip: clip / n * 100, crush: crush / n * 100};
+  });
+  let lsum = 0;
+  for (let i = 0; i < px.length; i += 4)
+    lsum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+  const nm = ['أحمر', 'أخضر', 'أزرق'];
+  const f = v => v.toFixed(1);
+  let h = `<tr><th>القناة</th><th>أقل</th><th>أعلى</th><th>المتوسط</th>
+    <th>محروق ٪</th><th>مسدود ٪</th></tr>`;
+  for (let ch = 0; ch < 3; ch++) {
+    const s = st[ch];
+    h += `<tr><th>${nm[ch]}</th><td>${s.lo}</td><td>${s.hi}</td>
+      <td>${f(s.mean)}</td>
+      <td class="${s.clip > 1 ? 'warn' : ''}">${f(s.clip)}</td>
+      <td class="${s.crush > 1 ? 'warn' : ''}">${f(s.crush)}</td></tr>`;
+  }
+  // الميل: فرق المتوسطات. ريل مصري مقيس أسوده مرفوع ودافي، وريل
+  // تيك توك أسوده صفر ومايل أخضر — الاتنين شغّالين، فده وصف مش حكم
+  const warm = st[0].mean - st[2].mean, grn = st[1].mean - (st[0].mean + st[2].mean) / 2;
+  h += `<tr><th>السطوع</th><td colspan="5">متوسط اللوما
+    <b>${f(lsum / n)}</b> · الدفا (أحمر−أزرق) <b>${f(warm)}</b>
+    · الميل الأخضر <b>${f(grn)}</b></td></tr>`;
+  $('#scNum').innerHTML = h;
+}
+
+function scWire() {
+  const b = $('#scopeOv');
+  if (!b) return;
+  $('#scopeBtn').onclick = scOpen;
+  $('#scClose').onclick = () => { b.hidden = true; };
+  $('#scGo').onclick = () => {
+    $('#scT').textContent = tc(T);
+    scRun();
+  };
+  b.addEventListener('pointerdown', e => { if (e.target === b) b.hidden = true; });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !b.hidden) b.hidden = true;
+  });
+}
+scWire();
+
 })();

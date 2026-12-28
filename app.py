@@ -1137,6 +1137,28 @@ class H(BaseHTTPRequestHandler):
                     {"t": round(tt, 2), "name": nm,
                      "url": "/file?p=" + urllib.parse.quote(str(jpg))})
 
+            if p == "/api/frame":
+                # فريم من محرّك الرندر — للسكوب. بياخد ~٣ث فمش
+                # بيتنادى مع كل سحبة، بزرار بس.
+                nm = (q.get("name") or [""])[0]
+                tt = float((q.get("t") or ["0"])[0])
+                if not nm or "/" in nm or "\\" in nm:
+                    return self.send_json({"error": "اسم مش سليم"}, 400)
+                # `_review` من `SERVE_ROOTS` — `_work` لأ، فالصورة
+                # كانت بترجع ٤٠٣ والسكوب يفضل فاضي من غير أي رسالة
+                d = REVIEW / nm
+                d.mkdir(parents=True, exist_ok=True)
+                jpg = d / ("scope-%08.3f.jpg" % tt)
+                try:
+                    edit_mod().frame_at(nm, tt, jpg)
+                except SystemExit as e:
+                    return self.send_json({"error": str(e)}, 400)
+                except Exception as e:
+                    return self.send_json({"error": f"{type(e).__name__}"}, 500)
+                return self.send_json(
+                    {"t": round(tt, 3), "name": nm,
+                     "url": "/file?p=" + urllib.parse.quote(str(jpg))})
+
             if p == "/api/board":
                 src = (q.get("p") or [""])[0]
                 if not src:
