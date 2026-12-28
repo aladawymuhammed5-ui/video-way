@@ -24,6 +24,16 @@
       blackPoint: 0, whitePoint: 1, // مطلق — ده اللي match.py بيكتبه
       sat: 1
     },
+    /* عجلات الألوان: تلوّن كل نطاق لوحده. `temp` العامة بتلوّن
+       الكادر كله، ودي بتخلّي الظلال زرقا والهايلايتس دافية في
+       نفس اللقطة. كل قيمة −١..١. */
+    wheels: {
+      on: true,
+      lift:   { r: 0, g: 0, b: 0 },   // الظلال
+      gamma:  { r: 0, g: 0, b: 0 },   // النص
+      gain:   { r: 0, g: 0, b: 0 },   // الهايلايتس
+      offset: { r: 0, g: 0, b: 0 }    // الكادر كله
+    },
     curves: { on: true },        // حقولها مصفوفات — CURVES تحت
     out: { black: 0, white: 1 }  // نقط الإخراج — إحساس الفيلم
   };
@@ -56,7 +66,41 @@
     outBlack: ['out', 'black'], outWhite: ['out', 'white']
   };
 
-  var SECTIONS = ['basic', 'curves', 'out'];
+  var SECTIONS = ['basic', 'wheels', 'curves', 'out'];
+
+  var WHEELS = ['lift', 'gamma', 'gain', 'offset'];
+
+  /* أوزان النطاقات. المعامل **٢** مش ٤:
+     (1−x)² + 2x(1−x) + x² = 1 بالظبط عند أي x،
+     فالعجلات التلاتة بنفس القيمة = إزاحة ثابتة زي offset.
+     بـ٤ المجموع بيبقى 1+2x−2x² — يعني النص بياخد ضعف ونص
+     اللي الأطراف بتاخده، والعجلة «المحايدة» بتقوّس الصورة. */
+  function wW(x) {
+    var s = (1 - x) * (1 - x), m = 2 * x * (1 - x), h = x * x;
+    return [s, m, h];
+  }
+
+  /* جدول قناة واحدة من العجلات. `0.25` معايرة: الطرف الكامل
+     بيدّي إزاحة ٢٥٪ — أبعد من كده بيبوّظ اللقطة بدل ما يدرّجها. */
+  function wheelTable(w, ch, N) {
+    var v = [], i, x, k;
+    for (i = 0; i < N; i++) {
+      x = i / (N - 1);
+      k = wW(x);
+      var d = w.lift[ch] * k[0] + w.gamma[ch] * k[1] + w.gain[ch] * k[2]
+            + w.offset[ch];
+      v.push(Math.max(0, Math.min(1, x + d * 0.25)).toFixed(4));
+    }
+    return v.join(' ');
+  }
+
+  function wheelsFlat(w) {
+    for (var i = 0; i < WHEELS.length; i++) {
+      var o = w[WHEELS[i]];
+      if (o.r || o.g || o.b) return false;
+    }
+    return true;
+  }
 
   function num(v, d) { var n = +v; return isFinite(n) ? n : d; }
 
@@ -65,7 +109,14 @@
     var o = {on: true};
     SECTIONS.forEach(function (s) {
       o[s] = {};
-      for (var k in DEF[s]) o[s][k] = DEF[s][k];
+      // النسخ لازم يبقى **عميق**: `o[s][k] = DEF[s][k]` على كائن
+      // بيخلّي كل الكليبات ماسكة نفس العجلة، فتعديل واحدة بيغيّر
+      // الباقي وبيغيّر الافتراضي نفسه
+      for (var k in DEF[s]) {
+        var d = DEF[s][k];
+        o[s][k] = (d && typeof d === 'object')
+          ? {r: d.r, g: d.g, b: d.b} : d;
+      }
     });
     CURVES.forEach(function (ch) { o.curves[ch] = []; });
     if (!g || typeof g !== 'object') return o;
@@ -77,7 +128,13 @@
       if (!src || typeof src !== 'object') return;
       for (var k in DEF[s]) {
         if (!(k in src)) continue;
-        o[s][k] = (k === 'on') ? (src[k] !== false) : num(src[k], DEF[s][k]);
+        var d = DEF[s][k];
+        if (d && typeof d === 'object') {         // عجلة
+          var w = src[k] || {};
+          o[s][k] = {r: num(w.r, 0), g: num(w.g, 0), b: num(w.b, 0)};
+          continue;
+        }
+        o[s][k] = (k === 'on') ? (src[k] !== false) : num(src[k], d);
       }
       if (s === 'curves') CURVES.forEach(function (ch) {
         o.curves[ch] = cleanPts(src[ch]);
@@ -115,6 +172,14 @@
       for (var k in DEF[s]) {
         var v = gr[s] ? gr[s][k] : DEF[s][k];
         if (k === 'on') { if (v === false) (keep = keep || {}).on = false; continue; }
+        if (DEF[s][k] && typeof DEF[s][k] === 'object') {
+          var w = v || {};
+          if (!w.r && !w.g && !w.b) continue;      // محايدة — ما تتحفظش
+          (keep = keep || {})[k] = {r: +(+w.r || 0).toFixed(4),
+                                    g: +(+w.g || 0).toFixed(4),
+                                    b: +(+w.b || 0).toFixed(4)};
+          continue;
+        }
         if (num(v, DEF[s][k]) === DEF[s][k]) continue;
         (keep = keep || {})[k] = +(+v).toFixed(4);
       }
@@ -296,6 +361,18 @@
     s += '<feColorMatrix type="matrix" values="' +
          r + ' 0 0 0 ' + b.lift + ' 0 ' + g2 + ' 0 0 ' + b.lift +
          ' 0 0 ' + bl + ' 0 ' + b.lift + ' 0 0 0 1 0"/>';
+
+    // العجلات: جدول لكل قناة. بعد توازن اللون عشان تشتغل على
+    // اللقطة بعد ما تتوحّد، وقبل التشبّع عشان التشبّع يشوف لونها.
+    var w = gr.wheels;
+    if (w && w.on !== false && !wheelsFlat(w)) {
+      var NW = 33;
+      s += '<feComponentTransfer>' +
+        ['R', 'G', 'B'].map(function (C, i) {
+          return '<feFunc' + C + ' type="table" tableValues="' +
+                 wheelTable(w, 'rgb'[i], NW) + '"/>';
+        }).join('') + '</feComponentTransfer>';
+    }
 
     // قصّ الأسود بيرفع التشبّع المحسوس، فاللوك الداكن محتاج يرجّعه.
     if (b.sat !== 1)

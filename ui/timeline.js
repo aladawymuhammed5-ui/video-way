@@ -719,6 +719,96 @@ function wireCurves(c) {
   };
 }
 
+/* عجلات الألوان. الزاوية = اللون، والمسافة من المركز = القوّة.
+   `temp` العامة بتلوّن الكادر كله — دي بتخلّي الظلال زرقا
+   والهايلايتس دافية في نفس اللقطة. */
+const WH = [['lift', 'الظلال'], ['gamma', 'النص'],
+            ['gain', 'الهايلايتس'], ['offset', 'الكادر كله']];
+const WR = 34;                       // نص قطر العجلة بالبكسل
+
+/* RGB ← إحداثيات. التلات قنوات على زوايا ١٢٠ درجة زي عجلة
+   الألوان، فالسحب لفوق بيدّي أخضر ولتحت-شمال بيدّي أزرق. */
+function whXY(o) {
+  const ang = {r: -90, g: 30, b: 150};
+  let x = 0, y = 0;
+  for (const ch of ['r', 'g', 'b']) {
+    const a = ang[ch] * Math.PI / 180;
+    x += (o[ch] || 0) * Math.cos(a);
+    y += (o[ch] || 0) * Math.sin(a);
+  }
+  return [x, y];
+}
+
+function whFrom(x, y) {
+  const ang = {r: -90, g: 30, b: 150}, o = {};
+  // الإسقاط العكسي: كل قناة = ضرب نقطي باتجاهها، ×٢/٣ عشان
+  // الذهاب والعودة يرجّعوا نفس النقطة
+  for (const ch of ['r', 'g', 'b']) {
+    const a = ang[ch] * Math.PI / 180;
+    o[ch] = +((x * Math.cos(a) + y * Math.sin(a)) * 2 / 3).toFixed(3);
+  }
+  return o;
+}
+
+function wheelRows(c) {
+  const gr = VW_GRADE.read(c.grade);
+  const w = gr.wheels;
+  return `<div class="fxbox"><b>عجلات الألوان</b>
+    <div class="whs">${WH.map(([k, lab]) => {
+      const [x, y] = whXY(w[k]);
+      return `<div class="wh" data-wh="${k}">
+        <div class="whdisc"><i style="transform:translate(${
+          (x * WR).toFixed(1)}px,${(y * WR).toFixed(1)}px)"></i></div>
+        <span>${lab}</span></div>`;
+    }).join('')}</div>
+    <div class="hint">اسحب النقطة. الزاوية هي اللون والمسافة هي
+      القوّة — دبل كليك بيصفّر العجلة.</div>
+    </div>`;
+}
+
+function wireWheels(c) {
+  $$('#insp .wh').forEach(el => {
+    const key = el.dataset.wh;
+    const disc = el.querySelector('.whdisc');
+    const dot = el.querySelector('i');
+    const set = (o, save) => {
+      const gr = VW_GRADE.read(c.grade);
+      gr.wheels[key] = o;
+      const [x, y] = whXY(o);
+      dot.style.transform =
+        `translate(${(x * WR).toFixed(1)}px,${(y * WR).toFixed(1)}px)`;
+      const t = VW_GRADE.trim(gr);
+      if (t) c.grade = t; else delete c.grade;
+      patchClip(c);
+      if (save) queueSave();
+    };
+    const at = e => {
+      const r = disc.getBoundingClientRect();
+      let x = (e.clientX - (r.left + r.width / 2)) / WR;
+      let y = (e.clientY - (r.top + r.height / 2)) / WR;
+      const d = Math.hypot(x, y);
+      if (d > 1) { x /= d; y /= d; }     // جوّه الدايرة
+      return whFrom(x, y);
+    };
+    disc.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      // `setPointerCapture` بيرمي لو المؤشر مش نشط — من غير
+      // الحماية المعالج بيقف والسحب بيضيع
+      try { disc.setPointerCapture(e.pointerId); } catch (_) {}
+      set(at(e), false);
+      const mv = ev => set(at(ev), false);
+      const up = () => {
+        disc.removeEventListener('pointermove', mv);
+        disc.removeEventListener('pointerup', up);
+        queueSave();
+      };
+      disc.addEventListener('pointermove', mv);
+      disc.addEventListener('pointerup', up);
+    });
+    disc.addEventListener('dblclick', () => set({r: 0, g: 0, b: 0}, true));
+  });
+}
+
 function gradeRows(c) {
   const gr = VW_GRADE.read(c.grade);
   const sl = (path, lo, hi, st) => {
@@ -746,6 +836,7 @@ function gradeRows(c) {
       ${sl('basic.whitePoint',  0.6,   1, 0.005)}
     </details>
     </div>
+    ${wheelRows(c)}
     ${curveRows()}
     ${maskRows(c)}
     <div class="fxbox"><b>نقط الإخراج</b>
@@ -1050,6 +1141,7 @@ function inspect() {
     patchClip(c); queueSave();
   }));
   wireCurves(c);
+  wireWheels(c);
   wireMask(c);
   const applyLookAll = (look, name) => {
     for (const tr2 of DOC.tracks) {

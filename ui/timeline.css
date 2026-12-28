@@ -475,6 +475,25 @@
   background:rgba(237,111,92,.18); display:none}
 #stageWrap.picking{outline:3px solid var(--coral); outline-offset:-3px}
 
+/* ===================================== عجلات الألوان */
+.whs{display:flex; gap:10px; justify-content:space-between; margin:6px 0 2px}
+.wh{flex:1; text-align:center; min-width:0}
+.wh>span{display:block; font-size:11px; opacity:.7; margin-top:4px}
+.whdisc{
+  position:relative; width:72px; height:72px; margin:0 auto;
+  border:var(--bd); border-radius:50%; cursor:crosshair; touch-action:none;
+  background:
+    radial-gradient(circle at 50% 50%, #FFFFFF 0%, #FFFFFF00 62%),
+    conic-gradient(from 180deg,
+      #FF3B30, #FF9500, #FFD60A, #34C759, #00C7BE,
+      #0A84FF, #5E5CE6, #BF5AF2, #FF3B30);
+}
+.whdisc i{
+  position:absolute; inset:50% auto auto 50%; width:11px; height:11px;
+  margin:-5.5px 0 0 -5.5px; border-radius:50%;
+  background:#FAF7EF; border:2px solid #1F1E1D; pointer-events:none;
+}
+
 /* ===================================== قايمة الكليك اليمين
    `var(--panel)` اسم «وضع داكن قديم» وفيه قاعدة `#insp` تانية
    بعدين بتحطّ الطيني فوقه — فأي لوحة بتتبنى بيه بتطلع داكنة جنب
