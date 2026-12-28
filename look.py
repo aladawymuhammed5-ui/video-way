@@ -101,6 +101,32 @@ def cover(im, w=W, h=H):
 
 
 # ------------------------------------------------------- الحجاب
+# ألوان الصناديق — **لازم تفضل زي اللي في `ui/engine.html`**.
+# اللي مش هنا (زجاج · تغميق) شفّاف فوق مادة مجهولة، فمفيش فحص ليه.
+# (خلفية، حبر، لون الكلمة المهمة)
+BOX_COLORS = {
+    "paper": ("#F0E9D8", "#1A1713", "#B8403B"),
+    "red":   ("#B8403B", "#FFFFFF", "#FFFFFF"),
+    "cream": ("#FAF7EF", "#1F1E1D", None),
+}
+
+
+def _box_colors(doc, v):
+    """لون الصندوق وحبره، أو None لو مش معروف بالظبط."""
+    if not isinstance(v, str):
+        return None
+    if v in BOX_COLORS:
+        return BOX_COLORS[v]
+    st = doc.get("style") or {}
+    if v == "ink":
+        return (st.get("ground"), st.get("ink"), None)
+    if v == "coral":
+        return (st.get("accent"), "#1F1E1D", None)
+    if v.startswith("#"):
+        return (v, "#FFFFFF", None)
+    return None
+
+
 def scrim_alpha(y_from_bottom, height):
     """تعتيم الحجاب عند ارتفاع معيّن — نسخة طبق الأصل من الـCSS
     في `ui/engine.html`:
@@ -305,9 +331,21 @@ def contrast(doc, resolve):
             continue
         for c in tr.get("clips", []):
             cid = c.get("id", "?")
-            if c.get("box") or c.get("mark"):
-                continue           # بياخد خلفيته معاه
-            if c.get("plate"):
+            if c.get("mark"):
+                continue           # الشريط بياخد لونه معاه
+            # الصندوق اللي **لونه معروف بالظبط** بيتفحص زي اللوحة.
+            # كان بيتعدّى كله، يعني أبيض على كريمي كان بيعدّي من غير
+            # أي رسالة — نفس البق اللي مسكناه في اللوحة قبل كده.
+            bxc = _box_colors(doc, c.get("box")) if c.get("box") else None
+            if c.get("box") and bxc is None:
+                continue           # زجاج أو تغميق: شفّاف فوق مادة مجهولة
+            box_fg = None
+            if bxc:
+                bg = hex_lum(bxc[0])
+                if bg is None:
+                    continue
+                box_fg, note = bxc[1], None
+            elif c.get("plate"):
                 # مشهد لوحة: الخلفية **لون معروف بالظبط**، مش
                 # تقدير — فده أدق فحص في الملف كله. كان بيتعدّى
                 # مع الصندوق والشريط، فنص داكن على لوحة داكنة
@@ -324,12 +362,15 @@ def contrast(doc, resolve):
                 if note:
                     out.append(f"{cid}: {note}")
                 continue
-            body = c.get("color") or ink
+            body = c.get("color") or box_fg or ink
+            acc_c = c.get("emColor") or (bxc and bxc[2]) or acc
+            if c.get("under") and not c.get("emColor"):
+                acc_c = body      # الخط هو التمييز، مش اللون
             cols = [("الكلام", body)]
             # لو الاتنين نفس اللون التنبيه بيتكرّر على فاضي
             if "*" in str(c.get("text", "")) and \
-                    str(acc).lower() != str(body).lower():
-                cols.append(("الكلمة المهمة", acc))
+                    str(acc_c).lower() != str(body).lower():
+                cols.append(("الكلمة المهمة", acc_c))
             for what, col in cols:
                 fl = hex_lum(col)
                 if fl is None:
@@ -338,7 +379,9 @@ def contrast(doc, resolve):
                 if rt >= WARN_AT:
                     continue
                 how = "مش باين" if rt < BAD_AT else "ضعيف"
-                if c.get("plate"):
+                if bxc:
+                    fix = "غيّر لون النص أو لون الصندوق"
+                elif c.get("plate"):
                     # الحجاب والصندوق مالهمش معنى على لوحة:
                     # الخلفية لون مكتوب في الكليب نفسه.
                     fix = "غيّر لون النص أو لون اللوحة"

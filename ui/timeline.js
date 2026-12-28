@@ -817,12 +817,23 @@ function inspect() {
         `<option value="${v}"${(c.align||'center')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الخلفية', `<select data-k="box">${
       [['','من غير'],['dim','تغميق'],['glass','زجاج'],['ink','غامق'],
-       ['coral','مرجاني'],['cream','كريمي']].map(([v,n]) =>
+       ['coral','مرجاني'],['cream','كريمي'],
+       ['paper','ورقة كريمي'],['red','ورقة أحمر']].map(([v,n]) =>
         `<option value="${v}"${(c.box||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الحركة', `<select data-k="anim">${
       [['up','من تحت'],['down','من فوق'],['side','من الجنب'],
        ['pop','نطّة'],['none','من غير']].map(([v,n]) =>
         `<option value="${v}"${(c.anim||'up')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += row('حافة الكرت', `<select data-k="torn">${
+      [['','بتاعة الكرت'],['1','ممزّقة'],['0','مستقيمة']].map(([v,n]) =>
+        `<option value="${v}"${
+          (c.torn === undefined ? '' : (c.torn ? '1' : '0')) === v
+            ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
+    h += row('خط تحت الكلمة', `<select data-k="under">${
+      [['','من غير'],['#D94938','أحمر'],['1','لون البراند']].map(([v,n]) =>
+        `<option value="${v}"${
+          (c.under === true ? '1' : (c.under || '')) === v
+            ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
     h += row('الميل', num('rot', c.rot ?? 0, '1'));
     h += row('التخانة', `<select data-k="weight">${
       [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدًا']].map(([v,n]) =>
@@ -973,7 +984,8 @@ function inspect() {
     }
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
     // فوقها مرة واحدة وقت التحميل، مش كل فريم
-    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans']
+    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans',
+         'torn', 'under']
         .includes(k)) reloadEngine();
     else patchClip(c);
     // الكشف ليه صف «نعومة الحافة» والباقي لأ — لازم نعيد بناء
