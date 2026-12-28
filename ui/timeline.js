@@ -843,7 +843,8 @@ function inspect() {
   } else if (tr.kind === 'video') {
     h += row('الملف', `<input data-k="src" value="${(c.src||'').replace(/"/g,'&quot;')}">`);
     h += row('الإطار', `<select data-k="fit">${
-      [['device','جهاز'],['cover','ملى الكادر'],['contain','كامل']].map(([v,n]) =>
+      [['device','جهاز'],['cover','ملى الكادر'],['contain','كامل'],
+       ['pip','كارت طاير']].map(([v,n]) =>
         `<option value="${v}"${(c.fit||'cover')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الانتقال', `<select data-k="trans">${
       [['fade','تلاشي'],['whip','سحب'],['pop','نطّة'],['slide','زحلقة'],
@@ -939,6 +940,23 @@ function inspect() {
     h += row('الصوت', num('gain', c.gain ?? 1, '0.05'));
     h += row('من', num('in', c.in ?? 0));
   }
+  if (tr.kind === 'video' && (c.fit === 'pip')) {
+    const pp = c.pip || {};
+    const pn = (k, d, st) =>
+      `<input type="number" data-pipk="${k}" step="${st}" value="${pp[k] ?? d}">`;
+    h += `<div class="bgsec">
+      <div class="bghead">الكارت الطاير</div>
+      <div class="row"><label>يمين/شمال</label>${pn('x', 0.63, '0.01')}</div>
+      <div class="row"><label>فوق/تحت</label>${pn('y', 0.42, '0.01')}</div>
+      <div class="row"><label>العرض</label>${pn('w', 0.64, '0.01')}</div>
+      <div class="row"><label>الارتفاع</label>${pn('h', 0.52, '0.01')}</div>
+      <div class="row"><label>الاستدارة</label>${pn('radius', 52, '2')}</div>
+      <div class="hint">كسور من الكادر، و<code>x</code>/<code>y</code>
+        مركز الكارت. قاعه لازم يفضل فوق ${1920 - 420} وإلا واجهة
+        إنستجرام بتغطّيه — <code>--check</code> بينبّه.
+        الزووم والحركة بيشتغلوا <b>جوه</b> الكارت.</div>
+    </div>`;
+  }
   if (tr.kind === 'video' && c.src)
     h += `<div class="row" style="margin-top:10px">
       <button type="button" class="mini" id="trackC">🎯 خلّي الكاميرا تتبعه</button>
@@ -953,6 +971,12 @@ function inspect() {
 
   if (tr.kind === 'text') wireBg(c);
   if (tr.kind === 'sticker') wireCo(c);
+  $$('#insp [data-pipk]').forEach(el => el.addEventListener('input', () => {
+    c.pip = Object.assign({}, c.pip);
+    c.pip[el.dataset.pipk] = +el.value || 0;
+    reloadEngine();            // الكارت بيتبني وقت التحميل مش كل فريم
+    queueSave();
+  }));
   const tb = $('#trackC');
   if (tb) tb.onclick = async () => {
     tb.disabled = true;
@@ -1002,7 +1026,7 @@ function inspect() {
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
     // فوقها مرة واحدة وقت التحميل، مش كل فريم
     if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans',
-         'torn', 'under', 'callout']
+         'torn', 'under', 'callout', 'fit', 'pip']
         .includes(k)) reloadEngine();
     else patchClip(c);
     // الكشف ليه صف «نعومة الحافة» والباقي لأ — لازم نعيد بناء

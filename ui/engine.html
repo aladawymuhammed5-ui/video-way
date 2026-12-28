@@ -147,6 +147,10 @@
     box-shadow:0 48px 110px #0007, 0 0 0 2px #46508C inset}
   .screen{overflow:hidden;border-radius:12px;background:#fff;position:relative}
 
+  /* كارت فيديو طاير فوق لقطة تانية — لما يبقى fit=pip */
+  .pip{position:absolute;overflow:hidden;background:#000}
+  .pip.sh{box-shadow:0 34px 90px #000A, 0 0 0 2px #FFFFFF14 inset}
+
   /* طبقة النص */
   .cap{position:absolute;text-align:center;color:var(--ink);
     text-shadow:0 10px 44px #000B;font-weight:700;white-space:pre-wrap}
@@ -372,19 +376,43 @@ function buildShot(layer, c) {
     layer.appendChild(dev);
     layer._win = {x: Math.round((W - sw) / 2), y: c.deviceY ?? Math.round(H*0.26),
                   w: sw, h: sh};
+  } else if ((c.fit || 'cover') === 'pip') {
+    // الكارت: حاوية بمقاسها الحقيقي، والميديا جوّاها. `_win` بيبقى
+    // مستطيل الكارت نفسه عشان `placeMedia` و`camk` والسحب كلهم
+    // يشتغلوا **جوه الكارت** زي ما بيشتغلوا جوه الكادر.
+    const pp = c.pip || {};
+    const pw = Math.round(clamp(+(pp.w ?? 0.64), 0.1, 1) * W);
+    const ph = Math.round(clamp(+(pp.h ?? 0.52), 0.1, 1) * H);
+    const px = Math.round((pp.x ?? 0.63) * W - pw / 2);
+    const py = Math.round((pp.y ?? 0.42) * H - ph / 2);
+    const box = document.createElement('div');
+    box.className = 'pip' + (pp.shadow === false ? '' : ' sh');
+    box.style.left = px + 'px';
+    box.style.top = py + 'px';
+    box.style.width = pw + 'px';
+    box.style.height = ph + 'px';
+    box.style.borderRadius = (+(pp.radius ?? 52)) + 'px';
+    box.appendChild(media);
+    layer.appendChild(box);
+    layer._win = {x: px, y: py, w: pw, h: ph};
+    layer._pip = box;
   } else {
     media.style.width = W + 'px';
     layer.appendChild(media);
     layer._win = {x: 0, y: 0, w: W, h: H};
   }
+  // الإضاءة والفينيت بيترسموا بكسل فعلي على كل اللاير، واللاير
+  // بيغطّي الكادر كله. في الكارت لازم يقعوا **جوّه** وإلا تدريج
+  // الكارت بيغمّق اللقطة اللي تحته كلها.
+  const host = layer._pip || layer;
   const lit = document.createElement('div');
   lit.className = 'lit';
-  layer.appendChild(lit);
+  host.appendChild(lit);
   layer._lit = lit;
 
   const vig = document.createElement('div');
   vig.className = 'vig';
-  layer.appendChild(vig);
+  host.appendChild(vig);
   layer._vig = vig;
   layer._media = media;
   layer._isVid = isVid;

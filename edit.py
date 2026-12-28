@@ -33,7 +33,7 @@ MEDIA_ROOTS = [HERE, pathlib.Path("E:/02_Media_Assets")]
 
 SCHEMA = "videoway.edit.1"
 KINDS = ("video", "text", "audio", "sticker")
-FIT = ("device", "cover", "contain")
+FIT = ("device", "cover", "contain", "pip")
 # نسب القص للصورة والفيديو — "" يعني من غير قص
 RATIOS = ("", "9:16", "4:5", "1:1", "4:3", "16:9", "3:4")
 # الكشف (wipe-*) بيتكشف فوق اللقطة اللي قبله — المحرّك بيخلّيها
@@ -235,8 +235,27 @@ def warn(doc):
     من غير ما حد ياخد باله، عشان المحرّك بيسحب لوقت مش موجود.
     """
     out = []
+    H2 = int(doc.get("h") or 1920)
+    W2 = int(doc.get("w") or 1080)
+    # نفس مصدر `look.py`: المستند يقدر يغيّر المنطقة الآمنة
+    SB = float((doc.get("safe") or {}).get("b") or 420)
     for tr in doc.get("tracks", []):
         for c in sorted(tr.get("clips", []), key=lambda x: float(x["t"])):
+            # الكارت الطاير: قاعه لازم يفضل فوق المنطقة اللي واجهة
+            # إنستجرام بتغطّيها. في الريفرنس اللي اتقيس منه الكارت
+            # قاعه عند ١٧٠٠ — جوه المحظور. ما نكررش الغلطة.
+            if str(c.get("fit") or "") == "pip":
+                pp = c.get("pip") or {}
+                ph = float(pp.get("h", 0.52)) * H2
+                bot = float(pp.get("y", 0.42)) * H2 + ph / 2
+                if bot > H2 - SB:
+                    out.append(f"{c.get('id')}: قاع الكارت {bot:.0f} "
+                               f"والحد {H2 - SB:.0f} — واجهة إنستجرام "
+                               f"بتغطّيه. نزّل `pip.y` أو `pip.h`")
+                pw = float(pp.get("w", 0.64)) * W2
+                if pw > W2 * 0.96:
+                    out.append(f"{c.get('id')}: الكارت عرضه {pw:.0f} من "
+                               f"{W2} — ده مش كارت، ده الكادر")
             src = c.get("src")
             if not src or not str(src).lower().endswith(TIMED):
                 continue
