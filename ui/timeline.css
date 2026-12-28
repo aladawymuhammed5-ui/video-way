@@ -550,3 +550,6 @@
 .gl.on i{color:#FAF7EF}
 .gl.add{font-size:14px; padding:4px 9px}
 .gl.del{color:#B3261E; margin-inline-start:auto}
+
+#cmenu button:disabled{opacity:.38; cursor:default}
+#cmenu button:disabled:hover{background:none}

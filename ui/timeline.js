@@ -247,7 +247,7 @@ h += `</div>`;
         : tr.kind === 'sticker' ? (c.emoji || (c.src || '').split(/[\\/]/).pop() || c.id)
         : (c.src || c.id).split(/[\\/]/).pop();
       h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}${
-             (c.note || c.ask) ? ' marked' : ''}"
+             (c.cmt || c.ask) ? ' marked' : ''}"
              data-clip="${c.id}"
              style="right:${c.t*PPS}px;width:${Math.max(14, c.dur*PPS)}px">
              <div class="${tr.kind === 'audio' ? 'wave' : 'strip'}"
@@ -2719,17 +2719,24 @@ function cmClose() {
   if (CM) { CM.remove(); CM = null; }
 }
 
-function cmOpen(x, y, c, tr) {
+/* الصندوق نفسه — القايمتين (الكليب والفراغ) بيستعملوه، فالترجيع
+   جوه الشاشة متكتوب مرة واحدة. */
+function cmShell(x, y, html) {
   cmClose();
   const m = document.createElement('div');
   m.id = 'cmenu';
-  m.innerHTML = cmBody(c, tr);
+  m.innerHTML = html;
   document.body.appendChild(m);
   CM = m;
   // لو خرج برّه الشاشة ارجّعه جوّه
   const r = m.getBoundingClientRect();
   m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
   m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  return m;
+}
+
+function cmOpen(x, y, c, tr) {
+  cmShell(x, y, cmBody(c, tr));
   cmWire(c, tr);
 }
 
@@ -2740,23 +2747,42 @@ function cmBody(c, tr) {
                || c.id).slice(0, 34);
   return `<div class="cmh">${kind} · ${lab}</div>
     <button type="button" data-cm="split">قُص عند المؤشر<i>S</i></button>
+    <button type="button" data-cm="cp">انسخ الكليب<i>Ctrl+C</i></button>
     <button type="button" data-cm="dup">دوبليكيت<i>Ctrl+D</i></button>
-    <button type="button" data-cm="copy">انسخ المسار</button>
+    ${cmKind(c, tr)}
     <div class="cmsep"></div>
-    <button type="button" data-cm="note">
-      ✎ كومنت${c.note ? ' <b>•</b>' : ''}</button>
+    <button type="button" data-cm="cmt">
+      ✎ كومنت${c.cmt ? ' <b>•</b>' : ''}</button>
     <button type="button" data-cm="ask">
       ✦ طلب للـAI${c.ask ? ' <b>•</b>' : ''}</button>
     <div class="cmsep"></div>
-    <button type="button" class="dang" data-cm="del">احذف<i>Del</i></button>`;
+    <button type="button" class="dang" data-cm="del">احذف<i>Del</i></button>
+    <button type="button" class="dang" data-cm="ripple"
+      title="يحذفه ويزحلق اللي بعده على نفس التراك">احذف واقفل الفراغ</button>`;
+}
+
+/* بند أو اتنين حسب نوع التراك — ده اللي بيخلّي القايمة فاهمة
+   انت واقف على إيه. بنود الفيديو بتشتغل على المستند على طول،
+   والأدوات اللي محتاجة بايثون مكانها الأزرار مش القايمة. */
+function cmKind(c, tr) {
+  if (tr.kind === 'video') {
+    const moved = c.zoom || c.panX || c.panY || c.cam || c.camk;
+    return `<div class="cmsep"></div>
+      <button type="button" data-cm="zero"${moved ? '' : ' disabled'}
+        >صفّر القص والزووم</button>`;
+  }
+  if (tr.kind === 'text')
+    return `<div class="cmsep"></div>
+      <button type="button" data-cm="etext">تعديل النص</button>`;
+  return '';
 }
 
 /* الكومنت والطلب بيتكتبوا في نفس القايمة: البرومبت بتاع المتصفح
    بيمسح اللي مكتوب ومابيسمحش بسطرين. */
 function cmEdit(c, tr, key) {
-  const t = key === 'note' ? 'كومنت على الكليب ده'
+  const t = key === 'cmt' ? 'كومنت على الكليب ده'
     : 'انت عايز الـAI يعمل فيه إيه';
-  const ph = key === 'note' ? 'ملاحظتك — بتتحفظ ومابتترندرش'
+  const ph = key === 'cmt' ? 'ملاحظتك — بتتحفظ ومابتترندرش'
     : 'مثلاً: قصّره لثانيتين وقرّب على الماكينة';
   CM.innerHTML = `<div class="cmh">${t}</div>
     <textarea id="cmTx" rows="4" placeholder="${ph}">${
@@ -2785,27 +2811,103 @@ function cmEdit(c, tr, key) {
 function cmWire(c, tr) {
   CM.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
     const a = b.dataset.cm;
-    if (a === 'note' || a === 'ask') return cmEdit(c, tr, a);
+    if (a === 'cmt' || a === 'ask') return cmEdit(c, tr, a);
     cmClose();
     if (a === 'split') return splitAt(c, tr);
     if (a === 'dup') return dupClip();
-    if (a === 'copy') {
-      const s = c.src || c.text || c.emoji || c.id;
-      navigator.clipboard.writeText(s)
-        .then(() => toast('اتنسخ')).catch(() => toast('مانسخش'));
+    if (a === 'cp') return copyClip();
+    if (a === 'etext') {
+      // التعديل مكانه الإنسبكتور — القايمة بتوديك هناك
+      const el = $('#insp [data-k="text"]');
+      if (el) { el.focus(); el.select && el.select(); }
+      else toast('افتح لوحة الكابشن.');
+      return;
+    }
+    if (a === 'zero') {
+      ['zoom', 'panX', 'panY', 'cam', 'camk'].forEach(k => delete c[k]);
+      reloadEngine(); inspect(); queueSave();
+      toast('اترجّع للكادر الكامل');
       return;
     }
     if (a === 'del') {
       tr.clips = tr.clips.filter(x => x.id !== c.id);
       SELC = null; draw(); inspect(); queueSave();
+      return;
     }
+    if (a === 'ripple') return ripple(c, tr);
   });
+}
+
+/* احذف واقفل الفراغ: بيشيل الكليب وبيزحلق **اللي بعده على نفس
+   التراك بس**. التراكات التانية ما بتتلمسش عن قصد — الصوت
+   والكابشنز متزامنين مع الكلام، وزحلقتهم معاه بتبوّظ التزامن.
+
+   الزحلقة بمدة الكليب نفسه مش بالفجوة اللي بعده: لو كان فيه
+   فراغ أصلاً بيفضل مكانه. */
+function ripple(c, tr) {
+  const t0 = +c.t, d = +c.dur;
+  tr.clips = tr.clips.filter(x => x.id !== c.id);
+  let n = 0;
+  tr.clips.forEach(x => {
+    if (+x.t >= t0 + d - 1e-6) { x.t = +(+x.t - d).toFixed(3); n++; }
+  });
+  SELC = null;
+  draw(); inspect(); reloadEngine(); queueSave();
+  toast(n ? `اتشال و${n} كليب اتزحلقوا` : 'اتشال');
+}
+
+/* قايمة الفراغ: تلات بنود بالكتير. «الصق هنا» بتنزّل المنسوخ
+   على **التراك اللي تحت الماوس** عند المؤشر، و`put` بتزحلقه لآخر
+   التراك لو المكان مشغول — فمفيش تداخل والفحص مابيرفضش الحفظ. */
+function cmLane(x, y, tr) {
+  const kind = {video: 'لقطات', text: 'كابشنز', sticker: 'ملصقات',
+                audio: 'صوت'}[tr.kind] || '';
+  const ok = CLIP && CLIP.kind === tr.kind;
+  cmShell(x, y, `<div class="cmh">${tr.name || tr.id} · ${kind}</div>
+    <button type="button" data-lm="paste"${ok ? '' : ' disabled'}
+      >الصق هنا<i>Ctrl+V</i></button>
+    <button type="button" data-lm="gap">شيل الفراغ ده</button>`);
+  CM.querySelectorAll('[data-lm]').forEach(b => b.onclick = () => {
+    const a = b.dataset.lm;
+    cmClose();
+    if (a === 'paste') return put(tr, CLIP.c, T);
+    if (a === 'gap') return closeGap(tr, T);
+  });
+}
+
+/* شيل الفراغ: بيلاقي الفجوة اللي المؤشر واقف فيها على التراك ده
+   وبيزحلق اللي بعدها لحد ما يلزق في اللي قبلها. */
+function closeGap(tr, t) {
+  const cl = tr.clips.slice().sort((a, b) => a.t - b.t);
+  if (!cl.length) return toast('التراك فاضي.');
+  // آخر كليب خلص قبل المؤشر، وأول كليب بيبدأ بعده
+  let end = 0, nxt = null;
+  cl.forEach(c => {
+    if (+c.t + +c.dur <= t + 1e-6) end = Math.max(end, +c.t + +c.dur);
+    if (nxt === null && +c.t >= t - 1e-6) nxt = c;
+  });
+  if (!nxt) return toast('مفيش كليب بعد المؤشر.');
+  const gap = +nxt.t - end;
+  if (gap <= 0.001) return toast('مفيش فراغ هنا.');
+  cl.forEach(c => {
+    if (+c.t >= +nxt.t - 1e-6) c.t = +(+c.t - gap).toFixed(3);
+  });
+  draw(); inspect(); reloadEngine(); queueSave();
+  toast(`الفراغ اتقفل — ${gap.toFixed(2)}ث`);
 }
 
 function bindMenu() {
   $('#tl').addEventListener('contextmenu', e => {
     const el = e.target.closest('.clip');
-    if (!el) return;                       // برّه الكليب: قايمة كروم
+    if (!el) {
+      // فراغ في تراك: قايمة صغيرة. برّه التراكات خالص: قايمة كروم
+      const lane = e.target.closest('.tl-lane');
+      if (!lane) return;
+      const tr = DOC && DOC.tracks.find(x => x.id === lane.dataset.track);
+      if (!tr) return;
+      e.preventDefault();
+      return cmLane(e.clientX, e.clientY, tr);
+    }
     e.preventDefault();
     const hit = findClip(el.dataset.clip);
     if (!hit) return;

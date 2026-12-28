@@ -462,11 +462,12 @@ def _absolutise(doc, proxy=False, say=None):
                 if m2:
                     c["_url2"] = m2.as_uri()
             # أيقونة الإشعار
-            ic = (c.get("note") or {}).get("icon")
+            nt = c.get("note")
+            ic = nt.get("icon") if isinstance(nt, dict) else None
             if ic:
                 m3 = resolve_media(ic)
                 if m3:
-                    c["note"]["_icon"] = m3.as_uri()
+                    nt["_icon"] = m3.as_uri()
     return d
 
 
@@ -587,7 +588,7 @@ def main():
         n = 0
         for tr in doc.get("tracks") or []:
             for c in tr.get("clips") or []:
-                if not (c.get("note") or c.get("ask")):
+                if not (c.get("cmt") or c.get("ask")):
                     continue
                 n += 1
                 lab = (c.get("text") or c.get("emoji")
@@ -595,8 +596,8 @@ def main():
                        .split("/")[-1] or c.get("id"))
                 print(f"\n  {tr.get('id')} · {c.get('id')} · "
                       f"{float(c.get('t') or 0):.2f}ث  {str(lab)[:40]}")
-                if c.get("note"):
-                    print(f"      ◆ {c['note']}")
+                if c.get("cmt"):
+                    print(f"      ◆ {c['cmt']}")
                 if c.get("ask"):
                     print(f"      ✦ {c['ask']}")
         print(f"\n{n} كليب عليه كلام" if n else "مفيش كومنتات")
