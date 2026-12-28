@@ -442,3 +442,34 @@ textarea{
 .rempty{font-size:12px;opacity:.5;padding:6px}
 .rpath{margin-top:16px;font-size:11px;opacity:.55;direction:ltr;
   text-align:left;word-break:break-all}
+
+
+/* ------------------------------------------------------------- الفلو
+   `.view` أفقية، فالشاشة الجديدة لازم تقلب لعمود بنفسها.
+   والستايل كريمي/طيني — `var(--panel)` اسم داكن قديم. */
+#v-flow{flex-direction:column}
+.flowcard{
+  background:var(--clay); border:var(--bd); border-radius:var(--r);
+  box-shadow:var(--sh); padding:14px 16px; margin:0 0 14px;
+}
+.flowcard h3{margin:0 0 4px; font-size:17px}
+.flowcard .fnote{color:var(--dim); font-size:13px; line-height:1.8; margin:0}
+.flowcard .fmeta{font-size:12px; color:var(--dim); margin:8px 0 0}
+.flowcard .frow{display:flex; gap:8px; flex-wrap:wrap; margin:12px 0 0}
+.flowbody{
+  margin:14px 0 0; padding:12px 14px 2px;
+  background:var(--cream); border:var(--bd); border-radius:6px;
+}
+.flowbody h4{margin:14px 0 6px; font-size:14px}
+.flowbody h4:first-child{margin-top:2px}
+.flowbody ol,.flowbody ul{margin:0 0 10px; padding-inline-start:20px}
+.flowbody li{font-size:13px; line-height:1.9; margin:0 0 4px}
+.flowbody .why{color:var(--dim); font-size:12px; display:block}
+.flowbody code{
+  background:var(--clay); padding:1px 5px; border-radius:4px; font-size:12px;
+}
+.flowlayer{
+  display:grid; grid-template-columns:46px 62px 1fr auto;
+  gap:6px 10px; font-size:12.5px; line-height:2;
+}
+.flowlayer b{font-weight:800}

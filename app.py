@@ -177,6 +177,13 @@ def edit_mod():
     return importlib.import_module("edit")
 
 
+def flow_mod():
+    """flow.py بيتحمّل عند الطلب — زي edit_mod بالظبط."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    return importlib.import_module("flow")
+
+
 def edits_list():
     d = HERE / "edits"
     d.mkdir(exist_ok=True)
@@ -1056,6 +1063,13 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/room":
                 return self.send_json(room_read((q.get("name") or [""])[0]))
 
+            if p == "/api/flows":
+                return self.send_json({"flows": flow_mod().ls()})
+
+            if p == "/api/flow":
+                r = flow_mod().read((q.get("name") or [""])[0])
+                return self.send_json(r, 404 if r.get("error") else 200)
+
             if p == "/api/air":
                 # بيحلّل بس وبيرجّع اللي لقاه — مابيغيّرش حاجة
                 nm = (q.get("name") or [""])[0]
@@ -1200,6 +1214,20 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/room":
                 r = room_write((data.get("name") or ""), data)
+                return self.send_json(r, 400 if r.get("error") else 200)
+
+            if u.path in ("/api/flow-pin", "/api/flow-new",
+                          "/api/flow-grade"):
+                F = flow_mod()
+                flow = (str(data.get("flow") or "")).strip()
+                name = (str(data.get("name") or "")).strip()
+                if u.path == "/api/flow-pin":
+                    r = F.pin(name, flow, title=data.get("title"),
+                              note=data.get("note"))
+                elif u.path == "/api/flow-new":
+                    r = F.new_doc(flow, name)
+                else:
+                    r = F.grade(flow, name, apply=bool(data.get("apply")))
                 return self.send_json(r, 400 if r.get("error") else 200)
 
             if u.path == "/api/air":

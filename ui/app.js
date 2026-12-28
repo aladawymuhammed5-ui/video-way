@@ -896,6 +896,9 @@ async function init() {
     b.title = 'الفولدر بيتفتح على جهاز السيرفر، مش على جهازك';
   }).catch(() => {});
 
+  const fp = $('#flowPin');
+  if (fp) fp.onclick = () => flowPin();
+
   $$('.tab[data-tool]').forEach(t => t.onclick = () => {
     const ml = $('#moreList'); if (ml) ml.hidden = true;
     openTool(t.dataset.tool, t.textContent.trim());
@@ -1057,6 +1060,7 @@ function openTool(id, title) {
   el.hidden = false;
   document.getElementById('toolPane').hidden = false;
   if (id === 'note' && typeof nbFill === 'function') nbFill();
+  if (id === 'flow' && typeof flowFill === 'function') flowFill();
   if (id === 'out' && typeof drawOutputs === 'function') drawOutputs();
 }
 
@@ -1552,3 +1556,210 @@ async function nbFill() {
 }
 
 addEventListener('DOMContentLoaded', () => { nbBind(); nbFill(); bindHome(); });
+
+
+/* ----------------------------------------------------------- الفلو
+   التمبلتس بتثبّت الشكل، والفلو بيثبّت الطريقة. الشاشة بتقرا
+   `flows/<اسم>/flow.json` وبتعرض الخطوات والأرقام والفخاخ، وبتعمل
+   مونتاج جديد بهيكل الفلو أو تحطّ تدريجه على مونتاج موجود. */
+
+let FLOWS = [];
+let FLOPEN = null;           // اسم الفلو المفتوح تفاصيله
+
+/* الخطوات والفخاخ مكتوبة بماركداون بسيط — من غير التحويل ده
+   الـ ` و ** بيطلعوا نص خام في الشاشة. `esc` الأول دايمًا. */
+function mdi(t) {
+  return esc(t || '')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+
+function flowDoc() {
+  // اسم المونتاج المختار في شاشة المونتاج
+  const el = document.getElementById('edPick');
+  return (el && el.value) || '';
+}
+
+async function flowFill() {
+  const box = document.getElementById('flowList');
+  if (!box) return;
+  box.innerHTML = '<p class="note">بيقرا…</p>';
+  try {
+    FLOWS = (await api('/api/flows')).flows || [];
+  } catch (e) { box.innerHTML = ''; return; }
+  if (!FLOWS.length) {
+    box.innerHTML = '<p class="note">مفيش فلوهات لسه. اشتغل على ريل '
+      + 'لحد ما يعجبك، وبعدين اضغط «ثبّت فلو من مونتاج».</p>';
+    return;
+  }
+  box.innerHTML = FLOWS.map(f => {
+    if (f.error) {
+      return '<div class="flowcard"><h3>' + esc(f.name) + '</h3>'
+        + '<p class="fnote">مكسور — ' + esc(f.error) + '</p></div>';
+    }
+    return '<div class="flowcard" data-f="' + esc(f.name) + '">'
+      + '<h3>' + esc(f.title) + '</h3>'
+      + (f.note ? '<p class="fnote">' + esc(f.note) + '</p>' : '')
+      + '<p class="fmeta">' + f.tracks + ' تراك · ' + f.steps + ' خطوة · '
+      + f.traps + ' فخ' + (f.from ? ' · من ' + esc(f.from) : '') + '</p>'
+      + '<div class="frow">'
+      + '<button type="button" class="mini" data-act="show">الخطوات</button>'
+      + '<button type="button" class="mini" data-act="new">ابدأ مونتاج منه</button>'
+      + '<button type="button" class="mini" data-act="grade">حطّ تدريجه على المونتاج المفتوح</button>'
+      + '</div><div class="flowbody" hidden></div></div>';
+  }).join('');
+
+  box.querySelectorAll('.flowcard[data-f]').forEach(card => {
+    const name = card.dataset.f;
+    card.querySelectorAll('button[data-act]').forEach(b => {
+      b.onclick = () => flowAct(b.dataset.act, name, card);
+    });
+  });
+  if (FLOPEN) {
+    const c = box.querySelector('.flowcard[data-f="' + FLOPEN + '"]');
+    if (c) flowShow(FLOPEN, c);
+  }
+}
+
+async function flowAct(act, name, card) {
+  if (act === 'show') {
+    const body = card.querySelector('.flowbody');
+    if (!body.hidden) { body.hidden = true; FLOPEN = null; return; }
+    return flowShow(name, card);
+  }
+
+  if (act === 'new') {
+    const nm = prompt('اسم المونتاج الجديد:', name);
+    if (!nm) return;
+    const r = await api('/api/flow-new', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flow: name, name: nm}),
+    });
+    let m = 'اتعمل مونتاج «' + r.name + '» بـ' + r.tracks + ' تراك';
+    if ((r.missing || []).length) m += ' · ملفات براند ناقصة: ' + r.missing.length;
+    toast(m, 5000);
+    if (typeof loadEdits === 'function') loadEdits();
+    return;
+  }
+
+  if (act === 'grade') {
+    const doc = flowDoc();
+    if (!doc) return toast('اختار مونتاج في شاشة المونتاج الأول', 3500);
+    // معاينة الأول — مش هنكتب في مستند من غير ما نقول هيتغيّر إيه
+    const pv = await api('/api/flow-grade', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flow: name, name: doc}),
+    });
+    if (!pv.clips.length) return toast('التدريج متحطّ خلاص على كل الكليبات', 3500);
+    const had = pv.clips.filter(c => c.had).length;
+    let q = 'هيتحطّ تدريج الفلو على ' + pv.clips.length + ' كليب في «'
+      + doc + '»';
+    if (had) q += '، منهم ' + had + ' عليهم تدريج تاني هيتمسح';
+    if (!confirm(q + '.\nتكمّل؟')) return;
+    const r = await api('/api/flow-grade', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({flow: name, name: doc, apply: true}),
+    });
+    toast('اتحطّ على ' + r.clips.length + ' كليب — افتح المونتاج تاني عشان تشوفه', 5000);
+  }
+}
+
+async function flowShow(name, card) {
+  const body = card.querySelector('.flowbody');
+  body.hidden = false;
+  body.innerHTML = 'بيقرا…';
+  FLOPEN = name;
+  let f;
+  try { f = await api('/api/flow?name=' + encodeURIComponent(name)); }
+  catch (e) { body.hidden = true; FLOPEN = null; return; }
+
+  const KZ = {video: 0, text: 1, sticker: 2};
+  const layers = (f.tracks || []).slice().sort((a, b) =>
+    (a.z != null ? a.z : (KZ[a.kind] != null ? KZ[a.kind] : 9)) -
+    (b.z != null ? b.z : (KZ[b.kind] != null ? KZ[b.kind] : 9)));
+
+  let h = '';
+  h += '<h4>الطبقات من تحت لفوق</h4><div class="flowlayer">';
+  for (const t of layers) {
+    h += '<b>' + esc(t.id) + '</b>'
+      + '<span>' + (t.z != null ? 'z=' + t.z : '—') + '</span>'
+      + '<span>' + esc(t.name || t.kind) + '</span>'
+      + '<span>' + (t.clips || 0) + ' كليب'
+      + ((f.grades || {})[t.id] ? ' · تدريج' : '') + '</span>';
+  }
+  h += '</div>';
+
+  if (f.separation) {
+    h += '<p class="fnote">فصل الشخص عن الخلفية: <b>' + f.separation
+      + '×</b></p>';
+  }
+
+  const gs = Object.keys(f.grades || {});
+  if (gs.length) {
+    h += '<h4>الأرقام المقيسة</h4><ul>';
+    for (const tid of gs) {
+      const b = f.grades[tid].basic || {};
+      const bits = Object.keys(b).filter(k => k !== 'on')
+        .map(k => k + ' ' + b[k]).join(' · ');
+      h += '<li><b>' + esc(tid) + '</b> — ' + esc(bits);
+      for (const alt of ((f.variants || {})[tid] || [])) {
+        const ab = alt.grade.basic || {};
+        const abits = Object.keys(ab).filter(k => k !== 'on')
+          .map(k => k + ' ' + ab[k]).join(' · ');
+        h += '<span class="why">تنويعة (' + alt.clips + ' كليب · '
+          + esc((alt.srcs || []).join('، ')) + '): ' + esc(abits) + '</span>';
+      }
+      h += '</li>';
+    }
+    h += '</ul>';
+  }
+
+  if ((f.stickers || []).length) {
+    h += '<h4>طبقات البراند</h4><ul>' + f.stickers.map(st =>
+      '<li><b>' + esc(st.track) + '</b> — <code>' + esc(st.src)
+      + '</code></li>').join('') + '</ul>';
+  }
+
+  if ((f.steps || []).length) {
+    h += '<h4>الخطوات</h4><ol>' + f.steps.map(st => {
+      const line = typeof st === 'string' ? st : (st.do || '');
+      const tool = (st && st.tool) ? ' <code>' + esc(st.tool) + '</code>' : '';
+      const why = (st && st.why)
+        ? '<span class="why">ليه: ' + mdi(st.why) + '</span>' : '';
+      return '<li>' + mdi(line) + tool + why + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  for (const [k, head] of [['checks', 'الفحص'], ['traps', 'فخاخ الفلو ده']]) {
+    if (!(f[k] || []).length) continue;
+    h += '<h4>' + head + '</h4><ul>' + f[k].map(x =>
+      '<li>' + mdi(typeof x === 'string' ? x : (x.do || '')) + '</li>'
+    ).join('') + '</ul>';
+  }
+
+  for (const n of (f.pin_notes || [])) {
+    h += '<p class="fnote">ملاحظة تثبيت: ' + esc(n) + '</p>';
+  }
+  body.innerHTML = h;
+}
+
+async function flowPin() {
+  const doc = flowDoc();
+  if (!doc) return toast('اختار مونتاج في شاشة المونتاج الأول', 3500);
+  const nm = prompt('اسم الفلو (إنجليزي، من غير مسافات):', doc);
+  if (!nm) return;
+  const title = prompt('عنوان عربي قصير:', '') || nm;
+  const note = prompt('يتستعمل إمتى؟ سطر واحد:', '') || '';
+  const r = await api('/api/flow-pin', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({flow: nm, name: doc, title: title, note: note}),
+  });
+  toast('اتثبّت: ' + r.tracks + ' تراك · ' + r.grades + ' تدريج · '
+    + r.stickers + ' طبقة براند'
+    + (r.separation ? ' · فصل ' + r.separation + '×' : ''), 6000);
+  flowFill();
+}

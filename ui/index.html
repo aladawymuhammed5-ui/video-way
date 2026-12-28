@@ -21,6 +21,7 @@
         <button type="button" class="tab" data-tool="voice">صوت ← نص</button>
         <button type="button" class="tab" data-tool="cut">عزل الشخص</button>
         <button type="button" class="tab" data-tool="note">بورد الفريمات</button>
+        <button type="button" class="tab" data-tool="flow">الفلو</button>
         <span class="msep"></span>
         <button type="button" class="tab" data-tool="reels">ريلز من نص</button>
         <button type="button" class="tab" data-tool="raw">فيديو خام</button>
@@ -479,6 +480,22 @@
     <p class="note" id="outPath" style="margin:8px 0 0"></p>
   </div>
   <div id="grid" class="grid"></div>
+</main>
+
+<!-- ==================================================== الفلو -->
+<main id="v-flow" class="view" hidden>
+  <div class="pad">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">الفلو</h2>
+      <span class="grow"></span>
+      <button type="button" id="flowPin" class="mini">ثبّت فلو من مونتاج</button>
+    </div>
+    <p class="note">التمبلتس بتثبّت <b>الشكل</b>. الفلو بيثبّت
+      <b>الطريقة</b>: التراكات وترتيبها، وأرقام التدريج المقيسة،
+      وطبقات البراند، والخطوات بالترتيب، والفخاخ اللي وقعنا فيها.
+      كل ما فلو ينجح، ثبّته هنا.</p>
+    <div id="flowList"></div>
+  </div>
 </main>
 
 <!-- ================================================= ملفات المشروع -->
