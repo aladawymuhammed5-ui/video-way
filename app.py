@@ -184,6 +184,13 @@ def flow_mod():
     return importlib.import_module("flow")
 
 
+def space_mod():
+    """space.py بيتحمّل عند الطلب — زي edit_mod بالظبط."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    return importlib.import_module("space")
+
+
 def edits_list():
     d = HERE / "edits"
     d.mkdir(exist_ok=True)
@@ -1063,6 +1070,26 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/room":
                 return self.send_json(room_read((q.get("name") or [""])[0]))
 
+            if p == "/api/spaces":
+                S = space_mod()
+                return self.send_json({
+                    "spaces": S.lst(),
+                    "kinds": S.KINDS,
+                    "flows": [f["name"] for f in flow_mod().ls()]})
+
+            if p == "/api/space":
+                S = space_mod()
+                nm = (q.get("name") or [""])[0]
+                if not nm:
+                    return self.send_json({"error": "محتاج اسم"}, 400)
+                if not S.path_of(nm).exists():
+                    return self.send_json({"error": "مفيش مساحة بالاسم ده"},
+                                          404)
+                sp = S.load(nm)
+                return self.send_json({
+                    "space": sp, "total": round(S.total(sp), 2),
+                    "bad": S.check(sp), "warn": S.warn(sp)})
+
             if p == "/api/flows":
                 return self.send_json({"flows": flow_mod().ls()})
 
@@ -1359,6 +1386,48 @@ class H(BaseHTTPRequestHandler):
                     "dur": float(data.get("dur") or 0) or None,
                     "feather": float(data.get("feather") or 3),
                     "box": box})})
+
+            if u.path == "/api/space":
+                S = space_mod()
+                sp = data.get("space")
+                if data.get("new"):
+                    sp = S.new_doc(str(data.get("name") or "مساحة"),
+                                   data.get("flow") or None)
+                if not isinstance(sp, dict) or not sp.get("name"):
+                    return self.send_json({"error": "مساحة مش سليمة"}, 400)
+                sp["schema"] = S.SCHEMA
+                S.save(sp)
+                return self.send_json({
+                    "space": sp, "total": round(S.total(sp), 2),
+                    "bad": S.check(sp), "warn": S.warn(sp)})
+
+            if u.path == "/api/space/build":
+                S = space_mod()
+                nm = str(data.get("name") or "")
+                if not nm or not S.path_of(nm).exists():
+                    return self.send_json({"error": "مفيش مساحة بالاسم ده"},
+                                          404)
+                sp = S.load(nm)
+                bad = S.check(sp)
+                if bad:
+                    return self.send_json({"error": bad[0], "bad": bad}, 400)
+                doc, bad, missing = S.build(sp, data.get("as") or None)
+                if bad:
+                    return self.send_json({"error": bad[0], "bad": bad}, 400)
+                return self.send_json({
+                    "name": doc["name"], "duration": doc["duration"],
+                    "shots": len(doc["tracks"][0]["clips"]),
+                    "caps": len(doc["tracks"][1]["clips"]),
+                    "missing": missing})
+
+            if u.path == "/api/space/del":
+                S = space_mod()
+                nm = str(data.get("name") or "")
+                p2 = S.path_of(nm) if nm else None
+                if not p2 or not p2.exists():
+                    return self.send_json({"error": "مفيش مساحة"}, 404)
+                p2.unlink()
+                return self.send_json({"ok": True})
 
             if u.path == "/api/track":
                 # التتبّع بياخد ~٥ث لكل ثانية لقطة. السيرفر

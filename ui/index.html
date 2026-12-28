@@ -21,6 +21,7 @@
         <button type="button" class="tab" data-tool="voice">صوت ← نص</button>
         <button type="button" class="tab" data-tool="cut">عزل الشخص</button>
         <button type="button" class="tab" data-tool="note">بورد الفريمات</button>
+        <button type="button" class="tab" data-tool="space">المساحة</button>
         <button type="button" class="tab" data-tool="flow">الفلو</button>
         <span class="msep"></span>
         <button type="button" class="tab" data-tool="reels">ريلز من نص</button>
@@ -495,6 +496,50 @@
       وطبقات البراند، والخطوات بالترتيب، والفخاخ اللي وقعنا فيها.
       كل ما فلو ينجح، ثبّته هنا.</p>
     <div id="flowList"></div>
+  </div>
+</main>
+
+<!-- ================================================= المساحة -->
+<!-- الشاشة لازم تكون <main id="v-..."> واسمها متكتب في قايمة
+     الأدوات فوق، وإلا التبويب بيشتغل والشاشة تفضل مخفية من غير
+     أي رسالة. و`.view{display:flex}` أفقي فلازم عمود. -->
+<main id="v-space" class="view" hidden style="flex-direction:column">
+  <div class="pad">
+    <div class="row" style="align-items:center">
+      <h2 style="margin:0">المساحة</h2>
+      <select id="spPick"></select>
+      <span class="grow"></span>
+      <button type="button" id="spNew" class="mini">مساحة جديدة</button>
+    </div>
+    <p class="note"><b>الفلو</b> بيبصّ ورا: بيثبّت طريقة نجحت بعد ما
+      الريل يتسلّم. <b>المساحة</b> بتبصّ قدّام: بتكتب فيها الريل
+      مشهد مشهد <b>قبل</b> ما تبدأ، وزرار واحد بيحوّلها مونتاج.</p>
+
+    <div id="spBody" hidden>
+      <div class="sprow">
+        <label>الهدف</label><input id="spGoal" placeholder="الريل ده عايز يوصّل إيه">
+      </div>
+      <div class="sprow">
+        <label>لمين</label><input id="spWho" placeholder="مين اللي هيتفرّج">
+      </div>
+      <div class="sprow">
+        <label>ممنوع</label><input id="spNever" placeholder="حاجات ما تتقالش خالص">
+      </div>
+      <div class="sprow">
+        <label>الفلو</label><select id="spFlow"></select>
+        <span class="grow"></span>
+        <b id="spTotal"></b>
+      </div>
+
+      <div id="spWarn"></div>
+      <div id="spBeats"></div>
+
+      <div class="row" style="margin-top:14px">
+        <button type="button" id="spAdd" class="mini">+ مشهد</button>
+        <span class="grow"></span>
+        <button type="button" id="spBuild" class="go">اعمل المونتاج</button>
+      </div>
+    </div>
   </div>
 </main>
 

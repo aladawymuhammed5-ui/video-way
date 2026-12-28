@@ -1060,6 +1060,7 @@ function openTool(id, title) {
   el.hidden = false;
   document.getElementById('toolPane').hidden = false;
   if (id === 'note' && typeof nbFill === 'function') nbFill();
+  if (id === 'space' && typeof spaceFill === 'function') spaceFill();
   if (id === 'flow' && typeof flowFill === 'function') flowFill();
   if (id === 'out' && typeof drawOutputs === 'function') drawOutputs();
 }
@@ -1782,3 +1783,131 @@ async function flowPin() {
     + (r.separation ? ' · فصل ' + r.separation + '×' : ''), 6000);
   flowFill();
 }
+
+/* ============================================== المساحة
+
+   الفلو بيبصّ ورا (طريقة نجحت). المساحة بتبصّ قدّام: الريل مشهد
+   مشهد قبل ما يتبني، وزرار بيحوّلها مونتاج.
+
+   `ui/app.js` مش مغلّف في IIFE — الدوال دي عامة وبتتنادى من
+   `openTool`. (عكس `ui/timeline.js` اللي كله جوه `(() => {`،
+   واللي بيتكتب بعد قفلته بيبقى برّه ومابيشوفش حاجة.) */
+let SP = null;            // المساحة المفتوحة
+let SP_META = {kinds: {}, flows: []};
+
+async function spaceFill() {
+  const j = await api('/api/spaces');
+  SP_META = {kinds: j.kinds || {}, flows: j.flows || []};
+  const sel = $('#spPick');
+  const want = SP ? SP.name : sel.value;
+  sel.innerHTML = (j.spaces || []).map(s =>
+    `<option value="${s.name}">${s.name} — ${s.dur}ث · ${s.beats} مشهد</option>`
+  ).join('');
+  if (!j.spaces || !j.spaces.length) { $('#spBody').hidden = true; return; }
+  sel.value = (j.spaces.some(s => s.name === want) ? want : j.spaces[0].name);
+  await spaceOpen(sel.value);
+}
+
+async function spaceOpen(name) {
+  const j = await api('/api/space?name=' + encodeURIComponent(name));
+  SP = j.space;
+  $('#spBody').hidden = false;
+  $('#spGoal').value = SP.goal || '';
+  $('#spWho').value = SP.who || '';
+  $('#spNever').value = SP.never || '';
+  $('#spFlow').innerHTML = '<option value="">من غير فلو</option>' +
+    SP_META.flows.map(f =>
+      `<option value="${f}"${f === SP.flow ? ' selected' : ''}>${f}</option>`
+    ).join('');
+  spaceDraw(j);
+}
+
+function spaceDraw(j) {
+  $('#spTotal').textContent = (j.total ?? 0) + 'ث';
+  const ws = [...(j.bad || []).map(w => ['✗', w]),
+              ...(j.warn || []).map(w => ['⚠', w])];
+  $('#spWarn').innerHTML = ws.map(([s, w]) =>
+    `<div class="w">${s} ${w}</div>`).join('');
+
+  let t = 0;
+  $('#spBeats').innerHTML = (SP.beats || []).map((b, i) => {
+    const at = t; t += +b.dur || 0;
+    const kinds = Object.entries(SP_META.kinds).map(([k, n]) =>
+      `<option value="${k}"${k === b.kind ? ' selected' : ''}>${n}</option>`
+    ).join('');
+    const esc = v => String(v == null ? '' : v).replace(/"/g, '&quot;');
+    return `<div class="beat${b.src ? '' : ' nosrc'}" data-i="${i}">
+      <div class="bhead">
+        <span class="bt">${at.toFixed(1)}ث</span>
+        <select data-bk="kind">${kinds}</select>
+        <input type="number" data-bk="dur" step="0.1" style="width:76px"
+               value="${+b.dur || 0}">
+        <button type="button" class="mini bdel" data-bdel="${i}">احذف</button>
+      </div>
+      <div class="brow"><label>بيحصل إيه</label>
+        <input data-bk="shot" value="${esc(b.shot)}"
+               placeholder="وصف اللقطة"></div>
+      <div class="brow"><label>الكابشن</label>
+        <input data-bk="says" value="${esc(b.says)}"
+               placeholder="الكلام اللي هيتكتب · *كلمة* بلون البراند"></div>
+      <div class="brow"><label>المادة</label>
+        <input data-bk="src" value="${esc(b.src)}"
+               placeholder="مسار الملف — سيبه فاضي لو لسه ما صوّرتش"></div>
+    </div>`;
+  }).join('');
+
+  $$('#spBeats [data-bk]').forEach(el => el.addEventListener('change', () => {
+    const i = +el.closest('.beat').dataset.i;
+    const k = el.dataset.bk;
+    SP.beats[i][k] = (k === 'dur') ? (+el.value || 0) : el.value;
+    spaceSave();
+  }));
+  $$('#spBeats [data-bdel]').forEach(el => el.addEventListener('click', () => {
+    SP.beats.splice(+el.dataset.bdel, 1);
+    spaceSave();
+  }));
+}
+
+async function spaceSave() {
+  SP.goal = $('#spGoal').value;
+  SP.who = $('#spWho').value;
+  SP.never = $('#spNever').value;
+  SP.flow = $('#spFlow').value;
+  const j = await api('/api/space', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({space: SP})});
+  SP = j.space;
+  spaceDraw(j);
+}
+
+function spaceWire() {
+  const on = (sel, ev, fn) => { const e = $(sel); if (e) e.addEventListener(ev, fn); };
+  on('#spPick', 'change', e => spaceOpen(e.target.value));
+  ['#spGoal', '#spWho', '#spNever', '#spFlow'].forEach(s =>
+    on(s, 'change', spaceSave));
+  on('#spNew', 'click', async () => {
+    const name = prompt('اسم المساحة؟');
+    if (!name) return;
+    const j = await api('/api/space', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({new: true, name, flow: $('#spFlow').value || ''})});
+    SP = j.space;
+    await spaceFill();
+  });
+  on('#spAdd', 'click', () => {
+    const n = (SP.beats || []).length + 1;
+    SP.beats.push({id: 'b' + Date.now().toString(36), kind: 'say',
+                   dur: 2.5, shot: '', says: '', src: '', note: ''});
+    spaceSave();
+  });
+  on('#spBuild', 'click', async () => {
+    if (!SP) return;
+    const r = await api('/api/space/build', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name: SP.name})});
+    toast(`اتعمل مونتاج «${r.name}» — ${r.duration}ث · ${r.shots} لقطة · ` +
+          `${r.caps} كابشن` +
+          (r.missing ? ` · ⚠ ${r.missing} مشهد من غير مادة` : ''), 8000);
+  });
+}
+spaceWire();

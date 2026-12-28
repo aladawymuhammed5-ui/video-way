@@ -473,3 +473,20 @@ textarea{
   gap:6px 10px; font-size:12.5px; line-height:2;
 }
 .flowlayer b{font-weight:800}
+
+/* ============================================== المساحة */
+.sprow{display:flex;align-items:center;gap:10px;margin:8px 0}
+.sprow>label{min-width:68px;font-weight:700}
+.sprow>input,.sprow>select{flex:1;min-width:0}
+.beat{border:var(--bd);border-radius:8px;background:var(--cream);
+  box-shadow:var(--sh);padding:10px 12px;margin:10px 0}
+.beat .bhead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.beat .bhead .bt{font-weight:700;opacity:.6;min-width:52px}
+.beat .bhead select,.beat .bhead input[type=number]{width:auto}
+.beat .brow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.beat .brow>label{min-width:68px;opacity:.75}
+.beat .brow>input{flex:1;min-width:0}
+.beat .bdel{margin-inline-start:auto}
+.beat.nosrc{border-style:dashed;opacity:.92}
+#spWarn .w{background:#FFF3CD;border:var(--bd);border-radius:8px;
+  padding:8px 12px;margin:6px 0}
