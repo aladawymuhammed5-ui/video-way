@@ -67,6 +67,21 @@ function snapPoints(exceptId) {
 
 /* الجيران على نفس التراك: أقرب حافة قبل الكليب وأقرب حافة بعده.
    الكليب عمره ما يركب على جاره — بنوقّفه عند الحد وهو بيتسحب. */
+/* تختار لقطة والمؤشر برّاها = بتدرّج حاجة مش شايفها.
+
+   ده كان بيقرا «الألوان مبتتغيرش»: المؤشر على الصفر، واللقطة
+   المختارة من ٣.٣ لـ٤.٦، فالتدريج بيتحفظ صح والشاشة بتعرض لقطة
+   تانية. دافنشي بيعمل نفس الحاجة — تدوس على نود فالفيور بينط
+   عليها.
+
+   المؤشر بيروح **نص** اللقطة مش بدايتها: البداية غالبًا جوه
+   الانتقال، فاللي بتشوفه مخلوط باللقطة اللي قبلها. */
+function seekInto(c) {
+  const a = +c.t, b = a + (+c.dur || 0);
+  if (T >= a && T < b) return;            // جوّاها خلاص
+  seek(a + (b - a) / 2);
+}
+
 function limits(tr, c) {
   let lo = 0, hi = Infinity;
   for (const x of tr.clips) {
@@ -1545,7 +1560,7 @@ function bindLane() {
     }
     const hit = findClip(clipEl.dataset.clip);
     if (!hit) return;
-    SELC = hit.c.id; draw(); inspect();
+    SELC = hit.c.id; draw(); inspect(); seekInto(hit.c);
     const mode = e.target.classList.contains('h')
       ? (e.target.classList.contains('start') ? 'trimL' : 'trimR') : 'move';
     drag = {mode, hit, x0: e.clientX, t0: hit.c.t, d0: hit.c.dur,
@@ -2959,7 +2974,7 @@ function bindMenu() {
     const hit = findClip(el.dataset.clip);
     if (!hit) return;
     // الاختيار لازم يسبق القايمة: «قُص» و«دوبليكيت» بيقروا SELC
-    SELC = hit.c.id; draw(); inspect();
+    SELC = hit.c.id; draw(); inspect(); seekInto(hit.c);
     cmOpen(e.clientX, e.clientY, hit.c, hit.tr);
   });
   addEventListener('pointerdown', e => {

@@ -235,6 +235,9 @@ let W = 1080, H = 1920;
 const NODES = new Map();          // clip id ← عناصر الـDOM بتاعته
 const AUD = [];                   // عناصر الصوت
 let PLAYING = false, RAF = 0, T0 = 0, CLOCK = 0;
+/* وقت التايم لاين بالثواني لآخر رسمة. `CLOCK` حاجة تانية خالص —
+   `performance.now()` بالملي ثانية للتشغيل. */
+let AT = 0;
 
 let SAFE_T = 220, SAFE_B = 420, PAD = 72;
 const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
@@ -1119,6 +1122,7 @@ function markCovered(doc) {
 
 function render(t) {
   if (!DOC) return;
+  AT = t;                       // آخر لحظة اترسمت — `patch` محتاجها
   SEEKS = [];
   let CW = null;                       // حالة شريط اللون في الفريم ده
   for (const [, n] of NODES) {
@@ -1600,7 +1604,11 @@ window.addEventListener('message', async (e) => {
         n.layer._words = n.clip.anim === 'words'
           ? [...n.layer._el.querySelectorAll('.wd')] : null;
       }
-      render(CLOCK);
+      /* كان `render(CLOCK)` — و`CLOCK` ملي ثانية مش ثواني، فكل
+         لقطة كانت بتطلع «برّه وقتها» وتتخفي والدالة ما بترسمش
+         حاجة. يعني التدريج ماكانش بيبان وإنت بتسحب خالص: اللي
+         كان بيحدّثه هو إعادة بناء المحرّك بعد الحفظ، بعد ثانيتين. */
+      render(AT);
     }
   }
 });
