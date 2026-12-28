@@ -322,6 +322,35 @@
 #insp .keys{color:var(--dim); border-top:var(--bd); margin-top:12px; padding-top:10px}
 #insp .keys b{color:var(--ink)}
 
+/* لوحة أشكال خلفية النص — كروت صغيرة بمعاينة حقيقية.
+   ستايل المونتاج طيني: `--clay` و`--bd` و`--sh`. `--panel`
+   اسم «وضع داكن قديم» وفيه قاعدة `#insp` تانية بتغلبه. */
+.bgsec{margin:12px 0 4px; padding:10px; background:var(--clay);
+  border:var(--bd); border-radius:var(--r)}
+.bghead{font-weight:800; font-size:13px; margin:0 0 8px; color:var(--ink)}
+.bggrid{display:grid; grid-template-columns:repeat(2,1fr); gap:6px}
+.bgchip{display:flex; flex-direction:column; align-items:stretch; gap:4px;
+  padding:5px; background:var(--cream); border:var(--bd); border-radius:6px;
+  cursor:pointer; font:inherit; color:var(--ink)}
+.bgchip:hover{box-shadow:var(--sh)}
+.bgchip.on{outline:3px solid var(--coral); outline-offset:1px}
+.bglab{font-size:10.5px; line-height:1.2; text-align:center}
+.bgprev{display:block; height:30px; line-height:30px; text-align:center;
+  font-size:13px; font-weight:800; border-radius:3px; overflow:hidden;
+  background:linear-gradient(135deg,#6E6256,#39322B)}
+.bg-cap{color:#fff; text-shadow:0 2px 7px #000B}
+.bg-stroke{color:#FCF8EE; -webkit-text-stroke:2px #0B0B0C;
+  paint-order:stroke fill; text-shadow:0 0 4px #000E}
+.bg-scrim{color:#fff; background:linear-gradient(to top,#000C,#0000),
+  linear-gradient(135deg,#6E6256,#39322B)}
+.bg-dim{color:#fff; background:#0000008c}
+.bg-glass{color:#fff; background:#ffffff26; box-shadow:inset 0 0 0 1px #ffffff73}
+.bg-paper{color:#1A1713; background:#F0E9D8}
+.bg-red{color:#fff; background:#B8403B}
+.bg-under{color:#fff; box-shadow:inset 0 -7px 0 -3px #D94938}
+.bg-markb{color:#fff}
+.bg-plate{color:#101722; background:#FDFDFD}
+
 .fxbox{
   background:var(--cream); border:var(--bd); border-radius:8px;
   box-shadow:var(--sh);

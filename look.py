@@ -333,6 +333,8 @@ def contrast(doc, resolve):
             cid = c.get("id", "?")
             if c.get("mark"):
                 continue           # الشريط بياخد لونه معاه
+            if c.get("stroke"):
+                continue           # الستروك بيعزل الحرف عن أي خلفية
             # الصندوق اللي **لونه معروف بالظبط** بيتفحص زي اللوحة.
             # كان بيتعدّى كله، يعني أبيض على كريمي كان بيعدّي من غير
             # أي رسالة — نفس البق اللي مسكناه في اللوحة قبل كده.
@@ -376,10 +378,18 @@ def contrast(doc, resolve):
                 if fl is None:
                     continue
                 rt = ratio(fl, bg)
-                if rt >= WARN_AT:
+                # الحد ١.٩ معاير **ومعاه الظل الافتراضي** اللي بيغمّق
+                # حوالين الحروف. `shadow:"none"` بيشيله، فالنص بيحتاج
+                # تباين حقيقي أعلى.
+                lim = 2.6 if c.get("shadow") == "none" else WARN_AT
+                if rt >= lim:
                     continue
                 how = "مش باين" if rt < BAD_AT else "ضعيف"
-                if bxc:
+                if c.get("shadow") == "none" and rt >= WARN_AT:
+                    how = "ضعيف من غير ظل"
+                if c.get("shadow") == "none":
+                    fix = "شيل `shadow:\"none\"` أو حطّ `stroke`"
+                elif bxc:
                     fix = "غيّر لون النص أو لون الصندوق"
                 elif c.get("plate"):
                     # الحجاب والصندوق مالهمش معنى على لوحة:

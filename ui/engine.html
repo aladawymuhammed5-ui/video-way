@@ -167,6 +167,22 @@
     box-decoration-break:clone;-webkit-box-decoration-break:clone;
   }
   .cap .wd{display:inline-block}
+  /* ستروك حوالين الحروف — بيعزل الكلام عن أي لقطة من غير صندوق.
+     `paint-order` بيرسم الحد الأول والحشو فوقه، فنص العرض بس
+     اللي بيبان برّه؛ من غيره الحد بياكل من الحرف ويرفّعه.
+     ٠.٠٧٥em = ٦px على خط ٨٢px، يعني ٣px باينين — المقيس. */
+  .cap.stroked{
+    -webkit-text-stroke:var(--stroke-w,.095em) var(--stroke-c,#0B0B0C);
+    paint-order:stroke fill;
+  }
+  /* ظل جامد: أسود لازق في الحرف وبيتلاشى على ~٢٠px — المقيس */
+  /* الظلّ المكرّر بيضاعف كثافته — طبقة واحدة بتتفرّد على التمويه
+     وبتبقى خفيفة. القياس على خلفية **فاتحة** هو الحاكم: الريفرنس
+     خلفيته داكنة أصلاً فكان أي ظل يبان فيها. */
+  .cap.sh-hard{text-shadow:
+    0 0 .09em #000,0 0 .09em #000,0 0 .22em #000,
+    0 0 .40em #000D,0 .09em .55em #000C}
+  .cap.sh-none{text-shadow:none}
   /* حجاب تحت: الكلام يفضل مقروء فوق أي لقطة فاتحة.
      التعتيم والضباب بيتلاشوا لفوق بـmask عشان ما يبانش
      للحجاب حد مستقيم في نص الكادر. */
@@ -835,6 +851,14 @@ function buildText(layer, c) {
     if ((c.align || 'center') === 'left')  el.style.marginInlineEnd = '0';
   }
   if (c.emColor) el.style.setProperty('--accent', c.emColor);
+  if (c.stroke) {
+    el.classList.add('stroked');
+    el.style.setProperty('--stroke-c',
+      c.stroke === true ? '#0B0B0C' : c.stroke);
+    if (c.strokeW) el.style.setProperty('--stroke-w', c.strokeW + 'em');
+  }
+  if (c.shadow === 'hard') el.classList.add('sh-hard');
+  if (c.shadow === 'none') el.classList.add('sh-none');
   if (c.hi === 'bold') el.classList.add('hi-bold');
   if (c.under) {
     el.classList.add('underline');

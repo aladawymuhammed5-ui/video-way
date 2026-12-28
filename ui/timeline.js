@@ -815,25 +815,11 @@ function inspect() {
     h += row('الاصطفاف', `<select data-k="align">${
       [['center','نص'],['right','يمين'],['left','شمال']].map(([v,n]) =>
         `<option value="${v}"${(c.align||'center')===v?' selected':''}>${n}</option>`).join('')}</select>`);
-    h += row('الخلفية', `<select data-k="box">${
-      [['','من غير'],['dim','تغميق'],['glass','زجاج'],['ink','غامق'],
-       ['coral','مرجاني'],['cream','كريمي'],
-       ['paper','ورقة كريمي'],['red','ورقة أحمر']].map(([v,n]) =>
-        `<option value="${v}"${(c.box||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
+    h += bgSection(c);
     h += row('الحركة', `<select data-k="anim">${
       [['up','من تحت'],['down','من فوق'],['side','من الجنب'],
        ['pop','نطّة'],['none','من غير']].map(([v,n]) =>
         `<option value="${v}"${(c.anim||'up')===v?' selected':''}>${n}</option>`).join('')}</select>`);
-    h += row('حافة الكرت', `<select data-k="torn">${
-      [['','بتاعة الكرت'],['1','ممزّقة'],['0','مستقيمة']].map(([v,n]) =>
-        `<option value="${v}"${
-          (c.torn === undefined ? '' : (c.torn ? '1' : '0')) === v
-            ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
-    h += row('خط تحت الكلمة', `<select data-k="under">${
-      [['','من غير'],['#D94938','أحمر'],['1','لون البراند']].map(([v,n]) =>
-        `<option value="${v}"${
-          (c.under === true ? '1' : (c.under || '')) === v
-            ? ' selected' : ''}>${n}</option>`).join('')}</select>`);
     h += row('الميل', num('rot', c.rot ?? 0, '1'));
     h += row('التخانة', `<select data-k="weight">${
       [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدًا']].map(([v,n]) =>
@@ -957,6 +943,7 @@ function inspect() {
     <button type="button" class="danger" id="delC">احذف</button></div>`;
   box.innerHTML = h + KEYS;
 
+  if (tr.kind === 'text') wireBg(c);
   $$('#insp [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
     const v = el.type === 'number' ? (parseFloat(el.value) || 0) : el.value;
@@ -2373,4 +2360,73 @@ window.initTimeline = function () {
   showStart();
   refreshList();
 };
+
+  /* ---- خلفية النص: جوه الـIIFE عشان تشوف reloadEngine و inspect و queueSave ---- */
+  /* ===================== خلفية النص — لوحة الأشكال =====================
+     كل الأشكال دي كانت موجودة في المحرّك من زمان بس مكتوبة في JSON
+     بس، فمحدش كان يعرف إنها موجودة. اللوحة بتوريها بمعاينة صغيرة.
+
+     الضغطة بتمسح **كل** مفاتيح الخلفية الأول: لو حطّينا الناقص بس،
+     كابشن عليه `plate` كان هياخد `box` كمان ويبقى الاتنين فوق بعض —
+     نفس فخ `--grade` بالظبط. */
+
+  const BG_KEYS = ['box', 'torn', 'tornAmp', 'under', 'emColor', 'mark',
+                   'scrim', 'plate', 'stroke', 'strokeW', 'shadow',
+                   'pad', 'radius'];
+
+  const BG_STYLES = [
+    ['عادي',            {},                              'cap'],
+    ['ستروك وظل',       {stroke: true, shadow: 'hard'},   'stroke'],
+    ['حجاب تحت',        {scrim: 420},                    'scrim'],
+    ['تغميق',           {box: 'dim'},                    'dim'],
+    ['زجاج',            {box: 'glass'},                  'glass'],
+    ['ورقة كريمي',      {box: 'paper'},                  'paper'],
+    ['ورقة أحمر',       {box: 'red'},                    'red'],
+    ['خط تحت الكلمة',   {under: '#D94938'},              'under'],
+    ['شريط ورا الكلمة', {mark: '#BE0019'},               'markb'],
+    ['لوحة كاملة',      {plate: '#FDFDFD', color: '#101722'}, 'plate'],
+  ];
+
+  /* الشكل الحالي = أول واحد كل مفاتيحه مطابقة اللي في الكليب */
+  function bgCurrent(c) {
+    let best = 0, bestN = -1;
+    BG_STYLES.forEach(([, keys], i) => {
+      const ks = Object.keys(keys);
+      const ok = ks.every(k => JSON.stringify(c[k]) === JSON.stringify(keys[k]));
+      const extra = BG_KEYS.some(k => c[k] !== undefined && !(k in keys));
+      if (ok && !extra && ks.length > bestN) { best = i; bestN = ks.length; }
+    });
+    return bestN < 0 ? -1 : best;
+  }
+
+  function bgSection(c) {
+    const cur = bgCurrent(c);
+    const chips = BG_STYLES.map(([name, , cls], i) =>
+      `<button type="button" class="bgchip${i === cur ? ' on' : ''}"
+         data-bg="${i}" title="${name}">
+         <span class="bgprev bg-${cls}">نص</span>
+         <span class="bglab">${name}</span></button>`).join('');
+    return `<div class="bgsec">
+      <div class="bghead">خلفية النص</div>
+      <div class="bggrid">${chips}</div>
+      <div class="hint">الكلام يفضل مقروء فوق أي لقطة. الاختيار بيمسح
+        الشكل اللي قبله — ما ينفعش شكلين فوق بعض. و<code>--look</code>
+        بيقيس القراية الفعلية قبل الرندر.</div>
+      ${cur < 0 ? '<div class="hint">الشكل الحالي مخصّص بالإيد.</div>' : ''}
+    </div>`;
+  }
+
+  /* بتتنادى من `inspect()` بعد ما اللوحة تتبني */
+  function wireBg(c) {
+    $$('#insp [data-bg]').forEach(el => el.addEventListener('click', () => {
+      const keys = BG_STYLES[+el.dataset.bg][1];
+      BG_KEYS.forEach(k => delete c[k]);
+      if (!('color' in keys)) delete c.color;
+      Object.assign(c, JSON.parse(JSON.stringify(keys)));
+      reloadEngine();            // الخلفية بتتبني وقت التحميل مش كل فريم
+      inspect();                 // اللوحة بتتغيّر: الشكل المختار بيتعلّم
+      queueSave();
+    }));
+  }
+
 })();
