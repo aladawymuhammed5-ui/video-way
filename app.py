@@ -1375,6 +1375,8 @@ class H(BaseHTTPRequestHandler):
                 at = data.get("at")
                 if at is not None:
                     cmd += ["--at", str(at)]
+                if str(data.get("mode") or "") in ("follow", "lock"):
+                    cmd += ["--mode", str(data["mode"])]
                 r = subprocess.run(cmd, cwd=str(HERE), capture_output=True,
                                    text=True, encoding="utf-8",
                                    errors="replace", timeout=900)

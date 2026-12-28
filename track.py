@@ -9,8 +9,9 @@ track.py — الكاميرا تتبع الشخص. اللقطة الثابتة �
     python -I track.py ملف.mp4 --start 2 --dur 6
 
 المفاتيح:
-    --on head|body   نقطة التتبّع — الافتراضي الراس (زي كاب كات)
+    --on auto|head|body  نقطة التتبّع — auto بيقيس الاتنين وياخد الأهدى
     --at 0.5         مكان الشخص في الكادر أفقيًا، ٠=يمين ١=شمال
+    --mode follow|lock  لحاق مريح، أو قفل صلب زي كاب كات
     --dead 0.10      منطقة ميتة: الكاميرا ما تتحركش غير لما يخرج منها
     --zoom auto|1.4  الزووم — auto بيحسب أقل زووم ما يبيّنش فراغ
 
@@ -143,23 +144,38 @@ def path_of(src, start, dur, on="head", quiet=False, near=None):
             "src": x, "r1i": rec[0], "r2i": rec[1],
             "r3i": rec[2], "r4i": rec[3], "downsample_ratio": ratio})
         m = pha[0, 0] > 0.5
-        t = i / fps
         if m.sum() > (W * H) * 0.004:
             x0, x1 = _blob(m, W, last_u, near)
             sub = m[:, x0:x1 + 1]
             ys = np.where(sub.any(1))[0]
-            xs = np.where(sub.any(0))[0] + x0
-            u = (xs.min() + xs.max()) / 2 / W
-            last_u = u
-            if on == "head":
-                # الراس: ربع المسافة من قمّة القناع — نفس النقطة
-                # اللي الشرح بيقول تحطّها «over the head»
-                v = (ys.min() + (ys.max() - ys.min()) * 0.22) / H
-            else:
-                v = (ys.min() + ys.max()) / 2 / H
-            out.append((t, float(u), float(v)))
+            y0, y1 = int(ys.min()), int(ys.max())
+            # مركز الكتلة مش نص الصندوق: الصندوق بيتحدّد بأبعد
+            # بكسل فبينطّ **بكسل كامل** مرة واحدة — على عرض تحليل
+            # ٢٥٦ ده ٤.٢px من كادر ١٠٨٠. مركز الكتلة بيتحرّك ناعم
+            # وبيدّي دقة تحت البكسل ببلاش: الرجفة نزلت من ٢.١١
+            # لـ٠.٥٣px للفريم على نفس اللقطة.
+            def cen(mask):
+                col = mask.sum(0).astype(float)
+                tot = col.sum()
+                if not tot:
+                    return None
+                return float((col * np.arange(x0, x0 + len(col))).sum()
+                             / tot) / W
+            # الراس: أعلى ٢٤٪ من القناع — نفس النقطة اللي الشرح
+            # بيقول تحطّها «over the head»
+            hh = max(2, int((y1 - y0) * 0.24))
+            uh = cen(sub[y0:y0 + hh])
+            ub = cen(sub)
+            if uh is None or ub is None:
+                out.append((i / fps, None, None, None, None))
+                i += 1
+                continue
+            vh = (y0 + (y1 - y0) * 0.22) / H
+            vb = (y0 + y1) / 2 / H
+            last_u = uh if on == "head" else ub
+            out.append((i / fps, uh, vh, ub, vb))
         else:
-            out.append((t, None, None))
+            out.append((i / fps, None, None, None, None))
         i += 1
         if i % 60 == 0 and not quiet:
             el = time.time() - t0
@@ -168,7 +184,7 @@ def path_of(src, start, dur, on="head", quiet=False, near=None):
     dec.wait()
     if not out:
         raise SystemExit("ما قدرتش أقرا أي فريم من اللقطة.")
-    found = sum(1 for _, u, _ in out if u is not None)
+    found = sum(1 for r in out if r[1] is not None)
     if found < len(out) * 0.5:
         raise SystemExit(
             f"الشخص ظهر في {found} فريم من {len(out)} بس — "
@@ -198,6 +214,43 @@ def _smooth(vals, n):
         a, b = max(0, i - half), min(len(vals), i + half + 1)
         out.append(sum(vals[a:b]) / (b - a))
     return out
+
+
+def pick(pts, on="auto"):
+    """بيختار نقطة التتبّع: الراس ولا الجسم.
+
+    مفيش واحد أحسن دايمًا — مقيس على لقطتين:
+
+        الشخص بيتحرّك في الكادر   الراس ١.٨٣px · الجسم ٤.٧٩px
+        الشخص قاعد بيتكلم         الراس ٠.٥٣px · الجسم ٠.٢٥px
+
+    اللي بيتنطّ دراعاته ورجليه بتفتح صندوق القناع فالجسم بيرجف،
+    واللي قاعد بيلف راسه وهو بيتكلم والجذع ثابت فالراس بيرجف.
+    فالأداة بتقيس الاتنين وبتاخد الأهدى.
+    """
+    hd = [(t, u, v) for t, u, v, _, _ in pts]
+    bd = [(t, u, v) for t, _, _, u, v in pts]
+    if on == "head":
+        return hd, "head", None
+    if on == "body":
+        return bd, "body", None
+    jh = _jitter(_fill([u for _, u, _ in hd]))
+    jb = _jitter(_fill([u for _, u, _ in bd]))
+    return ((hd, "head", (jh, jb)) if jh <= jb else (bd, "body", (jh, jb)))
+
+
+def _jitter(vals):
+    """متوسط الفرق بين فريم والفريم اللي قبله — كسر من الكادر.
+
+    ده مقياس «رعشة» الكشف نفسه. أي منطقة ميتة أصغر منه معناها
+    إن الكاميرا بتقلّد رعشة الموديل مش حركة الشخص.
+    """
+    if len(vals) < 3:
+        return 0.0
+    # المتوسط مش الوسيط: الوسيط بيطلع **صفر** لما الشخص يبقى
+    # شبه واقف، فالمنطقة الميتة بتنزل للأرضية وهي مش عارفة ليه.
+    d = [abs(vals[i] - vals[i - 1]) for i in range(1, len(vals))]
+    return sum(d) / len(d)
 
 
 def _deadzone(vals, dead):
@@ -243,14 +296,32 @@ def _simplify(ts, xs, ys, tol=0.004):
 
 
 # ------------------------------------------------------------ الحساب
-def plan(pts, fps, at="auto", atv="auto", dead=0.10, zoom="auto",
-         smooth=0.35):
-    """بيحوّل مسار الشخص لنقط `camk`."""
+def plan(pts, fps, at="auto", atv="auto", dead=None, zoom="auto",
+         smooth=None, mode="follow"):
+    """بيحوّل مسار الشخص لنقط `camk`.
+
+    `mode`:
+      follow  الكاميرا بتلحق على مهلها — الافتراضي، مريح للعين
+      lock    بتفضل قافلة عليه زي كاب كات. المنطقة الميتة بتتحسب
+              من **رجفة الكشف المقيسة** مش بتتصفّر: تصفيرها بيخلّي
+              الكاميرا تقلّد رعشة الموديل (٢.٩٥px للفريم على لقطة
+              مقيسة = حوالي ٤px اهتزاز عند زووم ١.٤). ده بيتقري
+              رعشة مش قفل.
+    """
     ts = [t for t, _, _ in pts]
-    us = _deadzone(_smooth(_fill([u for _, u, _ in pts]),
-                           max(1, int(smooth * fps))), dead)
-    vs = _deadzone(_smooth(_fill([v for _, _, v in pts]),
-                           max(1, int(smooth * fps))), dead * 1.4)
+    ru = _fill([u for _, u, _ in pts])
+    rv = _fill([v for _, _, v in pts])
+    jit = _jitter(ru)
+
+    if mode == "lock":
+        sm = 0.12 if smooth is None else smooth
+        dz = max(0.012, min(0.06, jit * 3)) if dead is None else dead
+    else:
+        sm = 0.35 if smooth is None else smooth
+        dz = 0.10 if dead is None else dead
+
+    us = _deadzone(_smooth(ru, max(1, int(sm * fps))), dz)
+    vs = _deadzone(_smooth(rv, max(1, int(sm * fps))), dz * 1.4)
 
     umin, umax = min(us), max(us)
     vmin, vmax = min(vs), max(vs)
@@ -290,6 +361,8 @@ def plan(pts, fps, at="auto", atv="auto", dead=0.10, zoom="auto",
              "panX": round(xs[i], 4), "panY": round(ys[i], 4)} for i in idx]
     return {
         "camk": camk, "zoom": z, "need": need,
+        "mode": mode, "dead": dz, "smooth": sm,
+        "jitter": jit,
         "u": (umin, umax), "v": (vmin, vmax),
         "move": (max(xs) - min(xs), max(ys) - min(ys)),
         "at": at, "atv": atv, "clipped": clipped,
@@ -302,12 +375,20 @@ def report(r, quiet=False):
         return
     print(f"\nالشخص اتحرّك أفقيًا {r['u'][0]:.2f}→{r['u'][1]:.2f} "
           f"ورأسيًا {r['v'][0]:.2f}→{r['v'][1]:.2f} من المصدر")
+    print(f"الوضع: {r['mode']} · منطقة ميتة {r['dead']:.3f} · "
+          f"تنعيم {r['smooth']:.2f}ث · رجفة الكشف "
+          f"{r['jitter'] * 1080:.2f}px للفريم")
     print(f"مكانه في الكادر: {r['at']:.2f} أفقي · {r['atv']:.2f} رأسي")
     print(f"أقل زووم ما يبيّنش فراغ: {r['need']:.2f}×  "
           f"(المستعمل {r['zoom']:.2f}×)")
     print(f"حركة الكاميرا: {r['move'][0]:.3f} أفقي · "
           f"{r['move'][1]:.3f} رأسي")
     print(f"{len(r['camk'])} نقطة من {r['frames']} فريم")
+    if r["need"] > 1.85:
+        print(f"⚠ الزووم المطلوب {r['need']:.2f}× — قصّة تقيلة. "
+              "الشخص بياخد جزء صغير من الكادر أو بيتحرّك كتير. "
+              "قرّب التصوير، أو زوّد `--dead`، أو ثبّت `--zoom` أقل "
+              "واقبل إنه يخرج شوية من النص.")
     if r["clipped"]:
         print(f"⚠ {r['clipped']} فريم اتحدّوا عند الحافة — "
               "الشخص خرج برّه اللي الزووم ده يقدر يلحقه. "
@@ -320,12 +401,15 @@ def main(argv=None):
     ap.add_argument("clip", nargs="?", help="رقم اللقطة جوه المونتاج")
     ap.add_argument("--start", type=float, default=0.0)
     ap.add_argument("--dur", type=float, default=None)
-    ap.add_argument("--on", choices=["head", "body"], default="head")
+    ap.add_argument("--on", choices=["auto", "head", "body"], default="auto",
+                    help="auto بيقيس الاتنين وياخد الأهدى")
     ap.add_argument("--at", default="auto",
                     help="مكانه أفقيًا — auto بيقلّل الزووم، أو رقم")
     ap.add_argument("--atv", default="auto")
-    ap.add_argument("--dead", type=float, default=0.10)
-    ap.add_argument("--smooth", type=float, default=0.35)
+    ap.add_argument("--mode", choices=["follow", "lock"], default="follow",
+                    help="follow بتلحق على مهلها · lock بتفضل قافلة عليه")
+    ap.add_argument("--dead", type=float, default=None)
+    ap.add_argument("--smooth", type=float, default=None)
     ap.add_argument("--zoom", default="auto")
     ap.add_argument("--near", type=float, default=None,
                     help="مين تتبع لو فيه أكتر من شخص — كسر من العرض")
@@ -350,10 +434,17 @@ def main(argv=None):
         src = a.target
         start, dur = a.start, a.dur
 
-    pts, fps = path_of(src, start, dur, a.on, quiet=a.json, near=a.near)
+    raw, fps = path_of(src, start, dur, a.on, quiet=a.json, near=a.near)
+    pts, chose, both = pick(raw, a.on)
     r = plan(pts, fps, at=a.at, atv=a.atv, dead=a.dead,
-             zoom=a.zoom, smooth=a.smooth)
+             zoom=a.zoom, smooth=a.smooth, mode=a.mode)
+    r["on"] = chose
+    r["both"] = both
     if not a.json:
+        if both:
+            print(f"نقطة التتبّع: {'الراس' if chose == 'head' else 'الجسم'}"
+                  f" — رجفة الراس {both[0] * 1080:.2f}px"
+                  f" والجسم {both[1] * 1080:.2f}px")
         report(r)
 
     if a.apply:

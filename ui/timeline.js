@@ -960,6 +960,9 @@ function inspect() {
   if (tr.kind === 'video' && c.src)
     h += `<div class="row" style="margin-top:10px">
       <button type="button" class="mini" id="trackC">🎯 خلّي الكاميرا تتبعه</button>
+      <select id="trackM" style="margin-inline-start:8px">
+        <option value="follow">لحاق مريح</option>
+        <option value="lock">قفل صلب</option></select>
       </div><div class="hint">بيلاقي الشخص في كل فريم وبيكتب حركة
       كاميرا تفضل عليه — الخلفية هي اللي بتعدّي. بياخد حوالي ٥ ثواني
       لكل ثانية لقطة. لو في الكادر أكتر من شخص، حطّ المؤشر على اللي
@@ -985,11 +988,12 @@ function inspect() {
     try {
       const r = await fetch('/api/track', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: DOC.name, clip: c.id})
+        body: JSON.stringify({name: DOC.name, clip: c.id,
+                              mode: ($('#trackM') || {}).value || 'follow'})
       }).then(x => x.json());
       if (r.error) throw new Error(r.error);
-      toast(`الكاميرا بتتبعه: زووم ${(+r.zoom).toFixed(2)}× · ` +
-            `${r.camk.length} نقطة` +
+      toast(`بيتبع ${r.on === 'head' ? 'الراس' : 'الجسم'}: ` +
+            `زووم ${(+r.zoom).toFixed(2)}× · ${r.camk.length} نقطة` +
             (r.clipped ? ` · ⚠ ${r.clipped} فريم عند الحافة` : ''), 6000);
       await openDoc(DOC.name);
     } catch (e) {
