@@ -1605,7 +1605,7 @@ async function flowFill() {
       + '<div class="frow">'
       + '<button type="button" class="mini" data-act="show">الخطوات</button>'
       + '<button type="button" class="mini" data-act="new">ابدأ مونتاج منه</button>'
-      + '<button type="button" class="mini" data-act="grade">حطّ تدريجه على المونتاج المفتوح</button>'
+      + '<button type="button" class="mini" data-act="grade">حطّ أرقامه على المونتاج المفتوح</button>'
       + '</div><div class="flowbody" hidden></div></div>';
   }).join('');
 
@@ -1652,11 +1652,11 @@ async function flowAct(act, name, card) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({flow: name, name: doc}),
     });
-    if (!pv.clips.length) return toast('التدريج متحطّ خلاص على كل الكليبات', 3500);
+    if (!pv.clips.length) return toast('أرقام الفلو متحطّة خلاص على كل الكليبات', 3500);
     const had = pv.clips.filter(c => c.had).length;
-    let q = 'هيتحطّ تدريج الفلو على ' + pv.clips.length + ' كليب في «'
+    let q = 'هيتحطّ شكل الفلو على ' + pv.clips.length + ' كليب في «'
       + doc + '»';
-    if (had) q += '، منهم ' + had + ' عليهم تدريج تاني هيتمسح';
+    if (had) q += '، منهم ' + had + ' عليهم شكل تاني هيتمسح';
     if (!confirm(q + '.\nتكمّل؟')) return;
     const r = await api('/api/flow-grade', {
       method: 'POST',
@@ -1711,6 +1711,25 @@ async function flowShow(name, card) {
           .map(k => k + ' ' + ab[k]).join(' · ');
         h += '<span class="why">تنويعة (' + alt.clips + ' كليب · '
           + esc((alt.srcs || []).join('، ')) + '): ' + esc(abits) + '</span>';
+      }
+      h += '</li>';
+    }
+    h += '</ul>';
+  }
+
+  const cps = Object.keys(f.captions || {});
+  if (cps.length) {
+    h += '<h4>شكل الكابشن</h4><ul>';
+    for (const tid of cps) {
+      const sh = f.captions[tid];
+      h += '<li><b>' + esc(tid) + '</b> — '
+        + esc(Object.keys(sh).map(k => k + ' ' + sh[k]).join(' · '));
+      for (const alt of ((f.cap_variants || {})[tid] || [])) {
+        const ab = alt.shape;
+        h += '<span class="why">تنويعة (' + alt.clips + ' كليب · '
+          + esc((alt.ids || []).join('، ')) + '): '
+          + esc(Object.keys(ab).map(k => k + ' ' + ab[k]).join(' · '))
+          + '</span>';
       }
       h += '</li>';
     }

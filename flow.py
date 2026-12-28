@@ -122,6 +122,43 @@ def _one_grade(clips):
     return main, alts
 
 
+# المفاتيح اللي بتخص الكليب نفسه مش شكله — مابتتثبّتش
+CAP_SKIP = ("id", "t", "dur", "text", "src", "in", "srcW", "srcH")
+
+
+def _cap_shape(clips):
+    """شكل الكابشن السايد في التراك + التنويعات.
+
+    ٩٦ كابشن في المستندات كلها بيستعملوا ١٣ شكل بس، وأول تلاتة
+    بيغطّوا نصّهم. الشكل ده (المكان والحجم والصندوق والحجاب) هو
+    اللي بيتعب في ظبطه، مش الكلام — فهو اللي بيتثبّت.
+    """
+    seen = {}
+    for c in clips:
+        sh = {k: v for k, v in c.items() if k not in CAP_SKIP}
+        if not sh:
+            continue
+        k = json.dumps(sh, sort_keys=True, ensure_ascii=False)
+        e = seen.setdefault(k, {"n": 0, "ids": []})
+        e["n"] += 1
+        e["ids"].append(c.get("id"))
+    if not seen:
+        return None, [], None
+    order = sorted(seen.items(), key=lambda kv: -kv[1]["n"])
+    top = order[0][1]["n"]
+    n = sum(v["n"] for v in seen.values())
+    # شكل بيغطّي كابشنين من تسعة مش شكل الفلو — ده كابشنز
+    # مفصّلة واحد واحد. لو اتثبّت، `--grade` هيسطّح التسعة كلهم
+    # على شكل الاتنين. الشرط: نصّهم على الأقل، وكليبين على الأقل.
+    if top < 2 or top * 2 < n:
+        return None, [], (f"الكابشنز مفصّلة واحد واحد — أكتر شكل "
+                          f"متكرر على {top} من {n}، فمفيش شكل اتثبّت")
+    main = json.loads(order[0][0])
+    alts = [{"shape": json.loads(k), "clips": v["n"],
+             "ids": v["ids"]} for k, v in order[1:]]
+    return main, alts, None
+
+
 def _exposure(g):
     if not g:
         return None
@@ -171,6 +208,15 @@ def _md(fl):
                                    if k != "on")
                 L.append(f"  - تنويعة ({alt['clips']} كليب · "
                          f"{'، '.join(alt['srcs'])}): {abits}")
+    if fl.get("captions"):
+        L += ["", "## شكل الكابشن", ""]
+        for tid, sh in fl["captions"].items():
+            bits = " · ".join(f"{k} {v}" for k, v in sh.items())
+            L.append(f"- **{tid}** — {bits}")
+            for alt in (fl.get("cap_variants") or {}).get(tid) or []:
+                ab = " · ".join(f"{k} {v}" for k, v in alt["shape"].items())
+                L.append(f"  - تنويعة ({alt['clips']} كليب · "
+                         f"{'، '.join(str(i) for i in alt['ids'])}): {ab}")
     if fl.get("stickers"):
         L += ["", "## طبقات البراند", ""]
         for st in fl["stickers"]:
@@ -208,7 +254,7 @@ def pin(doc_name, flow_name, title=None, note=None):
     dur = float(doc.get("duration") or E.doc_end(doc))
 
     tracks, grades, stickers, notes = [], {}, [], []
-    variants = {}
+    variants, captions, cap_variants = {}, {}, {}
     for tr in doc["tracks"]:
         clips = tr.get("clips") or []
         t = {"id": tr["id"], "kind": tr["kind"],
@@ -216,6 +262,20 @@ def pin(doc_name, flow_name, title=None, note=None):
         if tr.get("z") is not None:
             t["z"] = tr["z"]
         tracks.append(t)
+
+        if tr["kind"] == "text" and clips:
+            sh, salts, why = _cap_shape(clips)
+            if why:
+                notes.append(f"تراك {tr['id']}: {why}")
+            if sh:
+                captions[tr["id"]] = sh
+                if salts:
+                    cap_variants[tr["id"]] = salts
+                    n = sum(a["clips"] for a in salts)
+                    notes.append(
+                        f"تراك {tr['id']}: شكل كابشن أساسي على "
+                        f"{len(clips) - n} كليب، و{len(salts)} تنويعة على "
+                        f"{n} — اتحفظوا في cap_variants")
 
         g, alts = _one_grade(clips)
         if g:
@@ -261,6 +321,8 @@ def pin(doc_name, flow_name, title=None, note=None):
         "tracks": tracks,
         "grades": grades,
         "variants": variants,
+        "captions": captions,
+        "cap_variants": cap_variants,
         "stickers": stickers,
         "steps": [], "checks": [], "traps": [],
     }
@@ -346,28 +408,49 @@ def new_doc(flow_name, doc_name):
 
 
 def grade(flow_name, doc_name, apply=False):
-    """يحطّ تدريج الفلو على كل كليب في التراك المناسب."""
+    """يحطّ أرقام الفلو على المستند: تدريج اللقطات وشكل الكابشن.
+
+    الكابشن بيتاخد **شكله كله** من الفلو — الكلام بس هو اللي
+    بيفضل. لو اتحطّ المفاتيح الناقصة وخلاص، كابشن عليه `plate`
+    كان هياخد `box` كمان ويبقى الاتنين فوق بعض.
+    """
     fl = read(flow_name)
     if fl.get("error"):
         return fl
     E = _edit()
     doc = E.load(doc_name)
     grades = fl.get("grades") or {}
+    caps = fl.get("captions") or {}
     hits, skip = [], []
     for tr in doc["tracks"]:
-        g = grades.get(tr["id"])
-        if not g:
+        g, sh = grades.get(tr["id"]), caps.get(tr["id"])
+        if not g and not sh:
             continue
         for c in tr.get("clips") or []:
-            same = json.dumps(c.get("grade"), sort_keys=True) == \
-                json.dumps(g, sort_keys=True)
-            if same:
+            if g:
+                same = json.dumps(c.get("grade"), sort_keys=True) == \
+                    json.dumps(g, sort_keys=True)
+                if same:
+                    skip.append(c.get("id"))
+                    continue
+                hits.append({"clip": c.get("id"), "track": tr["id"],
+                             "kind": "تدريج", "had": bool(c.get("grade"))})
+                if apply:
+                    c["grade"] = json.loads(json.dumps(g))
+                continue
+
+            cur = {k: v for k, v in c.items() if k not in CAP_SKIP}
+            if json.dumps(cur, sort_keys=True, ensure_ascii=False) == \
+                    json.dumps(sh, sort_keys=True, ensure_ascii=False):
                 skip.append(c.get("id"))
                 continue
             hits.append({"clip": c.get("id"), "track": tr["id"],
-                         "had": bool(c.get("grade"))})
+                         "kind": "كابشن", "had": bool(cur)})
             if apply:
-                c["grade"] = json.loads(json.dumps(g))
+                for k in list(c):
+                    if k not in CAP_SKIP:
+                        del c[k]
+                c.update(json.loads(json.dumps(sh, ensure_ascii=False)))
     if apply and hits:
         E.save(doc)
     return {"ok": True, "doc": doc["name"], "flow": fl["name"],
@@ -419,6 +502,17 @@ def show(name):
                                   if k != "on")
                 _p(f"       تنويعة ({alt['clips']} كليب · "
                    f"{'، '.join(alt['srcs'])}): {bits}")
+    if fl.get("captions"):
+        _p()
+        _p("شكل الكابشن:")
+        for tid, sh in fl["captions"].items():
+            bits = " · ".join(f"{k} {v}" for k, v in sh.items())
+            _p(f"  {tid}: {bits}")
+            for alt in (fl.get("cap_variants") or {}).get(tid) or []:
+                ab = " · ".join(f"{k} {v}" for k, v in alt["shape"].items())
+                _p(f"       تنويعة ({alt['clips']} كليب · "
+                   f"{'، '.join(str(i) for i in alt['ids'])}): {ab}")
+
     if fl.get("stickers"):
         _p()
         _p("طبقات البراند:")
@@ -501,20 +595,21 @@ def main(argv):
 
     if op in ("--grade", "--grade-apply"):
         if len(a) < 3:
-            _p("الاستعمال: --grade <مونتاج> <اسم-الفلو> [--apply]")
+            _p("الاستعمال: --grade <مونتاج> <اسم-الفلو> [--apply]"
+           "  — تدريج اللقطات وشكل الكابشن")
             return 2
         r = grade(a[2], a[1], apply=("--apply" in a or op == "--grade-apply"))
         if r.get("error"):
             _p(r["error"])
             return 1
         if not r["clips"]:
-            _p(f"كل الكليبات عليها تدريج الفلو خلاص ({r['already']} كليب)")
+            _p(f"كل الكليبات عليها أرقام الفلو خلاص ({r['already']} كليب)")
             return 0
         _p(("اتحطّ على " if r["applied"] else "هيتحطّ على ")
            + f"{len(r['clips'])} كليب:")
         for c in r["clips"]:
-            _p(f"  {c['track']} · {c['clip']}"
-               + ("  (كان عليه تدريج تاني)" if c["had"] else ""))
+            _p(f"  {c['track']} · {c['clip']} · {c.get('kind','')}"
+               + ("  (كان عليه شكل تاني)" if c["had"] else ""))
         if not r["applied"]:
             _p("  زوّد --apply عشان يتكتب")
         return 0
