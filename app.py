@@ -1360,6 +1360,40 @@ class H(BaseHTTPRequestHandler):
                     "feather": float(data.get("feather") or 3),
                     "box": box})})
 
+            if u.path == "/api/track":
+                # التتبّع بياخد ~٥ث لكل ثانية لقطة. السيرفر
+                # ThreadingHTTPServer فالانتظار هنا مابيوقّفش حد تاني.
+                name = str(data.get("name") or "").strip()
+                cid = str(data.get("clip") or "").strip()
+                if not name or not cid:
+                    return self.send_json({"error": "محتاج مونتاج ولقطة"}, 400)
+                cmd = [sys.executable, "-I", "-X", "utf8",
+                       str(HERE / "track.py"), name, cid, "--apply", "--json"]
+                near = data.get("near")
+                if near is not None:
+                    cmd += ["--near", str(float(near))]
+                at = data.get("at")
+                if at is not None:
+                    cmd += ["--at", str(at)]
+                r = subprocess.run(cmd, cwd=str(HERE), capture_output=True,
+                                   text=True, encoding="utf-8",
+                                   errors="replace", timeout=900)
+                line = (r.stdout or "").strip().splitlines()
+                out = {}
+                for ln in reversed(line):
+                    if ln.startswith("{"):
+                        try:
+                            out = json.loads(ln)
+                            break
+                        except ValueError:
+                            pass
+                if not out:
+                    msg = (r.stderr or r.stdout or "التتبّع فشل").strip()
+                    return self.send_json({"error": msg[-300:]}, 400)
+                if out.get("error"):
+                    return self.send_json(out, 400)
+                return self.send_json(out)
+
             if u.path == "/api/cutout":
                 E = edit_mod()
                 src = (str(data.get("src") or "")).strip()

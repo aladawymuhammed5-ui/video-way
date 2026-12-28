@@ -938,12 +938,40 @@ function inspect() {
     h += row('الصوت', num('gain', c.gain ?? 1, '0.05'));
     h += row('من', num('in', c.in ?? 0));
   }
+  if (tr.kind === 'video' && c.src)
+    h += `<div class="row" style="margin-top:10px">
+      <button type="button" class="mini" id="trackC">🎯 خلّي الكاميرا تتبعه</button>
+      </div><div class="hint">بيلاقي الشخص في كل فريم وبيكتب حركة
+      كاميرا تفضل عليه — الخلفية هي اللي بتعدّي. بياخد حوالي ٥ ثواني
+      لكل ثانية لقطة. لو في الكادر أكتر من شخص، حطّ المؤشر على اللي
+      عايزه الأول: بيتبع اللي أقرب لنص الكادر.</div>`;
   h += `<div class="row" style="margin-top:14px">
     <button type="button" class="mini" id="splitC">قُص عند المؤشر</button>
     <button type="button" class="danger" id="delC">احذف</button></div>`;
   box.innerHTML = h + KEYS;
 
   if (tr.kind === 'text') wireBg(c);
+  const tb = $('#trackC');
+  if (tb) tb.onclick = async () => {
+    tb.disabled = true;
+    const was = tb.textContent;
+    tb.textContent = 'بيحلّل…';
+    try {
+      const r = await fetch('/api/track', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({name: DOC.name, clip: c.id})
+      }).then(x => x.json());
+      if (r.error) throw new Error(r.error);
+      toast(`الكاميرا بتتبعه: زووم ${(+r.zoom).toFixed(2)}× · ` +
+            `${r.camk.length} نقطة` +
+            (r.clipped ? ` · ⚠ ${r.clipped} فريم عند الحافة` : ''), 6000);
+      await openDoc(DOC.name);
+    } catch (e) {
+      toast(e.message, 7000);
+    }
+    tb.disabled = false;
+    tb.textContent = was;
+  };
   $$('#insp [data-k]').forEach(el => el.addEventListener('input', () => {
     const k = el.dataset.k;
     const v = el.type === 'number' ? (parseFloat(el.value) || 0) : el.value;
