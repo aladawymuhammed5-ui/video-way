@@ -10,6 +10,7 @@ edit.py — مستند المونتاج. ده قلب فيديو واي.
     python -I edit.py --new اسم              # مستند فاضي
     python -I edit.py --check اسم            # يفحص من غير رندر
     python -I edit.py --look اسم             # القراية والحركة بس
+    python -I edit.py --notes اسم            # الكومنتات والطلبات على الكليبات
     python -I edit.py --render اسم           # MP4
 
 الشكل مأخوذ من OpenTimelineIO (معيار الصناعة) من غير المكتبة نفسها:
@@ -542,6 +543,26 @@ def main():
             for b in bad:
                 print("  ✗", b)
             sys.exit(1)
+    elif cmd == "--notes":
+        # الكومنتات والطلبات اللي المستخدم كتبها بالكليك اليمين على
+        # الكليب. من غير القراية دي، «طلب للـAI» مجرد صندوق نص.
+        doc = load(name)
+        n = 0
+        for tr in doc.get("tracks") or []:
+            for c in tr.get("clips") or []:
+                if not (c.get("note") or c.get("ask")):
+                    continue
+                n += 1
+                lab = (c.get("text") or c.get("emoji")
+                       or str(c.get("src") or "").replace("\\", "/")
+                       .split("/")[-1] or c.get("id"))
+                print(f"\n  {tr.get('id')} · {c.get('id')} · "
+                      f"{float(c.get('t') or 0):.2f}ث  {str(lab)[:40]}")
+                if c.get("note"):
+                    print(f"      ◆ {c['note']}")
+                if c.get("ask"):
+                    print(f"      ✦ {c['ask']}")
+        print(f"\n{n} كليب عليه كلام" if n else "مفيش كومنتات")
     elif cmd == "--look":
         ws = look_warn(load(name))
         for w in ws:

@@ -246,7 +246,8 @@ h += `</div>`;
       const lab = tr.kind === 'text' ? (c.text || '').split('\n')[0]
         : tr.kind === 'sticker' ? (c.emoji || (c.src || '').split(/[\\/]/).pop() || c.id)
         : (c.src || c.id).split(/[\\/]/).pop();
-      h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}"
+      h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}${
+             (c.note || c.ask) ? ' marked' : ''}"
              data-clip="${c.id}"
              style="right:${c.t*PPS}px;width:${Math.max(14, c.dur*PPS)}px">
              <div class="${tr.kind === 'audio' ? 'wave' : 'strip'}"
@@ -2542,5 +2543,118 @@ window.initTimeline = function () {
       queueSave();
     }));
   }
+
+/* ===================================== قايمة الكليك اليمين
+
+   الكود ده لازم يبقى **جوه** الـIIFE: الملف كله `(() => {` من
+   سطر ١٠، واللي بعد القفلة مابيشوفش `draw` ولا `inspect` ولا
+   `queueSave` وماحدش بيعرف غير لما يضغط. */
+let CM = null;
+
+function cmClose() {
+  if (CM) { CM.remove(); CM = null; }
+}
+
+function cmOpen(x, y, c, tr) {
+  cmClose();
+  const m = document.createElement('div');
+  m.id = 'cmenu';
+  m.innerHTML = cmBody(c, tr);
+  document.body.appendChild(m);
+  CM = m;
+  // لو خرج برّه الشاشة ارجّعه جوّه
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  cmWire(c, tr);
+}
+
+function cmBody(c, tr) {
+  const kind = {video: 'لقطة', text: 'كابشن', sticker: 'ملصق',
+                audio: 'صوت'}[tr.kind] || 'كليب';
+  const lab = (c.text || c.emoji || (c.src || '').split(/[\\/]/).pop()
+               || c.id).slice(0, 34);
+  return `<div class="cmh">${kind} · ${lab}</div>
+    <button type="button" data-cm="split">قُص عند المؤشر<i>S</i></button>
+    <button type="button" data-cm="dup">دوبليكيت<i>Ctrl+D</i></button>
+    <button type="button" data-cm="copy">انسخ المسار</button>
+    <div class="cmsep"></div>
+    <button type="button" data-cm="note">
+      ✎ كومنت${c.note ? ' <b>•</b>' : ''}</button>
+    <button type="button" data-cm="ask">
+      ✦ طلب للـAI${c.ask ? ' <b>•</b>' : ''}</button>
+    <div class="cmsep"></div>
+    <button type="button" class="dang" data-cm="del">احذف<i>Del</i></button>`;
+}
+
+/* الكومنت والطلب بيتكتبوا في نفس القايمة: البرومبت بتاع المتصفح
+   بيمسح اللي مكتوب ومابيسمحش بسطرين. */
+function cmEdit(c, tr, key) {
+  const t = key === 'note' ? 'كومنت على الكليب ده'
+    : 'انت عايز الـAI يعمل فيه إيه';
+  const ph = key === 'note' ? 'ملاحظتك — بتتحفظ ومابتترندرش'
+    : 'مثلاً: قصّره لثانيتين وقرّب على الماكينة';
+  CM.innerHTML = `<div class="cmh">${t}</div>
+    <textarea id="cmTx" rows="4" placeholder="${ph}">${
+      (c[key] || '').replace(/[<>&]/g, '')}</textarea>
+    <div class="cmact">
+      <button type="button" class="go" id="cmOk">احفظ</button>
+      <button type="button" class="mini" id="cmNo">سيبه</button>
+    </div>`;
+  const tx = CM.querySelector('#cmTx');
+  tx.focus(); tx.setSelectionRange(tx.value.length, tx.value.length);
+  CM.querySelector('#cmNo').onclick = cmClose;
+  CM.querySelector('#cmOk').onclick = () => {
+    const v = tx.value.trim();
+    // مفتاح فاضي على كليب مالوش الخاصية بيغيّر رندر ملفات قديمة
+    if (v) c[key] = v; else delete c[key];
+    cmClose(); draw(); inspect(); queueSave();
+    toast(v ? 'اتحفظ' : 'اتمسح');
+  };
+  tx.addEventListener('keydown', e => {
+    if (e.key === 'Escape') cmClose();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey))
+      CM.querySelector('#cmOk').click();
+  });
+}
+
+function cmWire(c, tr) {
+  CM.querySelectorAll('[data-cm]').forEach(b => b.onclick = () => {
+    const a = b.dataset.cm;
+    if (a === 'note' || a === 'ask') return cmEdit(c, tr, a);
+    cmClose();
+    if (a === 'split') return splitAt(c, tr);
+    if (a === 'dup') return dupClip();
+    if (a === 'copy') {
+      const s = c.src || c.text || c.emoji || c.id;
+      navigator.clipboard.writeText(s)
+        .then(() => toast('اتنسخ')).catch(() => toast('مانسخش'));
+      return;
+    }
+    if (a === 'del') {
+      tr.clips = tr.clips.filter(x => x.id !== c.id);
+      SELC = null; draw(); inspect(); queueSave();
+    }
+  });
+}
+
+function bindMenu() {
+  $('#tl').addEventListener('contextmenu', e => {
+    const el = e.target.closest('.clip');
+    if (!el) return;                       // برّه الكليب: قايمة كروم
+    e.preventDefault();
+    const hit = findClip(el.dataset.clip);
+    if (!hit) return;
+    // الاختيار لازم يسبق القايمة: «قُص» و«دوبليكيت» بيقروا SELC
+    SELC = hit.c.id; draw(); inspect();
+    cmOpen(e.clientX, e.clientY, hit.c, hit.tr);
+  });
+  addEventListener('pointerdown', e => {
+    if (CM && !e.target.closest('#cmenu')) cmClose();
+  }, true);
+  addEventListener('keydown', e => { if (e.key === 'Escape') cmClose(); });
+  addEventListener('blur', cmClose);
+}
+bindMenu();
 
 })();
