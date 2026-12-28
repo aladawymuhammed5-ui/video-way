@@ -553,3 +553,13 @@
 
 #cmenu button:disabled{opacity:.38; cursor:default}
 #cmenu button:disabled:hover{background:none}
+
+/* ===================================== تعارض النسخة */
+#cflx{
+  position:absolute; inset-inline:14px; bottom:14px; z-index:9000;
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  background:var(--clay); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh); padding:11px 14px; font-size:13.5px;
+}
+#cflx span{flex:1; min-width:220px}
+#cflx b{color:var(--accent)}

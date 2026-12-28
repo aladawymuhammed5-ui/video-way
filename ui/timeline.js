@@ -37,6 +37,7 @@ async function api(path, opts) {
     const why = j.problems ? j.problems.slice(0, 2).join(' · ') : '';
     const err = new Error((j.error || r.statusText) + (why ? ' — ' + why : ''));
     err.code = r.status;
+    if (j.rev !== undefined) err.rev = j.rev;   // تعارض النسخة محتاجه
     throw err;
   }
   return j;
@@ -1480,13 +1481,37 @@ async function saveNow() {
     } catch (e) {
       $('#edState').textContent = '⚠ مااتحفظش';
       if (e.code === 409) {
-        toast('حد تاني عدّل نفس المونتاج — ببعد عن شغله وبفتح نسخته.', 7000);
-        openDoc(DOC.name);
+        conflictBar(e.rev);
       } else {
         toast('التعديل مااتحفظش: ' + e.message, 5000);
       }
     }
   }
+}
+
+/* الملف اتغيّر من برّه — سكربت، نافذة تانية، أو أداة شغّالة على
+   نفس المستند.
+
+   كان بيعمل `openDoc` على طول: يعني **شغلك يتمسح** وانت ماقلتش
+   حاجة، والاختيار والمؤشر يرجعوا صفر. ولو السبب سكربت عدّل الملف
+   (نقل مسارات مثلاً) الحلقة بتتكرّر وانت مش فاهم. شغلك لسه في
+   الذاكرة — القرار قرارك. */
+function conflictBar(diskRev) {
+  if ($('#cflx')) return;                     // واحدة بس
+  const b = document.createElement('div');
+  b.id = 'cflx';
+  b.innerHTML = `<span>الملف اتغيّر من برّه النافذة دي
+      (سكربت أو نافذة تانية). <b>شغلك لسه هنا.</b></span>
+    <button type="button" class="go" id="cflKeep">اكتب شغلي فوقه</button>
+    <button type="button" class="mini" id="cflDrop">افتح اللي على الديسك</button>`;
+  $('#v-edit').appendChild(b);
+  $('#cflKeep').onclick = () => {
+    // رقم الديسك هو اللي بيخلّي الحفظ يعدّي
+    if (diskRev !== undefined) REV = diskRev;
+    b.remove();
+    saveNow();
+  };
+  $('#cflDrop').onclick = () => { b.remove(); openDoc(DOC.name); };
 }
 
 /* تغيير رقم أو اختيار على كليب واحد — بنبعته للمحرّك على طول
