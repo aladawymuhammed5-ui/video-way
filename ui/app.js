@@ -1793,11 +1793,12 @@ async function flowPin() {
    `openTool`. (عكس `ui/timeline.js` اللي كله جوه `(() => {`،
    واللي بيتكتب بعد قفلته بيبقى برّه ومابيشوفش حاجة.) */
 let SP = null;            // المساحة المفتوحة
-let SP_META = {kinds: {}, flows: []};
+let SP_META = {kinds: {}, flows: [], trans: []};
+let SP_THUMB = {};        // مسار الملف → صورة مصغّرة (بتتجاب مرة)
 
 async function spaceFill() {
   const j = await api('/api/spaces');
-  SP_META = {kinds: j.kinds || {}, flows: j.flows || []};
+  SP_META = {kinds: j.kinds || {}, flows: j.flows || [], trans: j.trans || []};
   const sel = $('#spPick');
   const want = SP ? SP.name : sel.value;
   sel.innerHTML = (j.spaces || []).map(s =>
@@ -1830,29 +1831,43 @@ function spaceDraw(j) {
     `<div class="w">${s} ${w}</div>`).join('');
 
   let t = 0;
+  const esc = v => String(v == null ? '' : v).replace(/"/g, '&quot;');
   $('#spBeats').innerHTML = (SP.beats || []).map((b, i) => {
     const at = t; t += +b.dur || 0;
     const kinds = Object.entries(SP_META.kinds).map(([k, n]) =>
       `<option value="${k}"${k === b.kind ? ' selected' : ''}>${n}</option>`
     ).join('');
-    const esc = v => String(v == null ? '' : v).replace(/"/g, '&quot;');
-    return `<div class="beat${b.src ? '' : ' nosrc'}" data-i="${i}">
-      <div class="bhead">
-        <span class="bt">${at.toFixed(1)}ث</span>
-        <select data-bk="kind">${kinds}</select>
-        <input type="number" data-bk="dur" step="0.1" style="width:76px"
-               value="${+b.dur || 0}">
-        <button type="button" class="mini bdel" data-bdel="${i}">احذف</button>
+    const trs = SP_META.trans.map(([k, n]) =>
+      `<option value="${k}"${k === b.trans ? ' selected' : ''}>${n}</option>`
+    ).join('');
+    const th = SP_THUMB[b.src];
+    return `<div class="beat${b.src ? '' : ' nosrc'}" data-i="${i}"
+                 draggable="true">
+      <div class="bgrip" title="اسحب عشان ترتّب">⠿</div>
+      <div class="bthumb">${th ? `<img src="${th}">` :
+        (b.src ? '<span>…</span>' : '<span>مفيش مادة</span>')}</div>
+      <div class="bmain">
+        <div class="bhead">
+          <span class="bt">${at.toFixed(1)}ث</span>
+          <select data-bk="kind">${kinds}</select>
+          <input type="number" data-bk="dur" step="0.1" style="width:72px"
+                 value="${+b.dur || 0}">
+          <select data-bk="trans" title="الانتقال الداخل على المشهد ده">
+            ${trs}</select>
+          <button type="button" class="mini bdel" data-bdel="${i}">احذف</button>
+        </div>
+        <div class="brow"><label>بيحصل إيه</label>
+          <input data-bk="shot" value="${esc(b.shot)}"
+                 placeholder="وصف اللقطة"></div>
+        <div class="brow"><label>الكابشن</label>
+          <input data-bk="says" value="${esc(b.says)}"
+                 placeholder="الكلام · *كلمة* بلون البراند"></div>
+        <div class="brow"><label>المادة</label>
+          <input data-bk="src" value="${esc(b.src)}"
+                 placeholder="مسار الملف — سيبه فاضي لو لسه ما صوّرتش"></div>
+        <textarea class="bnote" data-bk="note" rows="2"
+          placeholder="كومنت: اعمل إيه في المشهد ده">${esc(b.note)}</textarea>
       </div>
-      <div class="brow"><label>بيحصل إيه</label>
-        <input data-bk="shot" value="${esc(b.shot)}"
-               placeholder="وصف اللقطة"></div>
-      <div class="brow"><label>الكابشن</label>
-        <input data-bk="says" value="${esc(b.says)}"
-               placeholder="الكلام اللي هيتكتب · *كلمة* بلون البراند"></div>
-      <div class="brow"><label>المادة</label>
-        <input data-bk="src" value="${esc(b.src)}"
-               placeholder="مسار الملف — سيبه فاضي لو لسه ما صوّرتش"></div>
     </div>`;
   }).join('');
 
@@ -1866,6 +1881,64 @@ function spaceDraw(j) {
     SP.beats.splice(+el.dataset.bdel, 1);
     spaceSave();
   }));
+  spaceDrag();
+  spaceThumbs();
+}
+
+/* الصور المصغّرة بتتجاب مرة واحدة لكل ملف وبتتخزّن: البورد
+   بيتبني من أول وجديد مع كل تعديل، فمن غير التخزين كل حرف
+   بتكتبه كان هيطلّع ffmpeg. */
+async function spaceThumbs() {
+  for (const b of (SP.beats || [])) {
+    if (!b.src || SP_THUMB[b.src] !== undefined) continue;
+    SP_THUMB[b.src] = null;            // علشان ما نطلبهاش مرتين
+    try {
+      const r = await api('/api/strip?n=1&src=' + encodeURIComponent(b.src));
+      if (r.frames && r.frames[0]) {
+        SP_THUMB[b.src] = r.frames[0];
+        $$('#spBeats .beat').forEach(el => {
+          if ((SP.beats[+el.dataset.i] || {}).src === b.src) {
+            const t = el.querySelector('.bthumb');
+            if (t) t.innerHTML = `<img src="${SP_THUMB[b.src]}">`;
+          }
+        });
+      }
+    } catch (e) { /* ملف مش موجود — الكارت بيفضل مخطّط */ }
+  }
+}
+
+/* السحب للترتيب. HTML5 drag بيكفي هنا: الكروت عمود واحد
+   والترتيب بالفهرس، فمفيش داعي لحساب إحداثيات. */
+function spaceDrag() {
+  let from = null;
+  $$('#spBeats .beat').forEach(el => {
+    el.addEventListener('dragstart', e => {
+      from = +el.dataset.i;
+      el.classList.add('drag');
+      e.dataTransfer.effectAllowed = 'move';
+      // فايرفوكس مابيبدأش السحب من غير بيانات
+      e.dataTransfer.setData('text/plain', String(from));
+    });
+    el.addEventListener('dragend', () => {
+      el.classList.remove('drag');
+      $$('#spBeats .beat').forEach(x => x.classList.remove('over'));
+    });
+    el.addEventListener('dragover', e => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (+el.dataset.i !== from) el.classList.add('over');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      const to = +el.dataset.i;
+      if (from === null || to === from) return;
+      const [m] = SP.beats.splice(from, 1);
+      SP.beats.splice(to, 0, m);
+      from = null;
+      spaceSave();
+    });
+  });
 }
 
 async function spaceSave() {

@@ -1075,6 +1075,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_json({
                     "spaces": S.lst(),
                     "kinds": S.KINDS,
+                    "trans": S.TRANS,
                     "flows": [f["name"] for f in flow_mod().ls()]})
 
             if p == "/api/space":

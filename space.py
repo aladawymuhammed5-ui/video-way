@@ -40,6 +40,25 @@ KINDS = {
 CAP_DEFAULT = {"place": "bottom", "y": 430, "size": 84,
                "box": "paper", "hi": "bold"}
 
+# الانتقالات اللي بتتعرض في البورد. `edit.TRANS` فيها ٢١ — دي
+# اللي بتتستعمل فعلاً، باسم بيقول شكلها.
+TRANS = [
+    ("chop",   "قطع حاد"),
+    ("fade",   "تلاشي"),
+    ("punch",  "بنش-إن (جوّه نفس اللقطة)"),
+    ("whip",   "ويب"),
+    ("zoom",   "زووم"),
+    ("blur",   "ضباب"),
+    ("slide",  "زحلقة"),
+    ("push",   "دفع"),
+    ("wipe-r", "كشف لليمين"),
+    ("wipe-l", "كشف للشمال"),
+    ("wipe-u", "كشف لفوق"),
+    ("grow",   "تكبير"),
+    ("match",  "ماتش كَت"),
+    ("flow",   "انسياب"),
+]
+
 
 def _mod(name):
     """`python -I` بيشيل مجلد السكربت من sys.path."""
@@ -123,7 +142,8 @@ def new_doc(name, flow=None):
                        "accent": "#ED6F5C"}),
         "beats": [
             {"id": "b1", "kind": "hook", "dur": 2.5,
-             "shot": "", "says": "", "src": "", "note": ""},
+             "shot": "", "says": "", "src": "", "note": "",
+             "trans": "fade"},
         ],
     }
 
@@ -132,10 +152,24 @@ def load(name):
     p = path_of(name)
     if not p.exists():
         raise SystemExit(f"مفيش مساحة اسمها {name}")
-    return json.loads(p.read_text(encoding="utf-8"))
+    return norm(json.loads(p.read_text(encoding="utf-8")))
+
+
+def norm(sp):
+    """بيملا `trans` الناقص بالافتراضي الفعلي.
+
+    من غير ده، القايمة في البورد بتعرض أول اختيار («قطع حاد»)
+    والمشهد مالوش `trans` خالص — فاللي المستخدم شايفه مش اللي
+    هيترندر. الافتراضي بيتكتب صريح عشان الاتنين يتطابقوا.
+    """
+    for i, b in enumerate(sp.get("beats") or []):
+        if not str(b.get("trans") or "").strip():
+            b["trans"] = "fade" if i == 0 else "chop"
+    return sp
 
 
 def save(sp):
+    norm(sp)
     SPACES.mkdir(exist_ok=True)
     p = path_of(sp.get("name"))
     # ملف مؤقت وبعدين استبدال: الفتح بـ"w" بيفضّي الملف **قبل** أي
@@ -205,11 +239,14 @@ def build(sp, name=None):
             continue
         src = str(b.get("src") or "").strip()
         if src:
+            tr = str(b.get("trans") or "").strip() or (
+                "chop" if i > 1 else "fade")
+            # البنش-إن جوّه نفس اللقطة قطع حاد: التلاشي بين لقطتين
+            # من نفس المصدر بيبان **مزدوج**
+            ti = 0.02 if tr == "punch" else (0.35 if i > 1 else 0.4)
             vid.append({"id": f"v{i}", "src": src, "t": round(t, 3),
                         "dur": round(dur, 3), "in": 0,
-                        "fit": "cover",
-                        "trans": "chop" if i > 1 else "fade",
-                        "transIn": 0.35 if i > 1 else 0.4})
+                        "fit": "cover", "trans": tr, "transIn": ti})
         else:
             missing += 1
         says = str(b.get("says") or "").strip()
@@ -259,6 +296,8 @@ def show(sp):
               f"  {b.get('shot') or ''}")
         if b.get("says"):
             print(f"          «{b['says']}»")
+        if b.get("note"):
+            print(f"          ◆ {b['note']}")
         if not str(b.get("src") or "").strip():
             print("          ⚠ من غير مادة")
         t += d
