@@ -1602,6 +1602,28 @@ function addInfo(info, trackId, at) {
   return c;
 }
 
+/* الجسر للوحة المواد: اللوحة في `app.js` برّه الـIIFE، فمابتشوفش
+   `DOC` ولا `T` ولا `addInfo`. بدل ما ننقل اللوحة أو نكرّر الكود،
+   بنطلّع دالة واحدة على `window`. */
+window.tlAddPath = async function (path, fresh) {
+  if (!DOC) return toast('افتح مستند مونتاج الأول.');
+  let info;
+  try {
+    info = await api('/api/probe?src=' + encodeURIComponent(path));
+  } catch (e) { return toast(e.message, 4000); }
+  if (info.error) return toast(info.error, 5000);
+  let tid = null;
+  if (fresh) {
+    // تراك جديد من نوع الملف، والكليب بينزل فيه هو — مش في الأول
+    const kind = info.kind === 'audio' ? 'audio' : 'video';
+    addTrack(kind);
+    tid = DOC.tracks[DOC.tracks.length - 1].id;
+  }
+  const c = addInfo(info, tid, T);
+  seek(c.t);
+  toast(`اتضاف عند ${c.t.toFixed(1)}ث`);
+};
+
 /* زرار «ضيف ملف»: نافذة اختيار عادية، والأداة بتحط الملف في مكانه */
 async function addMediaAuto() {
   let path;

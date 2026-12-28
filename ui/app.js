@@ -1262,7 +1262,8 @@ placeholder="${key === 'brief'
     const isImg = f => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f);
     const items = ((ROOM.sections || {})[key] || {}).items || [];
     h += `<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا أو دوس</div>
-<div class="rgrid">` + (items.length ? items.map(it => `<figure class="ritem">
+<div class="rgrid">` + (items.length ? items.map(it => `<figure class="ritem"
+ data-rpath="${esc(it.path)}" data-rname="${esc(it.file)}">
 ${isImg(it.file)
   ? `<img src="/file?p=${encodeURIComponent(it.path)}" alt="" loading="lazy">`
   : `<div class="rno">${esc((it.file.split('.').pop() || '?').toUpperCase())}</div>`}
@@ -1300,8 +1301,57 @@ function roomPick(sec) {
 }
 
 // بتتنادى على اللوحة المثبّتة وعلى النافذة، فالمكان بيتبعت
+/* ===== كليك يمين على ملف في المواد =====
+   تلات بنود بالكتير. البنود اللي بتضيف للتايم لاين بتعدّي من
+   `window.tlAddPath` — اللوحة دي برّه الـIIFE بتاع `timeline.js`
+   فمابتشوفش `DOC` ولا `addInfo`.
+
+   مفيش قايمة فرعية بتراكات زي المراجع: في RTL بتخرج برّه الشاشة،
+   و«تراك جديد» بيغطّي الحالة اللي عشانها القايمة الفرعية. */
+let BINCM = null;
+
+function binCmClose() { if (BINCM) { BINCM.remove(); BINCM = null; } }
+
+function binCmOpen(x, y, path, file) {
+  binCmClose();
+  const inEdit = !$('#v-edit').hidden && typeof window.tlAddPath === 'function';
+  const m = document.createElement('div');
+  m.id = 'cmenu';
+  m.innerHTML = `<div class="cmh">${esc(file)}</div>
+    <button type="button" data-fm="at"${inEdit ? '' : ' disabled'}
+      >أضفه عند المؤشر</button>
+    <button type="button" data-fm="new"${inEdit ? '' : ' disabled'}
+      >أضفه في تراك جديد</button>
+    <div class="cmsep"></div>
+    <button type="button" data-fm="open">افتحه</button>
+    <button type="button" data-fm="cp">انسخ المسار</button>`;
+  document.body.appendChild(m);
+  BINCM = m;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  $$('[data-fm]', m).forEach(b => b.onclick = () => {
+    const a = b.dataset.fm;
+    binCmClose();
+    if (a === 'at')  return window.tlAddPath(path, false);
+    if (a === 'new') return window.tlAddPath(path, true);
+    if (a === 'open') { open('/file?p=' + encodeURIComponent(path), '_blank'); return; }
+    if (a === 'cp') navigator.clipboard.writeText(path)
+      .then(() => toast('اتنسخ')).catch(() => toast('مانسخش'));
+  });
+}
+
+addEventListener('pointerdown', e => {
+  if (BINCM && !e.target.closest('#cmenu')) binCmClose();
+}, true);
+addEventListener('keydown', e => { if (e.key === 'Escape') binCmClose(); });
+
 function roomBind(body) {
   if (!body) return;
+  $$('.ritem[data-rpath]', body).forEach(f => f.oncontextmenu = e => {
+    e.preventDefault();
+    binCmOpen(e.clientX, e.clientY, f.dataset.rpath, f.dataset.rname);
+  });
   $$('[data-radd]', body).forEach(b =>
     b.onclick = () => roomPick(b.dataset.radd));
 
