@@ -26,6 +26,23 @@ import json
 import pathlib
 import re
 import subprocess
+
+# ويندوز بيفتح نافذة كومند سودا لكل عملية ابن لما الأب نفسه مالوش
+# كونسول — والأداة بتشتغل بـ`pythonw`. يعني كل نداء ffmpeg أو ffprobe
+# كان بينطّ نافذة قدام المستخدم وبتفضل قاعدة لحد ما العملية تخلص،
+# وفيه ٥٦ نداء في الأدوات. بيتقري «الكومند بيهنج».
+# `subprocess.run` و`check_output` و`call` كلهم بيعدّوا على `Popen`،
+# فالحارس هنا بيغطّيهم كلهم من غير ما نلمس أي نداء.
+if __import__("sys").platform == "win32":
+    _VW_POPEN = subprocess.Popen
+
+    class _VwPopen(_VW_POPEN):
+        def __init__(self, *a, **k):
+            k["creationflags"] = k.get("creationflags", 0) | 0x08000000
+            super().__init__(*a, **k)
+
+    subprocess.Popen = _VwPopen
+
 import sys
 
 for _s in (sys.stdout, sys.stderr):

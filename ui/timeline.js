@@ -1001,6 +1001,12 @@ function inspect() {
        ['pop','نطّة'],['none','من غير']].map(([v,n]) =>
         `<option value="${v}"${(c.anim||'up')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الميل', num('rot', c.rot ?? 0, '1'));
+    /* التلات خطوط محمّلين محليًا في `assets/fonts.css` — المحرّك
+       بيحمّلها هي كمان، فاللي في المعاينة هو اللي هيترندر. */
+    h += row('الخط', `<select data-k="font">${
+      [['','بلكس (الافتراضي)'],['Cairo','كايرو'],
+       ['JetBrains Mono','جيت براينز مونو']].map(([v,n]) =>
+        `<option value="${v}"${(c.font||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('التخانة', `<select data-k="weight">${
       [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدًا']].map(([v,n]) =>
         `<option value="${v}"${String(c.weight||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
@@ -1209,8 +1215,12 @@ function inspect() {
     }
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
     // فوقها مرة واحدة وقت التحميل، مش كل فريم
-    if (['src', 'emoji', 'box', 'align', 'weight', 'color', 'lh', 'trans',
-         'torn', 'under', 'callout', 'fit', 'pip']
+    /* ستايل النص كله (اللون · التخانة · المحاذاة · التباعد ·
+       الصندوق · الخط) كان هنا — يعني كل تغيير فيه كان بيستنى
+       إعادة بناء المحرّك: ثانيتين، بعد الحفظ. `patch` بقت تعيد
+       بناء لاير النص نفسه، فهما دلوقتي فوريين. اللي فاضل هنا
+       بيغيّر **هيكل** المشهد مش شكل الكلام. */
+    if (['src', 'emoji', 'trans', 'callout', 'fit', 'pip']
         .includes(k)) reloadEngine();
     else patchClip(c);
     // الكشف ليه صف «نعومة الحافة» والباقي لأ — لازم نعيد بناء

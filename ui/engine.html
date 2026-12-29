@@ -877,6 +877,9 @@ function buildText(layer, c) {
   el.style.left  = (c.x ?? PAD) + 'px';
   el.style.right = (c.x ?? PAD) + 'px';
   el.style.fontSize = (c.size || 76) + 'px';
+  /* الخط كان مثبّت في الـCSS على `IBM Plex Sans Arabic` ومفيش أي
+     مكان يغيّره منه — والتلات خطوط محمّلين أصلاً في `fonts.css`. */
+  if (c.font) el.style.fontFamily = "'" + c.font + "', sans-serif";
   // الخط تحت الكلمة بياخد ٠.٥em تحت السطر، فلو الكابشن سطرين
   // بيقع على السطر اللي بعده. تباعد أوسع لما مفيش رقم مكتوب.
   el.style.lineHeight = c.lh || (c.under ? 1.78 : 1.34);
@@ -1592,17 +1595,21 @@ window.addEventListener('message', async (e) => {
   if (m.vw === 'patch' && DOC) {
     const n = NODES.get(m.id);
     if (n) {
-      // الكلام بيتحط في الـDOM وقت البناء مش كل فريم، فتغييره
-      // كان مش بيبان غير بعد ما الحفظ يعيد تحميل المحرّك.
-      // الكتابة في مكانها محتاجاه يبان وإنت بتكتب.
-      const was = n.clip.text;
+      /* الكلام **وستايله كله** بيتحطوا في الـDOM وقت البناء مش
+         كل فريم: حجم الخط واللون والوزن والتباعد والصندوق والحجاب.
+         فكان الكلام بس هو اللي بيتحدّث، وأي تغيير في الشكل ما
+         بيبانش غير بعد ما الحفظ يعيد تحميل المحرّك — قِست حجم خط
+         ١١٥ في اللوحة و٧٢ في المعاينة بعد ٦٠٩ms.
+
+         إعادة بناء لاير النص رخيصة: مفيش ميديا فيه ولا ديكودر،
+         فبنعيد بناءه كله بدل ما نلاحق كل مفتاح على حدة. */
       Object.assign(n.clip, m.clip);
-      if (n.kind === 'text' && n.layer._el && n.clip.text !== was) {
-        let inner = markup(n.clip.text);
-        if (n.clip.anim === 'words') inner = wrapWords(inner);
-        n.layer._el.innerHTML = inner;
-        n.layer._words = n.clip.anim === 'words'
-          ? [...n.layer._el.querySelectorAll('.wd')] : null;
+      const drawn = n.kind === 'sticker' && !(n.clip._url || n.clip.src);
+      if (n.kind === 'text' || drawn) {
+        n.layer.innerHTML = '';
+        n.layer._el = n.layer._words = n.layer._draw = null;
+        if (n.kind === 'text') buildText(n.layer, n.clip);
+        else buildSticker(n.layer, n.clip);
       }
       /* كان `render(CLOCK)` — و`CLOCK` ملي ثانية مش ثواني، فكل
          لقطة كانت بتطلع «برّه وقتها» وتتخفي والدالة ما بترسمش

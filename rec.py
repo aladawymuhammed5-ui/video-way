@@ -217,6 +217,14 @@ def veil_span(f, veil, fps=20):
     """
     import numpy as np
     import subprocess
+    # نفس حارس نافذة الكومند — `rec.py` بيستورده جوه دالة
+    if __import__("sys").platform == "win32":
+        _P = subprocess.Popen
+        class _VwPopen(_P):
+            def __init__(self, *a, **k):
+                k["creationflags"] = k.get("creationflags", 0) | 0x08000000
+                super().__init__(*a, **k)
+        subprocess.Popen = _VwPopen
     w, h = 48, 85
     c = veil.lstrip("#")
     rgb = np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)])
