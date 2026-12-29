@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "videoway": {
+      "command": "python",
+      "args": ["-I", "-X", "utf8", "mcp.py"]
+    }
+  }
+}
