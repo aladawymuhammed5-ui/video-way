@@ -232,8 +232,26 @@ def media_duration(path):
     return d
 
 
+_CODEC = {}
+
+
 def video_codec(path):
-    """اسم كودك الفيديو، أو "" لو ما عرفناش."""
+    """اسم كودك الفيديو، أو "" لو ما عرفناش.
+
+    متخزّنة بالمسار ووقت التعديل والحجم. من غير التخزين دي كانت
+    `warn()` بتنادي ffprobe **لكل لقطة فيديو في كل حفظة** — وكل
+    لمسة سلايدر حفظة. على ريل فيه ٢٥ لقطة ده ٢٥ عملية، وكل واحدة
+    بتفتح نافذة كومند لو الأداة شغّالة بـ`pythonw`.
+    وقت التعديل في المفتاح عشان `convert.py` لما يبدّل الملف
+    القراية تتعاد — وإلا التنبيه بيفضل يقول HEVC بعد ما اتحوّل.
+    """
+    try:
+        st = pathlib.Path(path).stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = (str(path), 0, 0)
+    if key in _CODEC:
+        return _CODEC[key]
     try:
         r = subprocess.run(
             ["ffprobe", "-v", "error", "-select_streams", "v:0",
@@ -241,9 +259,11 @@ def video_codec(path):
              str(path)],
             capture_output=True, text=True, timeout=20)
         line = (r.stdout or "").strip().splitlines()[0]
-        return line.split(",")[0].strip().lower()
+        out = line.split(",")[0].strip().lower()
     except Exception:
-        return ""
+        out = ""
+    _CODEC[key] = out
+    return out
 
 
 def warn(doc):
