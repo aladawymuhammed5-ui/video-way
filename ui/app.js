@@ -1380,10 +1380,36 @@ function roomBind(body) {
   // نفس الخانة، والـid المكرّر بيخلّي الربط يمسك واحدة بس
   $$('[data-rtext]', body).forEach(el => {
     const key = el.dataset.rtext;
-    el.oninput = () => roomSoon(key, async () => {
-      await roomPost({op: 'text', key, value: el.value});
-      toast('اتحفظ', 900);
-    });
+    /* التأكيد كان توست ٩٠٠ملي في أسفل الشاشة وانت بتكتب فوق —
+       فالمستخدم كتب بريف كامل واتحفظ، وقال «مبيتحفظش». الحالة
+       بقت لازقة في الخانة نفسها وبتفضل مكتوبة. */
+    let st = el.previousElementSibling;
+    if (!st || !st.classList.contains('rstate')) {
+      st = document.createElement('span');
+      st.className = 'rstate';
+      el.parentNode.insertBefore(st, el);
+    }
+    const put = async () => {
+      st.textContent = 'بيحفظ…';
+      try {
+        await roomPost({op: 'text', key, value: el.value});
+        /* `roomPost` بتكتب على الديسك بس — و`ROOM` هي اللي اللوحة
+           بترسم منها. من غير السطر ده البريف بيتحفظ صح وبيبان
+           **فاضي** أول ما تفتح اللوحة تاني، وأول حرف تكتبه بيتحفظ
+           فوق اللي اتكتب قبله ويمسحه. */
+        if (ROOM) ROOM[key] = el.value;
+        st.textContent = 'اتحفظ ✓';
+      } catch (e) {
+        st.textContent = 'مااتحفظش — ' + (e.message || '');
+      }
+    };
+    el.oninput = () => { st.textContent = 'فيه تعديل…'; roomSoon(key, put); };
+    /* الحفظ بيستنى ٧٠٠ملي بعد آخر حرف. لو سبت الخانة قبل كده —
+       دوست «رجوع» أو قفلت اللوحة — آخر سطر كان بيروح من غير
+       أي رسالة. الخروج من الخانة بينفّذ المعلّق على طول. */
+    el.onblur = () => {
+      if (ROOM_T[key]) { clearTimeout(ROOM_T[key]); ROOM_T[key] = 0; put(); }
+    };
   });
 }
 

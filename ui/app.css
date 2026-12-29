@@ -414,6 +414,7 @@ textarea{
   box-shadow:var(--sh);padding:14px}
 #roomCard .rnm{font-size:13px;opacity:.7;margin-inline-start:8px}
 .rlab{display:block;margin:14px 0 4px;font-weight:700;font-size:13px}
+.rstate{display:block;font-size:12px;color:#7A736A;margin:0 0 4px}
 .rtext{width:100%;box-sizing:border-box;background:#fff;
   border:2px solid var(--bd);border-radius:8px;padding:8px;
   font:inherit;font-size:13px;line-height:1.7;resize:vertical}
