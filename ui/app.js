@@ -1204,7 +1204,7 @@ function roomDraw() {
     h += `<section class="rsec"><div class="rhead">${label}
 <span class="grow"></span>
 <button type="button" class="mini" data-radd="${key}">＋ ضيف</button></div>
-<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا أو دوس</div>
+<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا · أو دوس · أو الصق <b>Ctrl+V</b></div>
 <div class="rgrid">`;
     h += items.length ? items.map(it => `<figure class="ritem">
 ${isImg(it.file)
@@ -1282,7 +1282,7 @@ placeholder="${key === 'brief'
   } else {
     const isImg = f => /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f);
     const items = ((ROOM.sections || {})[key] || {}).items || [];
-    h += `<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا أو دوس</div>
+    h += `<div class="rdrop" data-rsec="${key}">اسحب الملفات هنا · أو دوس · أو الصق <b>Ctrl+V</b></div>
 <div class="rgrid">` + (items.length ? items.map(it => `<figure class="ritem"
  data-rpath="${esc(it.path)}" data-rname="${esc(it.file)}">
 ${isImg(it.file)
@@ -1367,8 +1367,57 @@ addEventListener('pointerdown', e => {
 }, true);
 addEventListener('keydown', e => { if (e.key === 'Escape') binCmClose(); });
 
+
+/* اللصق — المستخدم بينسخ صورة أو ملف ويلزقه على طول، من غير ما
+   يفتح نافذة ويندوز ولا يسحب بالماوس. الحدث بيتسمع على النافذة
+   كلها، فاللصقة بتروح للقسم **الظاهر** قدامه: لو فيه قسم واحد
+   مفتوح هو اللي بياخدها، ولو اللوحة بتعرض الأقسام كلها بياخدها
+   اللي الماوس فوقه.
+
+   صورة متنسوخة من المتصفح بتيجي من غير اسم أو باسم `image.png`
+   ثابت، فتاني لصقة كانت هتبقى `image-1.png` وهكذا — الوقت بيخلّي
+   كل واحدة مميّزة وانت عارف جت إمتى. */
+function roomPasteWire() {
+  if (window._vwPasteOn) return;
+  window._vwPasteOn = true;
+  addEventListener('paste', async e => {
+    const zones = $$('.rdrop').filter(z => z.offsetParent !== null);
+    if (!zones.length) return;
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let files = [...(dt.files || [])];
+    if (!files.length) {
+      files = [...(dt.items || [])].filter(i => i.kind === 'file')
+        .map(i => i.getAsFile()).filter(Boolean);
+    }
+    if (!files.length) return;
+    e.preventDefault();
+    const z = zones.find(x => x.classList.contains('over')) || zones[0];
+    /* `toISOString` بتدّي توقيت جرينتش، فلصقة الساعة ١١:٣٩ بالليل
+       بتطلع اسمها `213908` — الفرق ساعتين والمستخدم بيدوّر عليها
+       بالوقت اللي شافه في الساعة. التوقيت المحلي هو المقصود. */
+    const d = new Date();
+    const st = [d.getHours(), d.getMinutes(), d.getSeconds()]
+      .map(n => String(n).padStart(2, '0')).join('');
+    files = files.map(f => (f.name && f.name !== 'image.png') ? f
+      : new File([f], 'لصقة-' + st + '.' + ((f.type || '').split('/')[1] || 'png'),
+                 {type: f.type}));
+    z.classList.add('over');
+    setTimeout(() => z.classList.remove('over'), 500);
+    await roomUp(z.dataset.rsec, files);
+  });
+  /* القسم اللي الماوس فوقه بياخد اللصقة لما يبقى فيه أكتر من واحد */
+  addEventListener('pointerover', e => {
+    const z = e.target.closest && e.target.closest('.rdrop');
+    if (!z) return;
+    $$('.rdrop').forEach(x => { if (x !== z) x.classList.remove('over'); });
+    z.classList.add('over');
+  });
+}
+
 function roomBind(body) {
   if (!body) return;
+  roomPasteWire();
   $$('.ritem[data-rpath]', body).forEach(f => f.oncontextmenu = e => {
     e.preventDefault();
     binCmOpen(e.clientX, e.clientY, f.dataset.rpath, f.dataset.rname);
