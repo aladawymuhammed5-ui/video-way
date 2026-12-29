@@ -1137,11 +1137,27 @@ async function airApply() {
    `cutout.py` بيطلّعه أصلاً — ونافذة ويندوز بتقول «No items match
    your search» وهي شايفة الملفات. السيرفر مابيرفضش أي امتداد،
    فالمنع كان في الواجهة لوحدها. */
+/* الفلتر كان ضيّق: «أصول» و«ريفرنس» صور بس. فالمستخدم بيفتح
+   فولدر فيه ريفرنس فيديو أو ملصق WebM بخلفية شفافة — وهو اللي
+   `cutout.py` بيطلّعه أصلاً — ونافذة ويندوز بتقول «No items match
+   your search» وهي شايفة الملفات. السيرفر مابيرفضش أي امتداد،
+   فالمنع كان في الواجهة لوحدها.
+
+   والامتدادات مكتوبة **صريحة** جنب الـMIME: `video/*` بتترجم في
+   ويندوز للأنواع المسجّلة في الريجستري، و`.MOV` مش مضمونة تكون
+   فيها على كل جهاز. الامتداد الصريح بيروح لنافذة ويندوز زي ما هو. */
+const VID = '.mp4,.mov,.m4v,.webm,.mkv,.avi,.mts,.3gp';
+const IMG = '.jpg,.jpeg,.png,.webp,.gif,.svg,.heic,.avif,.bmp,.tif';
+const AUD = '.mp3,.wav,.m4a,.aac,.ogg,.flac,.opus';
 const ROOM_SEC = [
-  ['ref', 'ريفرنس — الستايل اللي عايزينه', 'video/*,image/*'],
-  ['footage', 'فوتج — لقطات وبي-رول', 'video/*,image/*,audio/*'],
-  ['assets', 'أصول — لوجوهات وأيقونات وملصقات', 'image/*,video/*,.svg,.webm'],
-  ['sfx', 'مؤثرات صوتية', 'audio/*,video/*'],
+  ['ref', 'ريفرنس — الستايل اللي عايزينه',
+   'video/*,image/*,' + VID + ',' + IMG],
+  ['footage', 'فوتج — لقطات وبي-رول',
+   'video/*,image/*,audio/*,' + VID + ',' + IMG + ',' + AUD],
+  ['assets', 'أصول — لوجوهات وأيقونات وملصقات',
+   'image/*,video/*,' + IMG + ',' + VID],
+  ['sfx', 'مؤثرات صوتية',
+   'audio/*,video/*,' + AUD + ',' + VID],
 ];
 let ROOM = null;
 const ROOM_T = {};
