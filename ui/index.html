@@ -393,6 +393,8 @@
 <main id="v-edit" class="view">
   <div class="ed-top">
     <select id="edPick"></select>
+    <button type="button" class="mini" id="edSwitch"
+            title="ليستة بكل المونتاجات">⇅ بدّل</button>
     <button type="button" class="mini" id="edNew"
             title="يعمل مشروع مونتاج جديد">＋ مونتاج جديد</button>
     <button type="button" class="mini" id="edDel"
@@ -504,6 +506,18 @@
 </main>
 
 <!-- ================================================= اللقطات -->
+<div id="pickOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">المونتاجات</h2>
+      <span class="grow"></span>
+      <button type="button" class="mini" id="pkClose">اقفل</button>
+    </div>
+    <p class="note">اضغط على أي مونتاج عشان تفتحه.</p>
+    <div id="pkList"></div>
+  </div>
+</div>
+
 <div id="stillOv" hidden>
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">

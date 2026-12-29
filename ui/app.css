@@ -553,3 +553,18 @@ textarea{
 .beat.nosrc{opacity:.94}
 #spWarn .w{background:#FFF3CD;border:var(--bd);border-radius:8px;
   padding:8px 12px;margin:6px 0}
+
+/* ليستة المونتاجات — عناصر عادية في الصفحة. منسدلة النظام
+   بتاعة `<select>` مابتنزلش في نافذة الأداة عند بعض الناس،
+   فالمستخدم بيبقى حابس على مستند واحد من غير أي طريق تاني. */
+#pickOv{position:fixed; inset:0; z-index:8600; background:#1F1E1DCC;
+  display:flex; align-items:center; justify-content:center; padding:20px}
+#pickOv[hidden]{display:none}
+#pickOv>.panel{max-height:88vh; overflow:auto}
+#pkList{margin-top:10px}
+.pkrow{display:block; width:100%; text-align:right; margin:0 0 8px;
+  padding:11px 13px; background:var(--clay); border:var(--bd);
+  border-radius:8px; box-shadow:var(--sh); color:#1F1E1D;
+  font:inherit; font-weight:700; cursor:pointer}
+.pkrow:hover{background:#fff}
+.pkrow.on{border-color:var(--coral); background:#fff}

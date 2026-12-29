@@ -3291,4 +3291,42 @@ function stWire() {
 }
 stWire();
 
+/* ليستة المونتاجات — بديل مرئي للقايمة المنسدلة.
+   `<select>` بيعتمد على منسدلة النظام، ودي مابتنزلش في نافذة
+   الأداة عند بعض الناس: التركيز بيشتغل والليستة مابتبانش، يعني
+   المستخدم حابس على المستند المفتوح من غير أي طريق تاني.
+   الكروت دي عناصر عادية في الصفحة فمابتعتمدش على حاجة في النظام. */
+function pkOpen() {
+  const ov = $('#pickOv'), box = $('#pkList'), sel = $('#edPick');
+  if (!ov || !box || !sel) return;
+  box.innerHTML = '';
+  for (const o of sel.options) {
+    if (!o.value) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pkrow' + (o.value === sel.value ? ' on' : '');
+    b.textContent = o.textContent;
+    b.onclick = async () => {
+      ov.hidden = true;
+      sel.value = o.value;
+      await openDoc(o.value);
+    };
+    box.appendChild(b);
+  }
+  ov.hidden = false;
+}
+
+function pkWire() {
+  const ov = $('#pickOv');
+  if (!ov) return;
+  const btn = $('#edSwitch');
+  if (btn) btn.onclick = pkOpen;
+  $('#pkClose').onclick = () => { ov.hidden = true; };
+  ov.addEventListener('pointerdown', e => { if (e.target === ov) ov.hidden = true; });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !ov.hidden) ov.hidden = true;
+  });
+}
+pkWire();
+
 })();
