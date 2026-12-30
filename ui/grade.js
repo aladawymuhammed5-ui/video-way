@@ -34,6 +34,27 @@
       gain:   { r: 0, g: 0, b: 0 },   // الهايلايتس
       offset: { r: 0, g: 0, b: 0 }    // الكادر كله
     },
+    /* التفاصيل. الحقول دي كلها محايدة بصفر، فملف من غير القسم ده
+       بيطلّع **نفس** الفلتر القديم بالحرف. */
+    detail: {
+      on: true,
+      vibrance: 0,   // −١..١ — تشبّع بيشتغل على الباهت ويسيب المشبّع
+      sharpen: 0,    //  ٠..١
+      skin: 0,       //  ٠..١ — تنعيم البشرة جوه قناع لونها
+      skinShow: 0    //  ١ = ورّي القناع بدل الصورة
+    },
+    /* HSL: ستّ نطاقات لون، كل واحد بتشبّعه وسطوعه وميله.
+       مسطّحة عن قصد — `read`/`trim`/سلايدرات الواجهة كلهم بيشتغلوا
+       على أرقام، فالكائن المتداخل كان هيحتاج تعديل في التلاتة. */
+    hsl: {
+      on: true,
+      redS: 0, redL: 0, redH: 0,   // أحمر
+      ylwS: 0, ylwL: 0, ylwH: 0,   // أصفر وبرتقالي
+      grnS: 0, grnL: 0, grnH: 0,   // أخضر
+      cynS: 0, cynL: 0, cynH: 0,   // سماوي
+      bluS: 0, bluL: 0, bluH: 0,   // أزرق
+      mgnS: 0, mgnL: 0, mgnH: 0    // بنفسجي
+    },
     curves: { on: true },        // حقولها مصفوفات — CURVES تحت
     out: { black: 0, white: 1 }  // نقط الإخراج — إحساس الفيلم
   };
@@ -66,7 +87,7 @@
     outBlack: ['out', 'black'], outWhite: ['out', 'white']
   };
 
-  var SECTIONS = ['basic', 'wheels', 'curves', 'out'];
+  var SECTIONS = ['basic', 'wheels', 'detail', 'hsl', 'curves', 'out'];
 
   var WHEELS = ['lift', 'gamma', 'gain', 'offset'];
 
@@ -344,6 +365,73 @@
     return v.join(' ');
   }
 
+  /* ـــــــــــــــــــــــــــــــــــــــ التفاصيل و HSL
+
+     كل اللي تحت بيشتغل بالألفا، مش بالطرح بين صورتين. السبب:
+     `feComposite operator="arithmetic"` بيحسب الألفا بنفس المعادلة،
+     فـ`k2=1 k3=-1` بيدّي ألفا **صفر** والصورة بتختفي خالص.
+     الطريق الآمن: تحط القناع في الألفا، و`in` بيضرب الألفات
+     و`over` بيركّب — فالناتج `أصل·(1−م) + معدّل·م` بالظبط.
+
+     قياس التشبّع: مجموع الفروق الدورية الموجبة
+     (R−G) + (G−B) + (B−R) — اللي سالب بيتقصّ على صفر — بيساوي
+     **max − min** لأي ترتيب. يعني الكروما بالظبط، من غير أي شرط. */
+
+  var UID = 0;
+  function uid(p) { return p + (++UID); }
+
+  /* صورة ألفاها = مجموع الفروق الدورية × الكسب. قناة اللون فيها
+     لا تهم — `in` بياخد الألفا بس. */
+  function chromaA(inp, gain, out) {
+    var d = uid('CD');
+    return '<feColorMatrix in="' + inp + '" result="' + d +
+      '" type="matrix" values="1 -1 0 0 0  0 1 -1 0 0  -1 0 1 0 0  0 0 0 0 1"/>' +
+      '<feColorMatrix in="' + d + '" result="' + out +
+      '" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ' +
+      [gain, gain, gain].map(function (x) { return x.toFixed(3); }).join(' ') +
+      ' 0 0"/>';
+  }
+
+  /* قناع نطاق لون: فرقين موجبين مضروبين في بعض عن طريق `in`
+     (بيضرب الألفات). الكسب بيوسّع النطاق — من غيره القناع
+     بيمسك الألوان الصارخة بس. */
+  var BANDS = {
+    red: [[1, -1, 0], [1, 0, -1]],   // R فوق G و B
+    ylw: [[1, 0, -1], [0, 1, -1]],   // R و G فوق B
+    grn: [[-1, 1, 0], [0, 1, -1]],
+    cyn: [[-1, 1, 0], [-1, 0, 1]],
+    blu: [[-1, 0, 1], [0, -1, 1]],
+    mgn: [[1, -1, 0], [0, -1, 1]]
+  };
+
+  function diffA(inp, w, gain, out) {
+    return '<feColorMatrix in="' + inp + '" result="' + out +
+      '" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ' +
+      [w[0] * gain, w[1] * gain, w[2] * gain].map(function (x) {
+        return x.toFixed(3); }).join(' ') + ' 0 0"/>';
+  }
+
+  function bandMask(inp, band, out) {
+    var w = BANDS[band], a = uid('BA'), b = uid('BB');
+    /* الكسب **٥** مقيس، مش مخمّن: في لقطة حقيقية فروق القنوات
+       صغيرة — (R−G) عند المئين ٩٥ طلعت ٠.٠٨٦ و(R−B) ٠.٢٧٥،
+       فحاصل ضربهم ٠.٠٢ بس. بكسب ٢.٢ القناع كان بيطلع ٠.١ —
+       حرّكت تشبّع الأحمر **٠.١** على مقياس ١٠٠. بـ٥ بيوصل ٠.٥٢
+       عند المئين ٩٥ والأحمر الصريح بياخد القناع كامل. */
+    return diffA(inp, w[0], 5.0, a) + diffA(inp, w[1], 5.0, b) +
+      '<feComposite in="' + a + '" in2="' + b + '" operator="in" result="' +
+      out + '"/>';
+  }
+
+  /* يركّب صورة معدّلة على الأصل من خلال قناع في الألفا */
+  function thru(adj, mask, base, out) {
+    var k = uid('TH');
+    return '<feComposite in="' + adj + '" in2="' + mask +
+      '" operator="in" result="' + k + '"/>' +
+      '<feComposite in="' + k + '" in2="' + base +
+      '" operator="over" result="' + out + '"/>';
+  }
+
   function fn3(type, attrs) {
     return '<feComponentTransfer>' +
       ['R', 'G', 'B'].map(function (ch) {
@@ -443,6 +531,105 @@
       }
     }
 
+    /* ـــــــ HSL: لكل نطاق لون قناعه، وبيتركّب على اللي قبله.
+       مكانه بعد التشبّع العام وقبل المنحنيات — زي ريسولف. */
+    var hs = gr.hsl, cur = null;
+    if (hs && hs.on !== false) {
+      var bk2;
+      for (bk2 in BANDS) {
+        var S = hs[bk2 + 'S'] || 0, L = hs[bk2 + 'L'] || 0,
+            Hh = hs[bk2 + 'H'] || 0;
+        if (!S && !L && !Hh) continue;
+        if (!cur) { cur = uid('HC'); s += '<feOffset dx="0" dy="0" result="' + cur + '"/>'; }
+        var mk = uid('HM'), ad = uid('HA'), nx = uid('HC');
+        s += bandMask(cur, bk2, mk);
+        var step = '';
+        if (Hh) step += '<feColorMatrix type="hueRotate" values="' +
+          (Hh * 40).toFixed(2) + '"/>';
+        if (S) step += '<feColorMatrix type="saturate" values="' +
+          Math.max(0, 1 + S).toFixed(3) + '"/>';
+        if (L) step += fn3('linear', 'slope="1" intercept="' +
+          (L * 0.25).toFixed(4) + '"');
+        s += '<feOffset dx="0" dy="0" in="' + cur + '"/>' + step +
+             '<feOffset dx="0" dy="0" result="' + ad + '"/>';
+        s += thru(ad, mk, cur, nx);
+        cur = nx;
+      }
+    }
+
+    /* ـــــــ الحيوية: نفس قياس الكروما، بس مقلوب. الباهت بياخد
+       الزيادة كاملة والمشبّع ما بياخدش — فالبشرة ما بتحمرّش
+       والسما ما بتتفرتكش. وبالسالب العكس: بيهدّي الصارخ بس. */
+    var dt = gr.detail;
+    if (dt && dt.on !== false && dt.vibrance) {
+      if (!cur) { cur = uid('HC'); s += '<feOffset dx="0" dy="0" result="' + cur + '"/>'; }
+      var v = dt.vibrance, cm = uid('VC'), vw = uid('VW'), va = uid('VA'),
+          vn = uid('HC');
+      s += chromaA(cur, 1.6, cm);
+      if (v > 0) {
+        s += '<feComponentTransfer in="' + cm + '" result="' + vw +
+          '"><feFuncA type="table" tableValues="1 0"/></feComponentTransfer>';
+      } else {
+        vw = cm;
+      }
+      s += '<feColorMatrix in="' + cur + '" type="saturate" values="' +
+        Math.max(0, 1 + v * 1.1).toFixed(3) + '" result="' + va + '"/>';
+      s += thru(va, vw, cur, vn);
+      cur = vn;
+    }
+
+    /* ـــــــ الحِدّة: نواة ٣×٣. `preserveAlpha` لازم، وإلا الحافة
+       بتاكل الألفا وبيبان إطار حوالين الكادر. */
+    if (dt && dt.on !== false && dt.sharpen > 0) {
+      var a2 = dt.sharpen * 0.85;
+      s += '<feConvolveMatrix order="3" preserveAlpha="true" divisor="1"' +
+        (cur ? ' in="' + cur + '"' : '') +
+        ' kernelMatrix="0 ' + (-a2).toFixed(3) + ' 0 ' +
+        (-a2).toFixed(3) + ' ' + (1 + 4 * a2).toFixed(3) + ' ' +
+        (-a2).toFixed(3) + ' 0 ' + (-a2).toFixed(3) + ' 0"/>';
+      cur = uid('HC');
+      s += '<feOffset dx="0" dy="0" result="' + cur + '"/>';
+    }
+
+    /* ـــــــ تنعيم البشرة: ضبابة جوه قناع لون البشرة بس.
+       البشرة R>G>B، فنفس حساب النطاق بيمسكها. الضبابة بتتركّب
+       بقوّة القناع، فالعين والشعر (أغمق وأبرد) بيفضلوا حادّين.
+       `skinShow` بيعرض القناع نفسه — من غيره مش هتعرف بيمسك إيه. */
+    if (dt && dt.on !== false && (dt.skin > 0 || dt.skinShow)) {
+      if (!cur) { cur = uid('HC'); s += '<feOffset dx="0" dy="0" result="' + cur + '"/>'; }
+      var sm = uid('SM'), sb = uid('SB'), sn = uid('HC');
+      // نفس المعايرة: بكسب ٣ القناع كان بيغطّي **٠.٣٪** من الكادر
+      // بأقصى قوّة ٠.٠٦ — يعني مش موجود. (R−G) أصغر فبتاخد كسب أكبر
+      /* وبوّابة لمعان كمان: لون البشرة لوحده بياخد ٥١.٦٪ من كادر
+         في محل خشبه دافي — الخشب R>G>B زي البشرة بالظبط. الشعر
+         والظل (تحت ٠.٢٥) والهايلايت المحروق (فوق ٠.٩) بيتشالوا. */
+      s += diffA(cur, [1, -1, 0], 8.0, sm + 'a') +
+           diffA(cur, [0, 1, -1], 6.0, sm + 'b') +
+           '<feColorMatrix in="' + cur + '" result="' + sm + 'l"' +
+           ' type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  ' +
+           '0.2126 0.7152 0.0722 0 0"/>' +
+           '<feComponentTransfer in="' + sm + 'l" result="' + sm + 'g">' +
+           '<feFuncA type="table" tableValues="0 0 0.6 1 1 1 1 0.7 0"/>' +
+           '</feComponentTransfer>' +
+           '<feComposite in="' + sm + 'a" in2="' + sm + 'b' +
+           '" operator="in" result="' + sm + 'p"/>' +
+           '<feComposite in="' + sm + 'p" in2="' + sm + 'g' +
+           '" operator="in" result="' + sm + '"/>';
+      if (dt.skinShow) {
+        s += '<feFlood flood-color="#ED6F5C" result="' + sb + '"/>' +
+             thru(sb, sm, cur, sn);
+      } else {
+        s += '<feGaussianBlur in="' + cur + '" stdDeviation="' +
+          (dt.skin * 5.0).toFixed(2) + '" result="' + sb + '"/>' +
+          '<feComponentTransfer in="' + sm + '" result="' + sm + 'o">' +
+          '<feFuncA type="linear" slope="' + dt.skin.toFixed(3) +
+          '" intercept="0"/></feComponentTransfer>' +
+          thru(sb, sm + 'o', cur, sn);
+      }
+      cur = sn;
+    }
+    if (cur) s += '<feOffset dx="0" dy="0" in="' + cur + '"/>';
+
     if (o.black !== 0 || o.white !== 1)
       s += fn3('linear', 'slope="' + (o.white - o.black).toFixed(4) +
                '" intercept="' + o.black.toFixed(4) + '"');
@@ -483,6 +670,7 @@
      الشكل ده بيخلّي كل ملف قديم زي ما هو بالحرف: من غير `more`
      الناتج هو نفس الناتج القديم بالظبط. */
   function svg(gr, W, H) {
+    UID = 0;
     var more = gr.more || [];
     if (!more.length) return svgOne(gr, W, H, null, null);
     var s = svgOne(gr, W, H, null, 'L0'), i;

@@ -463,8 +463,19 @@ const GR = {
   'basic.sat': 'التشبّع',
   'basic.gamma': 'جاما', 'basic.lift': 'رفع الظلال',
   'basic.blackPoint': 'نقطة السواد', 'basic.whitePoint': 'نقطة البياض',
-  'out.black': 'أسود مرفوع', 'out.white': 'أبيض مقفول'
+  'out.black': 'أسود مرفوع', 'out.white': 'أبيض مقفول',
+  'detail.vibrance': 'الحيوية', 'detail.sharpen': 'الحِدّة',
+  'detail.skin': 'تنعيم البشرة'
 };
+
+/* نطاقات الـHSL. اللون للعين بس — القناع بيتحسب في grade.js
+   من فروق القنوات، مش من الكود ده. */
+const HSLB = [
+  ['red', 'أحمر',   '#D7442F'], ['ylw', 'أصفر',   '#D9A21B'],
+  ['grn', 'أخضر',   '#3F9A52'], ['cyn', 'سماوي',  '#2E9BA8'],
+  ['blu', 'أزرق',   '#3360B8'], ['mgn', 'بنفسجي', '#8B49A8']
+];
+let HB = 'red';            // النطاق المفتوح في اللوحة
 
 /* اللوكات بمسارات. اللاحقة `*` بتضرب و`+` بتزحلق — عشان اللوك
    يعدّل على نتيجة التوحيد ما يمسحهاش. */
@@ -896,6 +907,55 @@ function wireLayers(c) {
   };
 }
 
+/* سلايدر تدريج باسم صريح — `GR` مابيغطّيش نطاقات الـHSL
+   لأن أسماءها بتتبني من اللون المختار. */
+function grSl(gr, path, label, lo, hi, st) {
+  const [sec, k] = path.split('.');
+  const v = gr[sec][k];
+  return `<div class="row"><label>${label}</label>
+   <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
+          value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
+}
+
+/* ـــــــــــــــــــــــــــــــــــــــــــــــــــــ التفاصيل
+   الحيوية مش التشبّع: التشبّع بيضرب كل لون بنفس الرقم فالبشرة
+   بتحمرّ والسما بتتفرتك. الحيوية بتقيس كروما كل بكسل وبتدّي
+   الباهت الزيادة كاملة والمشبّع ولا حاجة. */
+function detailRows(gr) {
+  const d = gr.detail;
+  return `<div class="fxbox"><b>التفاصيل</b>
+    ${grSl(gr, 'detail.vibrance', 'الحيوية', -1, 1, 0.02)}
+    ${grSl(gr, 'detail.sharpen', 'الحِدّة', 0, 1, 0.02)}
+    ${grSl(gr, 'detail.skin', 'تنعيم البشرة', 0, 1, 0.02)}
+    <div class="row" style="gap:6px">
+      <button type="button" class="mini${d.skinShow ? ' on' : ''}"
+              id="skinShow">${d.skinShow ? '◉ القناع ظاهر' : '◯ ورّي قناع البشرة'}</button>
+    </div>
+    <div class="hint">التنعيم بيشتغل جوه قناع لون البشرة بس —
+      العين والشعر بيفضلوا حادّين. شوف القناع الأول قبل ما ترفعه.</div>
+  </div>`;
+}
+
+/* ـــــــــــــــــــــــــــــــــــــــــــــــــــــ HSL
+   ستّ نطاقات. بتختار نطاق وتظبّطه — ١٨ سلايدر مرة واحدة
+   مفيش حد هيبصّ فيهم. */
+function hslRows(gr) {
+  const sw = HSLB.map(([k, nm, col]) =>
+    `<button type="button" class="hsw${k === HB ? ' on' : ''}" data-hb="${k}"
+       title="${nm}" style="background:${col}"></button>`).join('');
+  const nm = (HSLB.find(x => x[0] === HB) || HSLB[0])[1];
+  const live = HSLB.filter(([k]) =>
+    gr.hsl[k + 'S'] || gr.hsl[k + 'L'] || gr.hsl[k + 'H']).length;
+  return `<div class="fxbox"><b>HSL — لون لون</b>
+    <div class="hswrap">${sw}</div>
+    ${grSl(gr, 'hsl.' + HB + 'S', 'تشبّع ' + nm, -1, 1, 0.02)}
+    ${grSl(gr, 'hsl.' + HB + 'L', 'سطوع ' + nm, -1, 1, 0.02)}
+    ${grSl(gr, 'hsl.' + HB + 'H', 'ميل ' + nm, -1, 1, 0.02)}
+    <div class="hint">${live ? live + ' نطاق متظبّط' :
+      'مفيش نطاق متظبّط'} — تهدّي أصفر لافتة من غير ما تلمس وش حد.</div>
+  </div>`;
+}
+
 function gradeRows(c) {
   const gr = gRead(c);
   const sl = (path, lo, hi, st) => {
@@ -924,6 +984,8 @@ function gradeRows(c) {
       ${sl('basic.whitePoint',  0.6,   1, 0.005)}
     </details>
     </div>
+    ${detailRows(gr)}
+    ${hslRows(gr)}
     ${wheelRows(c)}
     ${curveRows()}
     ${maskRows(c)}
@@ -1237,6 +1299,18 @@ function inspect() {
     gPut(c, gr);
     patchClip(c); queueSave();
   }));
+  /* النطاق بيغيّر **شكل** اللوحة (أسماء السلايدرات ومساراتها)،
+     فلازم `inspect()` — السلايدر مابيتحدّثش لوحده. */
+  $$('#insp [data-hb]').forEach(b => b.onclick = () => {
+    HB = b.dataset.hb; inspect();
+  });
+  const ss = $('#insp #skinShow');
+  if (ss) ss.onclick = () => {
+    const gr = gRead(c);
+    gr.detail.skinShow = gr.detail.skinShow ? 0 : 1;
+    gPut(c, gr);
+    inspect(); patchClip(c); queueSave();
+  };
   wireLayers(c);
   wireCurves(c);
   wireWheels(c);

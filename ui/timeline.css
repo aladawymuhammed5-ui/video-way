@@ -563,3 +563,13 @@
 }
 #cflx span{flex:1; min-width:220px}
 #cflx b{color:var(--accent)}
+
+/* ------------------------------------------------ نطاقات الـHSL
+   ستّ مربّعات لون. المختار بيعلّم بإطار الحبر مش بلون تاني —
+   اللون نفسه هو المعلومة. */
+.hswrap{display:flex; gap:6px; margin:6px 0 10px}
+.hsw{width:30px; height:26px; flex:0 0 auto; cursor:pointer;
+  border:2px solid var(--bd-c, #1F1E1D); border-radius:6px; padding:0;
+  box-shadow:-2px 2px 0 rgba(31,30,29,.55)}
+.hsw.on{outline:3px solid var(--coral); outline-offset:2px}
+.hsw:active{transform:translate(-2px,2px); box-shadow:none}
