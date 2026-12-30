@@ -1817,7 +1817,21 @@ def open_app_window(url):
     webbrowser.open(url)
 
 
+def init_workspace():
+    """Seed a new installation without replacing user projects."""
+    for target in (cfg_path(), polish_path()):
+        if target.exists():
+            continue
+        data = target.with_suffix(".sample.json").read_bytes()
+        try:
+            with target.open("xb") as stream:
+                stream.write(data)
+        except FileExistsError:
+            pass
+
+
 def main():
+    init_workspace()
     if "--selftest" in sys.argv:
         return selftest()
 

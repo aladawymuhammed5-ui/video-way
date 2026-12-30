@@ -1,86 +1,58 @@
-# فيديو واي — Video Way
+<img src="assets/brand/videoway.png" width="76" alt="VideoWay">
 
-<img src="assets/brand/videoway.png" width="96" align="left" hspace="14">
+# VideoWay · فيديو واي
 
-ريلز عربية جاهزة للنشر — من نص، أو من فيديو خام.
-العربي بيترسم في **كروم** مش بـ`drawtext`، عشان الحروف توصل ببعض صح.
+**Turn an Arabic script into a vertical video.** Write a hook, time each line and render a 1080 × 1920 MP4. Chromium shapes the Arabic text before it reaches the video encoder.
 
-<br clear="left">
+[الدليل العربي](README.ar.md) · [Windows setup](#windows-setup) · [Try the sample](#try-the-sample) · [MCP](README-MCP.md) · [Roadmap](ROADMAP.md)
 
-![1080×1920](https://img.shields.io/badge/مقاس-1080×1920-ED6F5C) ![بايثون](https://img.shields.io/badge/python-3.14-1F1E1D) ![محلي](https://img.shields.io/badge/يشتغل-أوفلاين-1F1E1D)
+| Rendered sample | Local editor · واجهة عربية |
+|:---:|:---:|
+| <img src="assets/sample.gif" width="178" alt="Arabic copy animated from the included shrimp-price example"> | <img src="assets/editor.png" width="665" alt="VideoWay desktop workspace with new project and open project controls"> |
 
----
+The animation is a reduced preview of the 11-second sample MP4. It needs no footage, account or AI model.
 
-## التشغيل
+[Download the sample MP4](https://github.com/aladawymuhammed5-ui/video-way/releases/tag/v0.1.0-preview)
 
-```bash
-pip install playwright numpy pillow onnxruntime && playwright install chromium
+## Windows setup
+
+Install [Git](https://git-scm.com/downloads), [Python](https://www.python.org/downloads/), [Node.js with npm](https://nodejs.org/) and [FFmpeg](https://ffmpeg.org/download.html). Check that `ffmpeg`, `ffprobe` and `npx` work in PowerShell. Tested on Windows with Python 3.14 and Node 24.
+
+```powershell
+git clone https://github.com/aladawymuhammed5-ui/video-way.git
+cd video-way
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -X utf8 app.py --selftest
+.\.venv\Scripts\python.exe -X utf8 app.py
 ```
 
-```bash
-python app.py                      # الواجهة  →  http://localhost:8760
+The app opens at http://localhost:8760 by default. Keep the terminal open. First launch seeds missing `reels.json` and `polish.json` from the samples and preserves existing files.
+
+## Try the sample
+
+In another PowerShell window in the same folder, run these commands after setup. The first prints a local HTML path. Open it in your browser to preview the motion. The second exports `_out/shrimp-price.mp4`.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 make_reels.py --preview shrimp-price
+.\.venv\Scripts\python.exe -X utf8 make_reels.py shrimp-price
 ```
 
-على ويندوز: **`VideoWay.vbs`** بيفتحها كنافذة تطبيق من غير شريط عناوين.
+Edit the hook in [the sample](reels.sample.json) **in your local reels.json** and render again. Add another string to `hooks` to export a variant for each opening. The first export may download HyperFrames 0.10.21 through npx. Install dependencies and cache models before working offline.
 
-الريبو فيه **الأداة بس** — مفيش أي مونتاج ولا مواد ولا ناتج.
-أول مرة، لو هتستعمل `make_reels.py` أو `polish_reel.py` من السطر:
+## Choose a workflow
 
-```bash
-cp reels.sample.json reels.json      # وعدّل فيه نصّك
-```
-
-شغلك بيتحفظ في `edits/` و`spaces/` و`_room/` و`_out/` — وكلهم
-برّه الجيت، فكل جهاز ليه مشاريعه.
-
-## التلات أدوات
-
-| | بياخد | بيطلّع |
-|---|---|---|
-| `make_reels.py` | `reels.json` | ريل MP4 من نص — ملف لكل hook |
-| `polish_reel.py` | `polish.json` | فيديو خام ← ريل جاهز: قص، تدريج، صوت، كابشنز |
-| `matte.py` | `polish.json` | عزل الشخص عن الخلفية |
-
-كلهم في واجهة واحدة، وكلهم بيشتغلوا **أوفلاين**.
-
-## الكابشنز العربية
-
-التفريغ بـ **whisper** الجوّه `ffmpeg` — محلي بالكامل، مفيش أي حاجة بتطلع برّه.
-النص بيترسم في كروم كصور شفافة وبيتركّب على الفيديو، لأن `drawtext` بتقطّع العربي.
-
-## الموديلات — مش في الريبو
-
-حجمهم كبير، فبيتنزّلوا مرة واحدة في `models/`:
-
-```bash
-# تفريغ صوتي (1.5 جيجا)
-curl -L -o models/ggml-medium.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin
-
-# عزل الشخص (14 ميجا)
-curl -L -o models/rvm_mobilenetv3_fp32.onnx https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx
-```
-
-## الأزمنة المقيسة
-
-| | |
+| Goal | Start here |
 |---|---|
-| ريل ٣٠ ثانية من نص | ~٩٠ ثانية |
-| تجهيز فيديو خام | ~٤٥ ثانية |
-| تفريغ صوتي | ~٨٠ ثانية لـ٣١ ثانية |
-| عزل الشخص | ~١٦٥ ثانية لـ٩٤٥ فريم |
+| Switch layouts | [Template library](templates/README.md) |
+| Cut clips and arrange layers | [Timeline](README-TIMELINE.md) |
+| Adjust footage | [Color controls](README-COLOR.md) |
+| Add captions or isolate a speaker | [Optional model setup](README.ar.md#models) |
+| Connect an AI client | [MCP tools](README-MCP.md) |
 
-## التوتوريال
+Automatic transcription requires FFmpeg with the Whisper filter. Check with `ffmpeg -filters | findstr whisper`. A text-only render does not need it. Review what an external AI client shares before connecting it.
 
-`_tutorial/` فيه سكربتات بتسجّل الواجهة وهي بتتستخدم وبتركّب منها فيديو شرح.
-بليرايت بيصوّر **الصفحة بس** — مفيش أي حاجة من سطح المكتب بتدخل الكادر.
+## Help improve VideoWay
 
-## التفاصيل
-
-- `CLAUDE.md` — القواعد والبيئة و**حاجات اتجرّبت وفشلت**
-- `DOCS.md` — كل أداة بالتفصيل
-- `README-UI.md` — الواجهة وأداة سطح المكتب
-- `templates/README.md` — القوالب الجاهزة
-
-## الأداة الشقيقة
-
-**[جرافيك واي](../graphicway)** — نفس الفلسفة للتصميم الجرافيكي.
+[Report a reproducible problem](https://github.com/aladawymuhammed5-ui/video-way/issues/new/choose) or [see the contribution guide](CONTRIBUTING.md). If VideoWay helps you publish a reel, star the repository to find it again.

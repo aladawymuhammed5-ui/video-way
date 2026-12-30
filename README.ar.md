@@ -1,0 +1,57 @@
+# فيديو واي | من نص عربي لريل رأسي
+
+[English](README.md) · [القوالب](templates/README.md) · [التلوين](README-COLOR.md) · [التايم لاين](README-TIMELINE.md)
+
+اكتب أكتر من افتتاحية لنفس الريل، وحدد توقيت الجمل. الأداة بترسم النص العربي في Chromium وبتصدّر فيديو منفصل لكل افتتاحية.
+
+![واجهة فيديو واي](assets/editor.png)
+
+[تحميل فيديو التجربة](https://github.com/aladawymuhammed5-ui/video-way/releases/tag/v0.1.0-preview)
+
+## أول تشغيل على ويندوز
+
+ثبّت [Git](https://git-scm.com/downloads) و[Python](https://www.python.org/downloads/) و[Node.js](https://nodejs.org/) و[FFmpeg](https://ffmpeg.org/download.html). اتأكد إن أوامر `ffmpeg` و`ffprobe` و`npx` متاحة في PowerShell. جرّبنا Python 3.14 وNode 24.
+
+```powershell
+git clone https://github.com/aladawymuhammed5-ui/video-way.git
+cd video-way
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\.venv\Scripts\python.exe -X utf8 app.py --selftest
+.\.venv\Scripts\python.exe -X utf8 app.py
+```
+
+هتلاقي الواجهة على http://localhost:8760 . أول تشغيل بيجهز ملفات الإعدادات الناقصة من العينات وبيحافظ على ملفاتك الموجودة. سيب نافذة التشغيل مفتوحة.
+
+## جرّب أول ريل من غير فيديو خام
+
+افتح PowerShell تاني في فولدر المشروع. الأمر الأول بيطبع مسار صفحة المعاينة، والتاني بيصدّر الفيديو. أول تصدير ممكن يحتاج إنترنت لتنزيل HyperFrames.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 make_reels.py --preview shrimp-price
+.\.venv\Scripts\python.exe -X utf8 make_reels.py shrimp-price
+```
+
+افتح `_out/shrimp-price.mp4` وشوف النتيجة. غيّر أول جملة في `hooks` جوه مشروع `shrimp-price` في `reels.json` وجرّب تاني. احتفظ بنسخة من الناتج لو عايز تقارن النسختين.
+
+<img src="assets/sample.gif" width="220" alt="عينة متحركة من الفيديو الناتج">
+
+<a id="models"></a>
+
+## الموديلات الاختيارية
+
+الريل النصي مش محتاج موديلات. للتفريغ التلقائي اتأكد إن الأمر `ffmpeg -filters | findstr whisper` بيظهر الفلتر. أنشئ المجلد بالأمر `New-Item -ItemType Directory -Force models` في PowerShell، ونزّل اللي محتاجه بس.
+
+```powershell
+# تفريغ صوتي (1.5 جيجا)
+curl.exe -L -o models/ggml-medium.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin
+
+# عزل الشخص (14 ميجا)
+curl.exe -L -o models/rvm_mobilenetv3_fp32.onnx https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_fp32.onnx
+```
+
+
+## مراجع الاستخدام
+
+[الواجهة](README-UI.md) · [الأدوات](DOCS.md) · [التحكم من عميل ذكاء اصطناعي](README-MCP.md) · [خطط التطوير](ROADMAP.md)
