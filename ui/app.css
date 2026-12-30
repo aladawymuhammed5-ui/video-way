@@ -568,3 +568,45 @@ textarea{
   font:inherit; font-weight:700; cursor:pointer}
 .pkrow:hover{background:#fff}
 .pkrow.on{border-color:var(--coral); background:#fff}
+
+/* ------------------------------------------------ قبل / بعد
+   منطقة الفيديو داكنة زي كل معاينة في الأداة. الأرقام تحت
+   الصور — الفرق المقيس هو اللي بيحسم، مش الإحساس. */
+#cmpStage{background:#141312; border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh); padding:10px; margin:10px 0}
+#cmpPair{display:flex; gap:10px; justify-content:center}
+.cmpSide{display:flex; flex-direction:column; align-items:center; gap:6px; min-width:0}
+.cmpSide>b{color:#FAF7EF; font-size:13px}
+.cmpSide>video{max-height:46vh; max-width:100%; border-radius:6px; background:#000}
+#cmpWipe{position:relative; margin:0 auto; width:max-content}
+#cmpWipe video{max-height:52vh; display:block; border-radius:6px; background:#000}
+#cmpWclip{position:absolute; inset:0; overflow:hidden; width:50%}
+#cmpWclip video{position:absolute; top:0; right:0}
+#cmpBar{position:absolute; top:0; bottom:0; right:50%; width:3px;
+  background:var(--coral); cursor:ew-resize; transform:translateX(1.5px)}
+#cmpBar::after{content:''; position:absolute; top:50%; right:-11px;
+  width:25px; height:25px; margin-top:-12px; border-radius:50%;
+  background:var(--coral); border:2px solid #1F1E1D}
+
+#cmpMarks{margin:4px 0 10px}
+.cmpMark{padding:5px 11px; background:var(--clay); border:var(--bd);
+  border-radius:8px; box-shadow:var(--sh); cursor:pointer; font:inherit;
+  font-weight:700; color:#1F1E1D}
+.cmpMark:hover,.cmpMark.on{background:var(--coral)}
+
+#cmpAvg{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px}
+.cmpStat{background:var(--clay); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh); padding:8px 12px; min-width:120px}
+.cmpStat i{display:block; font-style:normal; font-size:12px; opacity:.72}
+.cmpStat b{font-size:17px; font-variant-numeric:tabular-nums}
+.cmpStat s{text-decoration:none; font-size:12px; opacity:.72}
+.cmpUp{color:#B8403B} .cmpDn{color:#1C6B4A}
+
+#cmpStrip{display:flex; gap:8px; overflow-x:auto; padding-bottom:8px}
+.cmpCell{flex:0 0 auto; background:var(--clay); border:var(--bd);
+  border-radius:8px; box-shadow:var(--sh); padding:6px; cursor:pointer}
+.cmpCell.on{border-color:var(--coral)}
+.cmpCell .two{display:flex; gap:5px}
+.cmpCell img{width:104px; border-radius:4px; display:block; background:#000}
+.cmpCell .tt{font-weight:800; font-size:12px; margin:4px 0 2px}
+.cmpCell .dd{font-size:11px; font-variant-numeric:tabular-nums; line-height:1.5}

@@ -22,6 +22,7 @@
         <button type="button" class="tab" data-tool="cut">عزل الشخص</button>
         <button type="button" class="tab" data-tool="note">بورد الفريمات</button>
         <button type="button" class="tab" data-tool="space">المساحة</button>
+        <button type="button" class="tab" data-tool="cmp">قبل / بعد</button>
         <button type="button" class="tab" data-tool="flow">الفلو</button>
         <span class="msep"></span>
         <button type="button" class="tab" data-tool="reels">ريلز من نص</button>
@@ -658,6 +659,42 @@
   الأداة اتحدّثت — الصفحة دي لسه شغّالة بالنسخة القديمة.
   <button type="button">حدّث الصفحة</button>
 </div>
+
+<!-- قبل / بعد — نسختين بنفس المؤشر، والفرق مقيس تحتيهم. -->
+<main id="v-cmp" class="view" hidden style="flex-direction:column">
+  <div class="row" style="gap:10px; flex-wrap:wrap; align-items:flex-end">
+    <label>قبل <select id="cmpA"></select></label>
+    <label>بعد <select id="cmpB"></select></label>
+    <button type="button" id="cmpGo">قارن</button>
+    <span class="grow"></span>
+    <button type="button" class="mini" id="cmpMode">🪄 مسّاحة</button>
+  </div>
+  <p class="note" id="cmpMsg">اختار نسختين — العلامات بتتاخد من بدايات اللقطات لو واحد فيهم مونتاج.</p>
+
+  <div id="cmpStage" hidden>
+    <div id="cmpPair">
+      <div class="cmpSide"><b id="cmpLa">قبل</b><video id="cmpVa" muted playsinline></video></div>
+      <div class="cmpSide"><b id="cmpLb">بعد</b><video id="cmpVb" muted playsinline></video></div>
+    </div>
+    <div id="cmpWipe" hidden>
+      <video id="cmpWa" muted playsinline></video>
+      <div id="cmpWclip"><video id="cmpWb" muted playsinline></video></div>
+      <div id="cmpBar"></div>
+    </div>
+  </div>
+
+  <div class="row" id="cmpCtl" hidden style="gap:8px; align-items:center">
+    <button type="button" id="cmpPlay">▶ تشغيل</button>
+    <button type="button" class="mini" id="cmpPrev">◀ فريم</button>
+    <button type="button" class="mini" id="cmpNext">فريم ▶</button>
+    <input type="range" id="cmpSeek" min="0" max="1000" value="0" style="flex:1">
+    <b id="cmpT" style="font-variant-numeric:tabular-nums">0.00</b>
+  </div>
+
+  <div id="cmpMarks" class="row" style="gap:6px; flex-wrap:wrap"></div>
+  <div id="cmpAvg"></div>
+  <div id="cmpStrip"></div>
+</main>
 
 <main id="v-note" class="view" hidden>
     <div class="row">

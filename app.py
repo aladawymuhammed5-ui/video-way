@@ -208,6 +208,13 @@ def space_mod():
     return importlib.import_module("space")
 
 
+def cmp_mod():
+    """compare.py بيتحمّل عند الطلب — زي edit_mod بالظبط."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    return importlib.import_module("compare")
+
+
 def edits_list():
     d = HERE / "edits"
     d.mkdir(exist_ok=True)
@@ -1112,6 +1119,9 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/outputs":
                 return self.send_json(outputs())
 
+            if p == "/api/videos":
+                return self.send_json(cmp_mod().vids())
+
             if p == "/api/notes":
                 # قراءة خفيفة — علامات المسطرة بتتحدّث كتير
                 nm = (q.get("name") or [""])[0]
@@ -1465,6 +1475,22 @@ class H(BaseHTTPRequestHandler):
                     "dur": float(data.get("dur") or 0) or None,
                     "feather": float(data.get("feather") or 3),
                     "box": box})})
+
+            if u.path == "/api/compare":
+                pa, pb = str(data.get("a") or ""), str(data.get("b") or "")
+                if not pa or not pb:
+                    return self.send_json({"error": "اختار النسختين"}, 400)
+                # بس من الفولدرات اللي الأداة بتخدم منها
+                ok = [HERE / "_out", HERE / "edits", HERE / "_drops"]
+                for x in (pa, pb):
+                    r = pathlib.Path(x).resolve()
+                    if not r.exists() or not any(
+                            str(r).startswith(str(d.resolve())) for d in ok):
+                        return self.send_json({"error": "الملف برّه فولدرات الأداة"}, 400)
+                ms = data.get("marks") or None
+                if ms:
+                    ms = [float(x) for x in ms]
+                return self.send_json(cmp_mod().pair(pa, pb, ms))
 
             if u.path == "/api/still":
                 nm = str(data.get("name") or "")

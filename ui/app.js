@@ -1063,6 +1063,7 @@ function openTool(id, title) {
   if (id === 'space' && typeof spaceFill === 'function') spaceFill();
   if (id === 'flow' && typeof flowFill === 'function') flowFill();
   if (id === 'out' && typeof drawOutputs === 'function') drawOutputs();
+  if (id === 'cmp' && typeof cmpFill === 'function') cmpFill();
 }
 
 function closeTool() {
@@ -2130,3 +2131,190 @@ function spaceWire() {
   });
 }
 spaceWire();
+
+/* ---------------------------------------------- قبل / بعد
+   نسختين بنفس المؤشر. التشغيل بيشغّل الاتنين والسحب بيسحبهم
+   سوا — ولو اتفرّقوا في النص، التصحيح بيرجّعهم.
+
+   والأهم: تحت الصور **أرقام**. الفرق في السطوع والتشبّع والدفا
+   وحياد الأبيض، لكل علامة وللريل كله. «حاسس إنها أدفى» مش حكم،
+   و«أدفى بـ8.3» حكم.                                          */
+let CMP = null, CMPi = -1, CMPwipe = false, CMPtimer = 0;
+
+async function cmpFill() {
+  const a = $('#cmpA'), b = $('#cmpB');
+  if (!a || !b || a.dataset.on) return;
+  a.dataset.on = '1';
+  // الزراير بتتربط **قبل** الجلب: الليستة بتاخد ثانية، وفي الثانية
+  // دي الضغطة كانت بتروح في الهوا من غير أي رسالة.
+  $('#cmpGo').onclick = cmpRun;
+  $('#cmpMode').onclick = () => {
+    // الوقت لازم يتاخد **قبل** التبديل: `cmpV` بترجّع فيديو
+    // النمط الحالي، فبعد التبديل بتقرا من فيديو لسه على صفر
+    const t = cmpNow();
+    CMPwipe = !CMPwipe;
+    cmpDraw();
+    const go = () => cmpSeek(t);
+    const v = cmpV('a');
+    if (v.readyState >= 2) go(); else v.addEventListener('loadeddata', go, {once: true});
+  };
+  $('#cmpPlay').onclick = cmpPlay;
+  $('#cmpPrev').onclick = () => cmpSeek(cmpNow() - 1 / 30);
+  $('#cmpNext').onclick = () => cmpSeek(cmpNow() + 1 / 30);
+  $('#cmpSeek').oninput = e => {
+    const d = Math.max(cmpV('a').duration || 0, cmpV('b').duration || 0);
+    cmpSeek(d * e.target.value / 1000);
+  };
+  cmpBarWire();
+
+  let vs = [];
+  try {
+    vs = await (await fetch('/api/videos')).json();
+  } catch (e) {
+    $('#cmpMsg').textContent = 'ماقدرتش أجيب ليستة الفيديوهات';
+    return;
+  }
+  const opt = v => `<option value="${v.path.replace(/"/g, '&quot;')}">`
+    + `${v.where} · ${v.name} · ${v.dur}ث</option>`;
+  a.innerHTML = b.innerHTML = vs.map(opt).join('');
+  if (vs.length > 1) b.selectedIndex = 1;
+  a.dataset.ready = '1';
+}
+
+const cmpV = s => $(CMPwipe ? (s === 'a' ? '#cmpWa' : '#cmpWb')
+                            : (s === 'a' ? '#cmpVa' : '#cmpVb'));
+const cmpNow = () => cmpV('a').currentTime || 0;
+
+async function cmpRun() {
+  const a = $('#cmpA').value, b = $('#cmpB').value;
+  if (!a || !b) { $('#cmpMsg').textContent = 'الليستة لسه بتحمّل — ثانية'; return; }
+  if (a === b) return toast('النسختين نفس الملف', 3000);
+  $('#cmpMsg').textContent = 'بيقيس…';
+  $('#cmpGo').disabled = true;
+  try {
+    const r = await fetch('/api/compare', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({a, b})});
+    const j = await r.json();
+    if (j.error) { $('#cmpMsg').textContent = j.error; return; }
+    CMP = j; CMPi = -1;
+    $('#cmpMsg').textContent =
+      `${j.nameA} (${j.durA}ث) ←→ ${j.nameB} (${j.durB}ث) · ${j.marks.length} علامة`;
+    cmpDraw();
+  } catch (e) {
+    $('#cmpMsg').textContent = 'مشكلة: ' + e.message;
+  } finally { $('#cmpGo').disabled = false; }
+}
+
+function cmpDraw() {
+  if (!CMP) return;
+  $('#cmpStage').hidden = false;
+  $('#cmpCtl').hidden = false;
+  $('#cmpPair').hidden = CMPwipe;
+  $('#cmpWipe').hidden = !CMPwipe;
+  $('#cmpMode').textContent = CMPwipe ? '▭ جنب بعض' : '🪄 مسّاحة';
+  $('#cmpLa').textContent = 'قبل · ' + CMP.nameA;
+  $('#cmpLb').textContent = 'بعد · ' + CMP.nameB;
+  const t = cmpNow();
+  for (const [id, url] of [['#cmpVa', CMP.urlA], ['#cmpVb', CMP.urlB],
+                           ['#cmpWa', CMP.urlA], ['#cmpWb', CMP.urlB]]) {
+    const v = $(id);
+    if (v.dataset.src !== url) { v.src = url; v.dataset.src = url; delete v.dataset.want; }
+  }
+
+  $('#cmpMarks').innerHTML = CMP.marks.map((m, i) =>
+    `<button type="button" class="cmpMark" data-i="${i}">${m.t}s</button>`).join('');
+  $$('#cmpMarks .cmpMark').forEach(b => b.onclick = () => cmpPick(+b.dataset.i));
+
+  const LBL = {lum: 'السطوع', sat: 'التشبّع', warm: 'الدفا', white: 'حياد الأبيض'};
+  $('#cmpAvg').innerHTML = Object.keys(LBL).map(k => {
+    const v = CMP.avg[k]; if (!v) return '';
+    const cls = v.d > 0 ? 'cmpUp' : v.d < 0 ? 'cmpDn' : '';
+    return `<div class="cmpStat"><i>${LBL[k]} — المتوسط</i>`
+      + `<b class="${cls}">${v.d > 0 ? '+' : ''}${v.d}</b> `
+      + `<s>${v.a} ← ${v.b}</s></div>`;
+  }).join('');
+
+  $('#cmpStrip').innerHTML = CMP.marks.map((m, i) => {
+    const d = m.d, sg = x => (x > 0 ? '+' : '') + x;
+    return `<div class="cmpCell" data-i="${i}">
+      <div class="two"><img src="${m.ua || ''}" alt=""><img src="${m.ub || ''}" alt=""></div>
+      <div class="tt">${m.t}s</div>
+      <div class="dd">سطوع ${sg(d.lum)} · تشبّع ${sg(d.sat)}<br>
+        دفا ${sg(d.warm)} · أبيض ${sg(d.white)}</div></div>`;
+  }).join('');
+  $$('#cmpStrip .cmpCell').forEach(c => c.onclick = () => cmpPick(+c.dataset.i));
+  if (t > 0) cmpSeek(t);
+}
+
+function cmpPick(i) {
+  CMPi = i;
+  $$('#cmpMarks .cmpMark').forEach((b, j) => b.classList.toggle('on', j === i));
+  $$('#cmpStrip .cmpCell').forEach((c, j) => c.classList.toggle('on', j === i));
+  cmpSeek(CMP.marks[i].t);
+}
+
+function cmpSeek(t) {
+  t = Math.max(0, t);
+  for (const s of ['a', 'b']) {
+    const v = cmpV(s);
+    if (!v) continue;
+    // الفيديو ممكن يكون لسه بيحمّل — الضغطة على علامة بعد «قارن»
+    // على طول كانت بتروح في الهوا. الوقت بيتسجّل وبيتنفّذ لما يجهز.
+    v.dataset.want = t;
+    if (v.readyState >= 1) {
+      v.currentTime = Math.min(t, (v.duration || t) - 0.001);
+    } else if (!v.dataset.wired) {
+      v.dataset.wired = '1';
+      v.addEventListener('loadedmetadata', () => {
+        const w = parseFloat(v.dataset.want || '0');
+        if (w > 0) v.currentTime = Math.min(w, (v.duration || w) - 0.001);
+      });
+    }
+  }
+  $('#cmpT').textContent = t.toFixed(2);
+  const d = Math.max(cmpV('a').duration || 0, cmpV('b').duration || 0);
+  if (d) $('#cmpSeek').value = Math.round(t / d * 1000);
+}
+
+function cmpPlay() {
+  const a = cmpV('a'), b = cmpV('b');
+  if (a.paused) {
+    a.play(); b.play();
+    $('#cmpPlay').textContent = '⏸ وقف';
+    clearInterval(CMPtimer);
+    CMPtimer = setInterval(() => {
+      // الاتنين بيتفرّقوا مع الوقت — فوق نص فريم رجّعهم
+      if (Math.abs(b.currentTime - a.currentTime) > 0.02) b.currentTime = a.currentTime;
+      $('#cmpT').textContent = a.currentTime.toFixed(2);
+      const d = Math.max(a.duration || 0, b.duration || 0);
+      if (d) $('#cmpSeek').value = Math.round(a.currentTime / d * 1000);
+      if (a.paused) { clearInterval(CMPtimer); $('#cmpPlay').textContent = '▶ تشغيل'; }
+    }, 100);
+  } else {
+    a.pause(); b.pause();
+    clearInterval(CMPtimer);
+    $('#cmpPlay').textContent = '▶ تشغيل';
+  }
+}
+
+function cmpBarWire() {
+  const bar = $('#cmpBar'), box = $('#cmpWipe'), clip = $('#cmpWclip');
+  if (!bar) return;
+  let on = false;
+  const move = e => {
+    if (!on) return;
+    const r = box.getBoundingClientRect();
+    // RTL: «بعد» بتتكشف من اليمين
+    let f = (r.right - e.clientX) / r.width;
+    f = Math.max(0.02, Math.min(0.98, f));
+    clip.style.width = (f * 100) + '%';
+    bar.style.right = (f * 100) + '%';
+  };
+  bar.addEventListener('pointerdown', e => {
+    on = true;
+    try { bar.setPointerCapture(e.pointerId); } catch (_) {}  // بيرمي في السحب المصطنع
+  });
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', () => { on = false; });
+}
