@@ -65,7 +65,7 @@ PORT = 8760
 
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
-               HERE / "edits", HERE / "_strips", HERE / "ديمو-ماكينة",
+               HERE / "edits", HERE / "_strips",
                HERE / "_drops", HERE / "_shots", HERE / "_review",
                HERE / "_room"]
 
