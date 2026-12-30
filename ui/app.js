@@ -900,7 +900,6 @@ async function init() {
   if (fp) fp.onclick = () => flowPin();
 
   $$('.tab[data-tool]').forEach(t => t.onclick = () => {
-    const ml = $('#moreList'); if (ml) ml.hidden = true;
     openTool(t.dataset.tool, t.textContent.trim());
   });
 
@@ -1522,12 +1521,6 @@ function bindHome() {
   if (pane) pane.addEventListener('click', e => {
     if (e.target.id === 'toolPane') closeTool(); });
 
-  const mb = document.getElementById('moreBtn'), ml = document.getElementById('moreList');
-  if (mb && ml) {
-    mb.onclick = e => { e.stopPropagation(); ml.hidden = !ml.hidden; };
-    document.addEventListener('click', () => { ml.hidden = true; });
-    ml.addEventListener('click', e => e.stopPropagation());
-  }
   addEventListener('keydown', e => {
     if (e.key === 'Escape' && TOOL) closeTool(); });
 }
