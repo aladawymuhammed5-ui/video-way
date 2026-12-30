@@ -12,7 +12,7 @@
 **أي عميل تاني** — الأمر:
 
 ```
-python -I -X utf8 E:\03_Automation_Scripts\reels-studio\mcp.py
+python -I -X utf8 <فولدر الأداة>\mcp.py
 ```
 
 الناقل stdio وسطر JSON لكل رسالة — ده كل بروتوكول MCP على stdio،

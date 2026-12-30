@@ -74,7 +74,24 @@ DROPS = HERE / "_drops"
 EDITS_DIR = HERE / "edits"
 
 # مجلدات الميديا اللي المونتاج بيسحب منها
-MEDIA_ROOTS = [pathlib.Path("E:/02_Media_Assets"), pathlib.Path("E:/Master-Cnc")]
+def _media_roots(extra):
+    """مجلدات الميديا اللي الأداة مسموح لها تقرا منها.
+
+    كانت مكتوبة في الكود بمسارات جهاز واحد (`E:/...`) — يعني أي حد
+    تاني بياخد الأداة بتاعته مش هي، واسم عميل بيتنشر مع الكود.
+    دلوقتي بتتقري من `_media.txt` جنب السكربت: سطر لكل مسار،
+    والملف برّه الجيت فلكل جهاز بتاعه."""
+    out = list(extra)
+    f = HERE / "_media.txt"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                out.append(pathlib.Path(line))
+    return out
+
+
+MEDIA_ROOTS = _media_roots([])
 
 JOBS = {}           # job_id -> dict
 # العملية نفسها بتتحفظ برّه JOBS، لأن JOBS بيتبعت JSON للواجهة

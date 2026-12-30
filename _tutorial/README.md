@@ -8,7 +8,7 @@ python _tutorial/record.py     # يسجّل الواجهة وهي بتتستخد
 python _tutorial/compose.py    # يركّب الفيديو النهائي
 ```
 
-الناتج: `E:\02_Media_Assets\reels\videoway-tutorial.mp4` — ١٠٨٠×١٩٢٠، ٣٨ ثانية.
+الناتج: `_out/videoway-tutorial.mp4` — ١٠٨٠×١٩٢٠، ٣٨ ثانية.
 
 ## إزاي اتعمل
 

@@ -9,7 +9,7 @@
 ## التشغيل
 
 ```powershell
-cd "E:\03_Automation_Scripts\reels-studio"
+cd <فولدر الأداة>
 ```
 
 ```powershell
@@ -22,7 +22,7 @@ python make_reels.py
 python make_reels.py seafood
 ```
 
-الناتج بينزل في `E:\02_Media_Assets\reels`.
+الناتج بينزل في `_out`.
 
 ---
 
@@ -43,7 +43,7 @@ python make_reels.py seafood
 
 ```json
 {
-  "out": "E:/02_Media_Assets/reels",
+  "out": "_out",
   "defaults": { "ground":"#1F1E1D", "ink":"#FAF7EF", "accent":"#ED6F5C" },
   "reels": [
     {

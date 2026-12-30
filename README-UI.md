@@ -5,7 +5,7 @@
 ومن سطر الأوامر لو حبيت:
 
 ```powershell
-cd "E:\03_Automation_Scripts\reels-studio"
+cd <فولدر الأداة>
 ```
 
 ```powershell

@@ -47,7 +47,24 @@ for _s in (sys.stdout, sys.stderr):
 
 HERE = pathlib.Path(__file__).parent
 EDITS = HERE / "edits"
-MEDIA_ROOTS = [HERE, pathlib.Path("E:/02_Media_Assets")]
+def _media_roots(extra):
+    """مجلدات الميديا اللي الأداة مسموح لها تقرا منها.
+
+    كانت مكتوبة في الكود بمسارات جهاز واحد (`E:/...`) — يعني أي حد
+    تاني بياخد الأداة بتاعته مش هي، واسم عميل بيتنشر مع الكود.
+    دلوقتي بتتقري من `_media.txt` جنب السكربت: سطر لكل مسار،
+    والملف برّه الجيت فلكل جهاز بتاعه."""
+    out = list(extra)
+    f = HERE / "_media.txt"
+    if f.exists():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                out.append(pathlib.Path(line))
+    return out
+
+
+MEDIA_ROOTS = _media_roots([HERE])
 
 SCHEMA = "videoway.edit.1"
 KINDS = ("video", "text", "audio", "sticker")
