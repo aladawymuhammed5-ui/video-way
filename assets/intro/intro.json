@@ -1,0 +1,82 @@
+{
+  "_": "محتوى الافتتاحية وتوقيتاتها. ملف بيانات — عدّل هنا، مش في intro.js.",
+  "version": 1,
+  "total": 9.0,
+  "brand": {
+    "ink": "#10100f",
+    "black": "#171614",
+    "gold": "#D4AA56",
+    "white": "#FFFFFF",
+    "paper": "#F2F0E3",
+    "font": "Cairo"
+  },
+  "scenes": [
+    {
+      "id": "person",
+      "from": 0.0,
+      "to": 3.0,
+      "image": "/assets/intro/portrait.jpg",
+      "alt": "محمد العدوي",
+      "title": "محمد العدوي",
+      "sub": "خبير إعلانات الأداء والرئيس التنفيذي لـ CopyWay",
+      "href": "https://adawy.copyway.tech/ar",
+      "at": { "title": 0.45, "sub": 1.35 }
+    },
+    {
+      "id": "copyway",
+      "from": 3.0,
+      "to": 6.0,
+      "image": "/assets/intro/copyway-logo.png",
+      "alt": "CopyWay",
+      "title": "تطوير أدوات وتدريب عملي في التسويق وصناعة المحتوى",
+      "sub": "VideoWay من تطوير CopyWay",
+      "href": "https://copyway.tech/",
+      "at": { "logo": 0.15, "title": 1.0, "sub": 1.95 }
+    },
+    {
+      "id": "courses",
+      "from": 6.0,
+      "to": 9.0,
+      "title": "ترشيحاتنا لصنّاع المحتوى",
+      "at": { "title": 0.1, "cards": 0.55 },
+      "stagger": 0.08
+    }
+  ],
+  "courses": [
+    {
+      "title": "السرد القصصي",
+      "en": "Storytelling",
+      "cover": "/assets/intro/course-storytelling.jpg",
+      "href": "https://copyway.tech/courses/%d8%a7%d9%84%d8%b3%d8%b1%d8%af-%d8%a7%d9%84%d9%82%d8%b5%d8%b5%d9%8a-%d8%a7%d9%84%d8%af%d9%81%d8%b9%d8%a9-4/",
+      "verified": "2026-12-31"
+    },
+    {
+      "title": "صيغ السرد القصصي",
+      "en": "11 Storytelling Formulas",
+      "cover": "/assets/intro/course-formulas.jpg",
+      "href": "https://copyway.tech/courses/11-storytelling-formulas-%d8%b5%d9%8a%d8%ba-%d8%a7%d9%84%d8%b3%d8%b1%d8%af-%d8%a7%d9%84%d9%82%d8%b5%d8%b5%d9%8a/",
+      "verified": "2026-12-31",
+      "note": "البريف طلب «12 Copywriting Formulas» — مفيش كورس بالاسم ده في الكتالوج. ده أقرب كورس موجود ومتحقّق منه."
+    },
+    {
+      "title": "Storytelling and Commercial Ads",
+      "en": "Commercial Ads",
+      "cover": "/assets/intro/course-ads.jpg",
+      "href": "https://copyway.tech/courses/%d9%83%d9%88%d8%b1%d8%b3-%d8%a7%d9%84%d8%b3%d8%b1%d8%af-%d8%a7%d9%84%d9%82%d8%b5%d8%b5%d9%8a-%d8%a7%d9%84%d8%af%d9%81%d8%b9%d8%a9-5/",
+      "verified": "2026-12-31"
+    }
+  ],
+  "sound": {
+    "_": "ضوضاء مفلترة بس — مفيش نغمات ولا موسيقى. والافتراضي مكتوم.",
+    "on": false,
+    "cues": [0.0, 3.0, 6.0],
+    "gain": 0.055
+  },
+  "ui": {
+    "skip": "تخطّي",
+    "skipHint": "Esc",
+    "replay": "شغّل الافتتاحية",
+    "soundOn": "الصوت",
+    "soundOff": "مكتوم"
+  }
+}

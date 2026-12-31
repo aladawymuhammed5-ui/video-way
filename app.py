@@ -63,6 +63,13 @@ HERE = pathlib.Path(__file__).parent.resolve()
 UI = HERE / "ui"
 PORT = 8760
 
+# بصمة التشغيل الحالي. بتتغيّر مع كل مرة السيرفر يقوم فيها، والواجهة
+# بتستعمل دي عشان الافتتاحية تتعرض **مرة واحدة في كل تشغيل**: الريفرش
+# والتنقل بين الشاشات مابيغيّروهاش، وإعادة التشغيل بتغيّرها.
+# (`ui_version()` بصمة محتوى الملفات، فمابتتغيّرش مع إعادة التشغيل —
+#  فمش صالحة للغرض ده.)
+BOOT = secrets.token_hex(8)
+
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
                HERE / "edits", HERE / "_strips",
@@ -1020,7 +1027,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_file(UI / "index.html", no_store=True)
 
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
-                     "/engine.html", "/grade.js"):
+                     "/engine.html", "/grade.js", "/intro.js", "/intro.css"):
                 return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):
@@ -1031,7 +1038,7 @@ class H(BaseHTTPRequestHandler):
                 return self.send_error(404)
 
             if p == "/api/ver":
-                return self.send_json({"v": ui_version()})
+                return self.send_json({"v": ui_version(), "boot": BOOT})
 
             if p == "/api/config":
                 return self.send_json(load_cfg())

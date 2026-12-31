@@ -1,0 +1,340 @@
+/* ===================================================================
+   الافتتاحية — تسع ثواني، تلات شاشات، مرة واحدة في كل تشغيل.
+
+   الهوية هنا **مش** هوية الأداة: الأداة نيو-بروتالزم كريمي ومرجاني،
+   والافتتاحية أسود وذهبي وأبيض — هوية محمد الشخصية و CopyWay.
+   علشان كده كل المتغيّرات محلية على `#intro` ومش بتلمس `:root`.
+
+   الملف ده بيتحمّل من `index.html` بس. `engine.html` مستند تاني
+   خالص، فالافتتاحية مستحيل تظهر في معاينة ولا في رندر.
+   =================================================================== */
+
+#intro {
+  --ink: #10100f;
+  --blk: #171614;
+  --gold: #D4AA56;
+  --paper: #F2F0E3;
+
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  background: var(--ink);
+  color: #fff;
+  font-family: Cairo, "IBM Plex Sans Arabic", system-ui, sans-serif;
+  direction: rtl;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity .42s ease;
+}
+
+#intro[hidden] { display: none; }
+#intro.out { opacity: 0; pointer-events: none; }
+
+/* ---------- الشاشة ---------- */
+
+.inSc {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 6vh 7vw;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .55s ease;
+}
+
+.inSc.on { opacity: 1; visibility: visible; }
+
+/* الشاشة الفاتحة — اللوجو بألوانه الأصلية عايز خلفية فاتحة */
+.inSc[data-sc="copyway"] { background: var(--paper); color: var(--ink); }
+
+/* ---------- ١ · محمد العدوي ---------- */
+
+.inPhoto {
+  position: relative;
+  width: min(42vh, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #D4AA5644, 0 24px 70px #000;
+}
+
+.inPhoto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 42%;
+  transform: scale(1.06);
+  animation: inPush 3.1s ease-out forwards;
+}
+
+/* الضوء الذهبي بيعدّي على الوش — مش فلتر على الصورة كلها،
+   عشان الأبيض والأسود يفضلوا نضاف */
+.inPhoto::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: radial-gradient(circle at 30% 25%,
+              #D4AA5655 0%, #D4AA5618 36%, transparent 62%);
+  animation: inSweep 3.1s ease-in-out forwards;
+}
+
+@keyframes inPush { to { transform: scale(1.15); } }
+@keyframes inSweep {
+  0%   { transform: translate(14%, 10%); opacity: 0; }
+  38%  { opacity: 1; }
+  100% { transform: translate(-10%, -6%); opacity: .55; }
+}
+
+/* ---------- النصوص ---------- */
+
+.inT, .inS {
+  margin: 0;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .6s ease, transform .6s cubic-bezier(.2, .8, .25, 1);
+}
+
+.inT.show, .inS.show { opacity: 1; transform: none; }
+
+.inT {
+  font-size: clamp(30px, 4.6vh, 52px);
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1.25;
+}
+
+.inS {
+  font-size: clamp(14px, 2.1vh, 21px);
+  font-weight: 400;
+  line-height: 1.75;
+  color: #E7E3D8;
+  max-width: 34ch;
+}
+
+.inSc[data-sc="copyway"] .inS { color: #4A463C; }
+
+/* الاسم رابط — بس يفضل مقروء زي ما هو، الذهبي تحته بس */
+a.inT {
+  color: #fff;
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: border-color .25s;
+}
+a.inT:hover, a.inT:focus-visible { border-bottom-color: var(--gold); }
+
+/* ---------- ٢ · CopyWay ---------- */
+
+.inLogo {
+  width: min(62vw, 340px);
+  height: auto;
+  /* الكشف التدريجي من اليمين (RTL). `clip-path` مش `mask-image`:
+     القناع المتدرّج بمقاس ٢٩٠٪ بينتهي **برّه** العنصر، فاللوجو كان
+     بيفضل مخفي بعد ما الحركة تخلص — قيسته في الصفحة وملقتهوش. */
+  clip-path: inset(0 0 0 100%);
+  opacity: 0;
+}
+
+.inSc[data-sc="copyway"].on .inLogo {
+  animation: inWipe 1.15s cubic-bezier(.22, .9, .25, 1) .15s forwards;
+}
+
+@keyframes inWipe {
+  from { clip-path: inset(0 0 0 100%); opacity: 0; }
+  10%  { opacity: 1; }
+  to   { clip-path: inset(0 0 0 0);    opacity: 1; }
+}
+
+/* خيط ذهبي تحت اللوجو بيتمدّ معاه */
+.inRule {
+  width: min(62vw, 340px);
+  height: 2px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform .9s cubic-bezier(.2, .8, .25, 1);
+}
+.inRule.show { transform: scaleX(1); }
+
+/* ---------- ٣ · الكورسات ---------- */
+
+.inCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.8vw, 20px);
+  width: min(94vw, 880px);
+  margin-top: 6px;
+}
+
+.inCard {
+  display: block;
+  text-decoration: none;
+  color: #fff;
+  background: var(--blk);
+  border: 1px solid #ffffff14;
+  border-radius: 12px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(18px) scale(.97);
+  transition: opacity .5s ease, transform .5s cubic-bezier(.2, .8, .25, 1),
+              border-color .22s, box-shadow .22s;
+}
+
+.inCard.show { opacity: 1; transform: none; }
+
+.inCard:hover, .inCard:focus-visible {
+  border-color: var(--gold);
+  box-shadow: 0 14px 34px #000a;
+  outline: none;
+}
+
+.inCard img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: #0b0b0a;
+}
+
+.inCard b {
+  display: block;
+  padding: 11px 13px 3px;
+  font-size: clamp(13px, 1.7vh, 17px);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.inCard i {
+  display: block;
+  padding: 0 13px 12px;
+  font-size: clamp(11px, 1.3vh, 13px);
+  font-style: normal;
+  color: var(--gold);
+  letter-spacing: .01em;
+}
+
+/* الكارت اللي معندوش رابط متحقّق — شكل أصلي، من غير رابط مكسور */
+.inCard[data-nolink] { cursor: default; }
+.inCard[data-nolink]:hover { border-color: #ffffff14; box-shadow: none; }
+
+/* ---------- الأزرار ---------- */
+
+#inBar {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  display: flex;
+  gap: 8px;
+  z-index: 2;
+}
+
+#inBar button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #ffffff14;
+  border: 1px solid #ffffff2e;
+  border-radius: 8px;
+  padding: 7px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background .18s, border-color .18s;
+}
+
+#inBar button:hover,
+#inBar button:focus-visible { background: #ffffff26; border-color: var(--gold); outline: none; }
+
+#inBar kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: .7;
+  margin-inline-start: 6px;
+}
+
+/* على الشاشة الفاتحة الأزرار لازم تنقلب، وإلا بتختفي */
+#intro.lite #inBar button {
+  color: var(--ink);
+  background: #10100f12;
+  border-color: #10100f2e;
+}
+#intro.lite #inBar button:hover { background: #10100f1f; }
+
+/* ---------- شريط الوقت ---------- */
+
+#inProg {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  height: 2px;
+  background: #ffffff1a;
+}
+#inProg i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--gold);
+}
+#intro.lite #inProg { background: #10100f1a; }
+
+/* ---------- زرار إعادة التشغيل في الهيدر ---------- */
+
+#helpBtn { position: relative; }
+
+#helpMenu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  min-width: 232px;
+  background: var(--cream, #FAF7EF);
+  border: 2px solid var(--ink-ui, #1F1E1D);
+  border-radius: 8px;
+  box-shadow: -3px 3px 0 var(--ink-ui, #1F1E1D);
+  padding: 6px;
+  z-index: 60;
+}
+
+#helpMenu button, #helpMenu a {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font: inherit;
+  font-size: 13px;
+  color: #1F1E1D;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+#helpMenu button:hover, #helpMenu a:hover { background: #E9E0CC; }
+#helpMenu hr { border: 0; border-top: 2px solid #1F1E1D22; margin: 5px 4px; }
+#helpMenu .hm-h {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: .6;
+  padding: 4px 10px 2px;
+}
+
+/* ---------- الشاشات الضيّقة ---------- */
+
+@media (max-width: 720px) {
+  .inCards { grid-template-columns: 1fr; width: min(94vw, 420px); }
+  .inCard i { display: none; }
+}
+
+/* ---------- احترام «قلّل الحركة» ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  #intro, .inSc, .inT, .inS, .inCard, .inRule { transition-duration: .01ms !important; }
+  .inPhoto img, .inPhoto::after, .inSc[data-sc="copyway"].on .inLogo {
+    animation: none !important;
+  }
+  .inPhoto img { transform: scale(1.1); }
+  .inPhoto::after { opacity: .45; }
+  .inLogo { opacity: 1; clip-path: none; }
+}
