@@ -926,12 +926,49 @@ function wireLayers(c) {
 
 /* سلايدر تدريج باسم صريح — `GR` مابيغطّيش نطاقات الـHSL
    لأن أسماءها بتتبني من اللون المختار. */
+/* كام حاجة اتغيّرت عن المحايد — الرقم ده على زرار «صفّر الكل»
+   عشان حد يعرف إنه هيمسح إيه قبل ما يضغط. بيعدّي على الأرقام
+   اللي ليها مقابل في `DEF` بس، فالقناع والمنحنيات مش محسوبين. */
+function grCount(gr) {
+  let n = 0;
+  const walk = (a, b) => {
+    for (const k of Object.keys(b || {})) {
+      if (k === 'on') continue;
+      const x = a ? a[k] : undefined, y = b[k];
+      if (typeof y === 'number') {
+        if (typeof x === 'number' && Math.abs(x - y) > 1e-6) n++;
+      } else if (y && typeof y === 'object' && !Array.isArray(y)) {
+        walk(x, y);
+      }
+    }
+  };
+  walk(gr, VW_GRADE.DEF);
+  return n;
+}
+
+/* المحايد لكل حقل جاي من `VW_GRADE.DEF` نفسه — مش من ليستة
+   تانية هنا تسيح عنه مع أول حقل جديد. */
+function grDef(path) {
+  const [sec, k] = path.split('.');
+  const d = (VW_GRADE.DEF[sec] || {})[k];
+  return typeof d === 'number' ? d : 0;
+}
+
+/* سلايدر تدريج. المتغيّر عن المحايد بيبان: نقطة مرجانية على
+   اسمه وزرار تصفير **لنفسه** — «صفّر» الكبير كان بيمسح اللوحة
+   كلها، فاللي ظبّط ستة وعايز يرجّع واحد كان بيخسرهم. */
 function grSl(gr, path, label, lo, hi, st) {
   const [sec, k] = path.split('.');
   const v = gr[sec][k];
-  return `<div class="row"><label>${label}</label>
+  const d = grDef(path);
+  const off = Math.abs(v - d) > 1e-6;
+  return `<div class="row grow-row${off ? ' gset' : ''}">
+   <label>${label}</label>
    <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
-          value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
+          value="${v}"><span class="fxv">${(+v).toFixed(2)}</span>
+   <button type="button" class="grz" data-grz="${path}"
+     ${off ? '' : 'hidden'} title="رجّع «${label}» للمحايد (${d})"
+     aria-label="رجّع ${label} للمحايد">↺</button></div>`;
 }
 
 /* ـــــــــــــــــــــــــــــــــــــــــــــــــــــ التفاصيل
@@ -975,13 +1012,8 @@ function hslRows(gr) {
 
 function gradeRows(c) {
   const gr = gRead(c);
-  const sl = (path, lo, hi, st) => {
-    const [sec, k] = path.split('.');
-    const v = gr[sec][k];
-    return `<div class="row"><label>${GR[path]}</label>
-     <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
-            value="${v}"><span class="fxv">${(+v).toFixed(2)}</span></div>`;
-  };
+  // نفس السلايدر بالظبط — الاسم بيتجاب من `GR`
+  const sl = (path, lo, hi, st) => grSl(gr, path, GR[path], lo, hi, st);
   return `${layerRows(c)}
     <div class="fxbox"><b>التصحيح الأساسي</b>
     ${sl('basic.temp',       -0.6, 0.6, 0.01)}
@@ -1012,7 +1044,8 @@ function gradeRows(c) {
     <div class="hint">دي آخر خطوة في التدريج — بتضغط المدى
       وبتدّي إحساس الفيلم. اللوكات بتكتب هنا.</div>
     <div class="row" style="margin-top:8px; gap:6px">
-      <button type="button" class="mini" id="grReset">صفّر</button>
+      <button type="button" class="mini" id="grReset">صفّر الكل${
+        grCount(gr) ? ' (' + grCount(gr) + ')' : ''}</button>
       <button type="button" class="mini" id="grFilm">🎞 لوك فيلم</button>
       <button type="button" class="mini" id="grNoir">🌑 داكن سينمائي</button>
       <button type="button" class="go" id="grMatch">🎨 وحّد اللقطات</button>
@@ -1316,6 +1349,16 @@ function inspect() {
     gPut(c, gr);
     patchClip(c); queueSave();
   }));
+  /* تصفير حقل واحد. بعدها `inspect()` عشان الزرار نفسه يختفي
+     والعدّاد ينزل — الصف مابيعرفش يحدّث نفسه. */
+  $$('#insp [data-grz]').forEach(b => b.onclick = () => {
+    const gr = gRead(c);
+    const [sec, k] = b.dataset.grz.split('.');
+    pushUndo();
+    gr[sec][k] = grDef(b.dataset.grz);
+    gPut(c, gr);
+    inspect(); patchClip(c); queueSave();
+  });
   /* النطاق بيغيّر **شكل** اللوحة (أسماء السلايدرات ومساراتها)،
      فلازم `inspect()` — السلايدر مابيتحدّثش لوحده. */
   $$('#insp [data-hb]').forEach(b => b.onclick = () => {
@@ -1352,7 +1395,20 @@ function inspect() {
     applyLookAll(FILM, 'لوك فيلم — أسود مرفوع وأبيض مقفول ودفا');
 
   const grr = $('#grReset');
-  if (grr) grr.onclick = () => { delete c.grade; inspect(); patchClip(c); queueSave(); };
+  if (grr) grr.onclick = () => {
+    /* مفيش تراجع على التدريج غير `Ctrl+Z`، واللي ظبّط عشر حقول
+       ودوس غلط كان بيخسرهم من غير سؤال. */
+    const n = grCount(gRead(c));
+    if (n > 2 && !confirm(`هيرجّع ${n} حاجة للمحايد في اللقطة دي. تمام؟`))
+      return;
+    pushUndo();
+    if (GL) gPut(c, VW_GRADE.read(null));
+    else {
+      const more = (c.grade || {}).more;
+      if (more) c.grade = {more: more}; else delete c.grade;
+    }
+    inspect(); patchClip(c); queueSave();
+  };
 
   const grm = $('#grMatch');
   if (grm) grm.onclick = async () => {
