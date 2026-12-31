@@ -397,12 +397,17 @@ def render(name, out=None, fps=None, quiet=False):
             pg.evaluate("t => window.VW.render(t)", i / fps)
             pg.screenshot(path=str(frames / f"f{i:05d}.jpg"),
                           type="jpeg", quality=93)
-            if not quiet and i % 150 == 0:
-                print(f"   {i}/{n}", flush=True)
+            # كل ١٥٠ فريم يعني خبر كل ٥ ثواني على ٣٠ فريم —
+            # شريط التقدّم كان بيقف مكانه والمستخدم يفتكره علّق.
+            # ١٠ فريمات ≈ ثانيتين، والسطر رخيص.
+            if not quiet and (i % 10 == 0 or i == n - 1):
+                print(f"   {i + 1}/{n}", flush=True)
         br.close()
 
     out = pathlib.Path(out) if out else (HERE / "edits" / f"{name}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if not quiet:
+        print("   بيجمّع الفريمات والصوت في ملف واحد…", flush=True)
     _mux(doc, frames, fps, out)
     if out.stat().st_size < 10000:
         raise SystemExit("الرندر طلّع ملف فاضي — ffmpeg وقع.")
@@ -661,7 +666,18 @@ def main():
             print("  ⚠", w)
         print("الشكل سليم ✓" if not ws else f"{len(ws)} تنبيه شكل")
     elif cmd == "--render":
-        out = render(name)
+        # `--fps` و`--out` كانوا باراميترات في `render()` من غير
+        # أي طريق يوصلهم من برّه، فلوحة التصدير مكانش ليها
+        # حتة تتكلم منها.
+        fps = None
+        out_to = None
+        rest = sys.argv[3:]
+        for i, a in enumerate(rest):
+            if a == "--fps" and i + 1 < len(rest):
+                fps = int(float(rest[i + 1]))
+            elif a == "--out" and i + 1 < len(rest):
+                out_to = rest[i + 1]
+        out = render(name, out=out_to, fps=fps)
         mb = out.stat().st_size / 1e6
         print(f"خلص: {out}  ({mb:.1f} ميجا)")
     else:

@@ -832,6 +832,11 @@ def start_job(kind, target, extra=None):
         total_hint = "عزل"
     elif kind == "edit":
         cmd = [sys.executable, "-I", "-X", "utf8", "edit.py", "--render", target]
+        e = extra or {}
+        if e.get("fps"):
+            cmd += ["--fps", str(int(e["fps"]))]
+        if e.get("out"):
+            cmd += ["--out", str(e["out"])]
         total_hint = "مونتاج"
     elif kind == "transcribe":
         cmd = [sys.executable, "-I", "-X", "utf8", "transcribe.py", target,
@@ -1787,7 +1792,22 @@ class H(BaseHTTPRequestHandler):
                 name = data.get("name") or ""
                 if not (HERE / "edits" / f"{name}.json").exists():
                     return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
-                return self.send_json({"id": start_job("edit", name)})
+                # لوحة التصدير بتبعت المعدّل واسم الملف. من غيرهم
+                # الناتج زي ما كان بالحرف: `edits/<اسم>.mp4` بمعدّل
+                # المستند.
+                ex = {}
+                try:
+                    if data.get("fps"):
+                        ex["fps"] = max(12, min(60, int(float(data["fps"]))))
+                except (TypeError, ValueError):
+                    pass
+                fn = re.sub(r'[\\/:*?"<>|]', "-",
+                            str(data.get("file") or "").strip())[:80]
+                if fn:
+                    if not fn.lower().endswith(".mp4"):
+                        fn += ".mp4"
+                    ex["out"] = str(HERE / "edits" / fn)
+                return self.send_json({"id": start_job("edit", name, ex or None)})
 
             if u.path == "/api/config":
                 # نسخة احتياطية قبل أي كتابة

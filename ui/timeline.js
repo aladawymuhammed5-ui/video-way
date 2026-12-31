@@ -1631,6 +1631,102 @@ function queueSave() {
   SAVE_T = setTimeout(saveNow, 420);
 }
 
+/* ======================================= لوحة التصدير
+   «رندر المونتاج» كان بيبدأ على طول من غير ما يسأل: الاسم
+   `edits/<اسم المستند>.mp4` دايمًا، والمعدّل بتاع المستند، ومفيش
+   أي فكرة هياخد قد إيه — فاللي عايز نسخة سريعة يتفرّج بيها كان
+   لازم يستنى التصدير الكامل.
+
+   الوقت المقيس: ريل ٣٠ث (٩٠٠ فريم) بياخد ~١٩٠ ثانية، يعني
+   ~٠.٢١ ثانية للفريم. التقدير من الرقم ده. */
+const EXRATE = 0.21;
+
+function exEst(fps) {
+  if (!DOC) return '';
+  const secs = +DOC.duration || 0;
+  // فتح كروم وتجهيز البروكسي ثابت تقريبًا مهما كان الطول،
+  // فمن غيره تقدير ريل ٣ ثواني بيطلع غلط بأضعاف
+  const est = 18 + secs * fps * EXRATE;
+  const t = est < 90 ? `${Math.round(est / 5) * 5} ثانية`
+          : `${Math.round(est / 60)} دقيقة`;
+  return `المتوقّع حوالي ${t} لـ${secs.toFixed(0)} ثانية فيديو ` +
+    `بـ${fps} فريم/ث.`;
+}
+
+function exFps() {
+  const on = document.querySelector('#exQ .nw.on');
+  return on ? +on.dataset.fps : (DOC ? DOC.fps : 30);
+}
+
+function exDraw() {
+  const est = $('#exEst');
+  if (est) est.textContent = exEst(exFps());
+}
+
+function exOpen() {
+  if (!DOC) return toast('افتح مشروع الأول.');
+  const ov = $('#exOv');
+  if (!ov) return exStart({});          // الصفحة قديمة — نفس اللي كان
+  $('#exWhat').textContent =
+    `بيصدّر «${DOC.name}» — ${(+DOC.duration || 0).toFixed(1)}ث · ${DOC.w}×${DOC.h}.`;
+  $('#exName').value = DOC.name + '.mp4';
+  $('#exWhere').textContent = 'بيتحفظ في edits/ جنب المشروع.';
+  // الافتراضي هو معدّل المستند لو موجود في الليستة
+  const want = String(DOC.fps || 30);
+  const all = [...document.querySelectorAll('#exQ .nw')];
+  const hit = all.find(b => b.dataset.fps === want) || all[0];
+  all.forEach(b => b.classList.toggle('on', b === hit));
+  exDraw();
+  ov.hidden = false;
+  $('#exName').focus();
+}
+
+function exClose() { const o = $('#exOv'); if (o) o.hidden = true; }
+
+async function exStart(opts) {
+  if (!DOC) return toast('افتح مشروع الأول.');
+  try {
+    const body = {name: DOC.name};
+    if (opts.fps) body.fps = opts.fps;
+    if (opts.file) body.file = opts.file;
+    const j = await api('/api/render-edit', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(body)});
+    exClose();
+    if (window.watchJob) window.watchJob(j.id, 'edit', 'بيصدّر الفيديو…');
+    else toast('التصدير بدأ.');
+  } catch (e) {
+    toast('التصدير مابدأش: ' + e.message, 6000);
+  }
+}
+
+function bindExport() {
+  const r = $('#renderEdit');
+  if (r) r.onclick = exOpen;
+  const x = $('#exX'), cl = $('#exCancel'), go = $('#exGo');
+  if (x) x.onclick = exClose;
+  if (cl) cl.onclick = exClose;
+  if (go) go.onclick = () =>
+    exStart({fps: exFps(), file: ($('#exName') || {}).value || ''});
+  document.querySelectorAll('#exQ .nw').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#exQ .nw')
+      .forEach(y => y.classList.toggle('on', y === b));
+    exDraw();
+  });
+  const nm = $('#exName');
+  if (nm) nm.onkeydown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      exStart({fps: exFps(), file: nm.value});
+    }
+  };
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const ov = $('#exOv');
+    if (ov && !ov.hidden) { e.stopPropagation(); exClose(); }
+  }, true);
+}
+
 async function saveNow() {
   clearTimeout(SAVE_T);
   {
@@ -2777,16 +2873,7 @@ window.initTimeline = function () {
   $('#zoomOut').onclick = () => { PPS = Math.max(8, PPS / 1.5); draw(); seek(T); };
   $('#safeT').onchange  = e =>
     FRAME.contentWindow.postMessage({vw: 'safe', on: e.target.checked}, '*');
-  $('#renderEdit').onclick = async () => {
-    if (!DOC) return toast('اختار مستند الأول.');
-    try {
-      const j = await api('/api/render-edit', {method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({name: DOC.name})});
-      if (window.watchJob) window.watchJob(j.id);
-      else toast('التصدير بدأ.');
-    } catch (e) { toast(e.message); }
-  };
+  bindExport();
   document.addEventListener('keydown', e => {
     if ($('#v-edit').hidden) return;
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

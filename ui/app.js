@@ -229,6 +229,41 @@ async function render(target, kind = 'reels') {
   poll(id);
 }
 
+/* سبب الوقفة بلغة بني آدم.
+
+   كان بيعرض آخر سطر من المحرّك زي ما هو: «المستند فيه مشاكل —
+   اتصلّحت الأول.» — جملة مش بتقول للمستخدم يعمل إيه، والأسطر
+   اللي فيها المشكلة الحقيقية (اللي أولها ✗) فوقها في السجل.
+   هنا بنمسك الحالات المعروفة ونقول الحكاية كاملة. */
+function jobWhy(lines) {
+  const all = (lines || []).map(l => l.trim()).filter(Boolean);
+  const txt = all.join('\n');
+  const esc = x => String(x).replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const bad = all.filter(l => l.startsWith('✗')).map(l => l.slice(1).trim());
+
+  let head;
+  if (bad.length) head = VW_T('err.check');
+  else if (/فاضي/.test(txt) && /مفيش حاجة ترندر/.test(txt))
+    head = VW_T('err.empty');
+  else if (/chromium|chrome|BrowserType|Executable doesn/i.test(txt))
+    head = VW_T('err.chrome');
+  else if (/No space left|WinError 112|مساحة/i.test(txt))
+    head = VW_T('err.space');
+  else if (/ffmpeg|ملف فاضي/i.test(txt)) head = VW_T('err.ffmpeg');
+  else {
+    const m = /(?:FileNotFoundError|مش موجود)[:\s]+(.+)/.exec(txt);
+    head = m ? VW_T('err.missing', {f: m[1].slice(0, 90)})
+             : VW_T('err.unknown', {why: all.slice(-1)[0] || '—'});
+  }
+  return esc(head) + (bad.length
+    ? '<ul class="whylist">' +
+      bad.slice(0, 8).map(b => '<li>' + esc(b) + '</li>').join('') +
+      (bad.length > 8 ? '<li>…و' + (bad.length - 8) + ' كمان</li>' : '') +
+      '</ul>'
+    : '');
+}
+
 /* بيتابع شغل شغّال ويملا نافذة السجل. بيستخدمه الرندر والتايم لاين. */
 let JOB_ID = null;      // الشغل الشغّال — زرار «وقّف» بيقفله
 
@@ -309,7 +344,25 @@ function poll(id) {
         now.innerHTML = `خلص في ${secs}ث. ` + where +
           (RENDER_KIND === 'reels' && made
             ? ` <span class="where">${made.trim()}</span>` : '');
-        if (RENDER_KIND === 'match') { window.vwReopen?.(); }
+        if (RENDER_KIND === 'edit') {
+          /* «الملف في فولدر الناتج» كان بيسيب المستخدم يدوّر.
+             المسار بيتطبع في آخر سطر: «خلص: <مسار>  (N ميجا)». */
+          const L = j.lines.filter(l => /^خلص:/.test(l)).slice(-1)[0] || '';
+          const m = /^خلص:\s+(.+?)\s+\(/.exec(L);
+          now.innerHTML = VW_T('ex.doneIn', {s: secs}) + ' ' +
+            (m ? '<code>' + m[1] + '</code>' : '');
+          if (m) {
+            const b = document.createElement('button');
+            b.className = 'go';
+            b.style.marginTop = '10px';
+            b.textContent = VW_T('ex.open');
+            b.onclick = () => playOut({path: m[1], name: m[1].split(/[\\/]/).pop()});
+            now.appendChild(document.createElement('br'));
+            now.appendChild(b);
+          }
+          drawOutputs();
+        }
+        else if (RENDER_KIND === 'match') { window.vwReopen?.(); }
         else if (RENDER_KIND === 'cutout') { window.vwCutoutDone?.(); }
         else if (RENDER_KIND === 'times') { fillTimes(); }
         else if (RENDER_KIND === 'transcribe') { vcLoadResult(); }
@@ -322,10 +375,9 @@ function poll(id) {
           if (RENDER_KIND === 'matte') drawCut();
         }
       } else {
-        $('#jobTitle').textContent = 'فشل';
+        $('#jobTitle').textContent = VW_T('ex.failed');
         fill.style.background = '#a8362a';
-        const why = j.lines.filter(l => l.trim()).slice(-1)[0] || 'من غير سبب واضح';
-        now.textContent = 'وقف: ' + why.trim();
+        now.innerHTML = jobWhy(j.lines);
       }
     }
   }, 900);

@@ -661,3 +661,7 @@ textarea{
 .cmpCell img{width:104px; border-radius:4px; display:block; background:#000}
 .cmpCell .tt{font-weight:800; font-size:12px; margin:4px 0 2px}
 .cmpCell .dd{font-size:11px; font-variant-numeric:tabular-nums; line-height:1.5}
+
+/* أسباب وقفة التصدير — سطر لكل مشكلة بدل فقرة واحدة */
+.whylist{ margin:10px 0 0; padding-inline-start:20px; }
+.whylist li{ margin-bottom:5px; line-height:1.7; font-size:13px; }
