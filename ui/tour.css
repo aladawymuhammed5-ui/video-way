@@ -1,0 +1,33 @@
+/* ===================================== جولة أول تشغيل
+   الكشف بأربع لوحات داكنة حوالين العنصر — الحساب واضح،
+   و`clip-path`/`mask-image` بمقاسات أكبر من العنصر كانوا
+   بيسيبوا الحاجة مخفية في آخر الحركة (مكتوبة في CLAUDE.md). */
+
+#tourOv{ position:fixed; inset:0; z-index:9500; }
+#tourOv .tdim{
+  position:fixed; background:#1F1E1DD9; cursor:pointer;
+}
+#tourOv .tring{
+  position:fixed; border:3px solid var(--coral); border-radius:10px;
+  box-shadow:0 0 0 2px #1F1E1D55; pointer-events:none;
+}
+#tourOv .ttip{
+  position:fixed; width:min(340px, 92vw);
+  background:var(--cream); color:var(--ink);
+  border:3px solid var(--ink); border-radius:12px;
+  box-shadow:var(--sh-lg); padding:16px 18px 14px;
+}
+#tourOv .tnum{
+  display:inline-block; font-size:11.5px; font-weight:800;
+  color:var(--dim); margin-bottom:4px;
+}
+#tourOv .ttip h3{ margin:0 0 7px; font-size:17px; font-weight:800; }
+#tourOv .ttip p{ margin:0 0 14px; font-size:13.5px; line-height:1.85; }
+#tourOv .trow{ display:flex; align-items:center; gap:8px; }
+#tourOv .trow .grow{ flex:1; }
+#tourOv .tback[disabled]{ opacity:.45; cursor:default; }
+
+@media (prefers-reduced-motion: no-preference){
+  #tourOv .tring{ transition:top .18s, inset-inline-start .18s,
+                             width .18s, height .18s; }
+}
