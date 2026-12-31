@@ -1,0 +1,93 @@
+/* ============================================ شاشة المشاريع
+   نيو-بروتالزم زي باقي الأداة: كريمي وطيني وحبر ومرجاني، حدود
+   ٢px واستدارة ٨px وظل حاد من غير تمويه. التفاصيل في
+   DESIGN-SYSTEM.md. */
+
+#v-home{ flex-direction:column; overflow:auto; }
+.hm{ padding:26px 30px 40px; width:100%; max-width:1180px; margin:0 auto; }
+.hm-head{ display:flex; align-items:flex-start; gap:12px; margin-bottom:22px; }
+.hm-head h2{ margin:0 0 4px; font-size:24px; font-weight:800; }
+.hm-head .note{ margin:0; }
+.hm-head .go, .hm-head .mini{ display:inline-flex; align-items:center; gap:7px; }
+.hm-drop{ margin-top:22px; text-align:center; }
+
+.hm-grid{
+  display:grid; gap:16px; align-content:start;
+  grid-template-columns:repeat(auto-fill, minmax(196px, 1fr));
+}
+
+.pcard{
+  display:flex; flex-direction:column; text-align:start; padding:0;
+  background:var(--cream); border:var(--bd); border-radius:10px;
+  box-shadow:var(--sh); overflow:hidden; cursor:pointer;
+  font:inherit; color:var(--ink); position:relative;
+}
+.pcard:hover{ background:var(--coral-soft); }
+.pcard:active{ transform:translate(-2px,2px); box-shadow:none; }
+.pcard:focus-visible{ outline:3px solid var(--coral); outline-offset:2px; }
+.pcard.on{ border-color:var(--coral); box-shadow:-3px 3px 0 var(--coral); }
+
+/* الصورة بتتجاب من أول لقطة فيها مادة. مفيش مادة؟ الكارت بيقول
+   كده صراحة بدل ما يسيب مستطيل أسود المستخدم يفتكره عطل. */
+.pcard .sh{
+  aspect-ratio:9/16; max-height:208px; background:#15140F;
+  border-bottom:var(--bd); display:grid; place-items:center;
+  overflow:hidden;
+}
+.pcard .sh img{ width:100%; height:100%; object-fit:cover; display:block; }
+.pcard .sh span{
+  color:#8E867A; font-size:12px; font-weight:700; text-align:center;
+  padding:10px; line-height:1.6;
+}
+.pcard .pm{ padding:9px 11px 11px; display:block; }
+/* الكارت زرار، وجوّه سبانات — من غير block الأسطر بتتلزق في بعض:
+   «١١ تراك» و«امبارح» كانوا سطر واحد. */
+.pcard .pm > span{ display:block; }
+.pcard .pn{
+  font-weight:800; font-size:13.5px; line-height:1.4; word-break:break-word;
+  margin-bottom:4px;
+}
+.pcard .pd{ font-size:11.5px; color:var(--dim); font-weight:600; line-height:1.6; }
+.pcard .pw{ font-size:11.5px; color:var(--dim); font-weight:700; }
+
+/* شارة «اتصدّر» — بتفرّق المشروع اللي طلع منه فيديو عن اللي لسه */
+.pcard .pb{
+  position:absolute; top:8px; inset-inline-start:8px;
+  background:var(--ink); color:var(--cream); font-size:10.5px;
+  font-weight:800; padding:3px 8px; border-radius:5px;
+}
+
+/* الحالة الفاضية — مش سطر رمادي، كارت بيشرح يعني إيه مشروع */
+.hm-empty{
+  grid-column:1/-1; background:var(--clay); border:3px solid var(--ink);
+  border-radius:12px; box-shadow:var(--sh-lg); padding:30px 32px;
+  text-align:center; max-width:560px; margin:14px auto;
+}
+.hm-empty h3{ margin:0 0 8px; font-size:20px; font-weight:800; }
+.hm-empty p{ margin:0 0 16px; font-size:14px; line-height:1.9; }
+
+/* ============================================ مشروع جديد */
+#newOv{
+  position:fixed; inset:0; background:#1f1e1dcc; display:grid;
+  place-items:center; z-index:8700; padding:20px;
+}
+#newOv[hidden]{ display:none; }
+#newOv>.panel{ width:min(560px,94vw); max-height:92vh; overflow:auto; }
+#newOv label{ font-size:13px; }
+#newOv input, #newOv select{ width:100%; }
+#newNameNote{ margin:6px 0 14px; }
+
+.nwpick{ display:grid; gap:8px; }
+.nw{
+  display:flex; flex-direction:column; align-items:stretch; gap:3px;
+  text-align:start; padding:10px 12px; background:var(--cream);
+  border:var(--bd); border-radius:var(--r); box-shadow:var(--sh);
+  font:inherit; color:var(--ink); cursor:pointer;
+}
+.nw b{ font-size:14px; font-weight:800; }
+.nw s{ text-decoration:none; font-size:12px; color:var(--dim); line-height:1.6; }
+.nw:hover{ background:var(--coral-soft); }
+.nw.on{ background:var(--coral); box-shadow:none; transform:translate(-2px,2px); }
+.nw.on s{ color:#4a2a23; }
+.nw:focus-visible{ outline:3px solid var(--coral); outline-offset:2px; }
+.nw:disabled{ opacity:.5; cursor:default; box-shadow:none; }

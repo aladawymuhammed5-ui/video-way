@@ -259,10 +259,29 @@ def edits_list():
             j = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
+        # أول لقطة فيها مادة — شاشة المشاريع بتطلّع منها صورة
+        # الكارت. الحقل ده إضافة: اللي بيقرا الليستة القديمة
+        # (قايمة البار) بيتجاهله.
+        first = ""
+        for t in j.get("tracks", []):
+            if t.get("kind") != "video":
+                continue
+            for c in sorted(t.get("clips", []), key=lambda x: x.get("t", 0)):
+                if c.get("src"):
+                    first = c["src"]
+                    break
+            if first:
+                break
+        mp4 = f.with_suffix(".mp4")
         out.append({"name": j.get("name", f.stem),
                     "duration": j.get("duration", 0),
                     "clips": sum(len(t.get("clips", [])) for t in j.get("tracks", [])),
-                    "tracks": len(j.get("tracks", []))})
+                    "tracks": len(j.get("tracks", [])),
+                    "mtime": int(f.stat().st_mtime),
+                    "first": first,
+                    "exported": mp4.exists()})
+    # الأحدث الأول — شاشة المشاريع بتعرض «كمّل على اللي سبته»
+    out.sort(key=lambda d: -d["mtime"])
     return out
 
 

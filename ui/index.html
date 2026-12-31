@@ -48,6 +48,7 @@
   <symbol id="i-scope" viewBox="0 0 24 24"><path d="M4 20V11M8.7 20V5M13.3 20v-7M18 20V8"/><path d="M2.5 20h19"/></symbol>
   <symbol id="i-still" viewBox="0 0 24 24"><rect x="3" y="5.5" width="13" height="13" rx="1.8"/><path d="M19 8.5h2v10a1 1 0 0 1-1 1H9"/><path d="m6 15 3-3.2 2.4 2.4 2-2.1 2.6 3"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.8 9.3a4 4 0 0 1 0 5.4M18.6 6.8a7.6 7.6 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M20 12H5M5 12l6-6M5 12l6 6"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 9.5h10a5 5 0 0 1 0 10h-6"/><path d="M4 9.5 8 5.5M4 9.5l4 4"/></symbol>
 </svg>
 
@@ -92,6 +93,29 @@
   </nav>
 
   <div id="views">
+
+<!-- ============================================ شاشة المشاريع
+     أول ما تفتح الأداة كنت بتلاقي نفسك جوه المونتاج على طول،
+     وعشان تفتح مشروع قديم لازم تعرف إن فيه <select> في البار.
+     الشاشة دي بتعرض كل المشاريع بالأحدث، بصورة من أول لقطة. -->
+<main id="v-home" class="view" hidden>
+  <div class="hm">
+    <div class="hm-head">
+      <div>
+        <h2>المشاريع</h2>
+        <p class="note" id="hmSub">كمّل على مشروع، أو ابدأ واحد جديد.</p>
+      </div>
+      <span class="grow"></span>
+      <button type="button" class="mini" id="hmBack"><svg class="ti"
+        aria-hidden="true"><use href="#i-arrow"/></svg><span>ارجع للمونتاج</span></button>
+      <button type="button" class="go" id="hmNew"><svg class="ti"
+        aria-hidden="true"><use href="#i-plus"/></svg><span>مشروع جديد</span></button>
+    </div>
+    <div id="hmGrid" class="hm-grid"></div>
+    <p class="note hm-drop">أو اسحب فيديو من جهازك وارميه على المونتاج —
+      هيتعمل له مشروع على طول.</p>
+  </div>
+</main>
 
 <main id="v-reels" class="view" hidden>
   <aside id="list">
@@ -716,6 +740,53 @@
 <!-- ==================================================== الفلو -->
 
 <!-- ================================================= اللقطات -->
+<!-- ============================================ مشروع جديد
+     كان زرار واحد بيعمل مشروع باسم تاريخ النهارده على طول —
+     فالمستخدم بيلاقي «مونتاج-12-29» و«مونتاج-12-29-2» ومش عارف
+     مين فيهم بتاعه. -->
+<div id="newOv" hidden role="dialog" aria-modal="true"
+     aria-labelledby="newT">
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0" id="newT">مشروع جديد</h2>
+      <span class="grow"></span>
+      <button type="button" class="mini" id="newX">اقفل</button>
+    </div>
+
+    <label style="margin-top:14px">اسم المشروع
+      <input id="newName" placeholder="ريل-المكتبة" autocomplete="off">
+    </label>
+    <p class="note" id="newNameNote">الاسم ده بيبقى اسم ملف الفيديو في
+      الآخر. سيبه فاضي وهياخد تاريخ النهارده.</p>
+
+    <fieldset style="margin-top:6px">
+      <legend>يبدأ منين</legend>
+      <div class="nwpick" id="newFrom">
+        <button type="button" class="nw on" data-from="blank">
+          <b>فاضي</b><s>أربع تراكات فاضية — لقطات وكابشنز وصوت وملصقات.</s></button>
+        <button type="button" class="nw" data-from="file">
+          <b>من ملف عندك</b><s>الملف بينزل على أول تراك على طول.</s></button>
+        <button type="button" class="nw" data-from="flow">
+          <b>من فلو</b><s>هيكل طريقة نجحت قبل كده: التراكات وترتيبها
+            وأرقام تدريجها.</s></button>
+      </div>
+
+      <div class="line" id="newFileRow" hidden style="margin-top:12px">
+        <input id="newFile" placeholder="مسار الفيديو أو الصوت">
+        <button type="button" class="mini" id="newPick">اختار…</button>
+      </div>
+      <div class="line" id="newFlowRow" hidden style="margin-top:12px">
+        <select id="newFlow" style="flex:1"></select>
+      </div>
+    </fieldset>
+
+    <div class="row end" style="margin-top:16px">
+      <button type="button" class="ghost" id="newCancel">بلاش</button>
+      <button type="button" class="go" id="newGo">اعمل المشروع</button>
+    </div>
+  </div>
+</div>
+
 <div id="pickOv" hidden>
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
@@ -877,5 +948,7 @@
 <script src="/intro.js"></script>
 <script src="/app.js"></script>
 <script src="/timeline.js"></script>
+<script src="/home.js"></script>
+<script src="/tour.js"></script>
 </body>
 </html>

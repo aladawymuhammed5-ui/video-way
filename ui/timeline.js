@@ -2652,6 +2652,10 @@ window.vwNewEdit = async function (src, name) {
 /* برّه محتاجينها لما المستند يتغيّر على السيرفر (شيل الهوا) */
 window.openDoc = openDoc;
 
+/* شاشة المشاريع برّه الـIIFE، فمحتاجة تحدّث منسدلة البار بعد ما
+   تعمل مشروع جديد — من غير ما تعمل نسخة تانية من الكود. */
+window.vwRefreshEdits = refreshList;
+
 window.initTimeline = function () {
   if (window._tlDone) { refreshList(); return; }
   window._tlDone = true;
@@ -2667,9 +2671,14 @@ window.initTimeline = function () {
   $('#playBtn').onclick = playPause;
   $('#addMedia').onclick = () => Promise.resolve(addMediaAuto())
     .catch(e => toast('ما اتضافش: ' + e.message, 6000));
-  const mk = () => Promise.resolve(newDoc())
-    .then(() => toast('مشروع جديد جاهز — ضيف ملفاتك.'))
-    .catch(e => toast('ما اتعملش: ' + e.message, 6000));
+  /* «مشروع جديد» بقى بيسأل الاسم ويبدأ منين. من غير المودال
+     (ملف الشاشة ماتحمّلش) بيفضل بيعمل واحد فاضي زي الأول. */
+  const mk = () => {
+    if (window.vwNewProject) return window.vwNewProject();
+    return Promise.resolve(newDoc())
+      .then(() => toast('مشروع جديد جاهز — ضيف ملفاتك.'))
+      .catch(e => toast('ما اتعملش: ' + e.message, 6000));
+  };
   $('#edNew').onclick = mk;
   $('#edDel').onclick = async () => {
     if (!DOC) return;
@@ -2687,7 +2696,12 @@ window.initTimeline = function () {
     } catch (e) { toast('ما اتخبّاش: ' + e.message, 6000); }
   };
   if ($('#startNew')) $('#startNew').onclick = mk;
-  if ($('#startBin')) $('#startBin').onclick = async () => { await mk(); openBin(); };
+  /* «من ملفات المشروع» محتاج مشروع موجود عشان يحط فيه، فده
+     بيعمل واحد فاضي على طول — المودال كان هيفتح والسلة فوقه. */
+  if ($('#startBin')) $('#startBin').onclick = async () => {
+    if (!DOC) await newDoc();
+    openBin();
+  };
   $('#addV').onclick = () => DOC && addTrack('video');
   $('#addT').onclick = () => DOC && addTrack('text');
   $('#addA').onclick = () => DOC && addTrack('audio');
