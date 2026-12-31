@@ -760,9 +760,12 @@ def ui_version():
     السيرفر لوحدها ما تقولش «فيه تحديث»."""
     h = hashlib.md5()
     try:
-        for f in sorted(UI.iterdir()):
-            if f.suffix in (".html", ".js", ".css"):
-                h.update(f.name.encode("utf-8"))
+        # rglob مش iterdir: ملفات الواجهة بقى فيها فولدرات (ui/i18n)،
+        # و iterdir كانت بتعدّيها — يعني تعديل القاموس مايقولش
+        # «الأداة اتحدّثت» والمستخدم يجرّب إصلاح مش موجود عنده.
+        for f in sorted(UI.rglob("*")):
+            if f.is_file() and f.suffix in (".html", ".js", ".css"):
+                h.update(str(f.relative_to(UI)).encode("utf-8"))
                 h.update(f.read_bytes())
     except Exception:
         return "?"
@@ -1035,8 +1038,13 @@ class H(BaseHTTPRequestHandler):
             if p in ("/", "/index.html"):
                 return self.send_file(UI / "index.html", no_store=True)
 
+            # أي ملف واجهة جديد في ui/ **لازم** يتكتب هنا بالاسم،
+            # وإلا بيرجّع ٤٠٤ في صمت: الصفحة بتحمّل والميزة مش
+            # موجودة وخالص.
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
-                     "/engine.html", "/grade.js", "/intro.js", "/intro.css"):
+                     "/engine.html", "/grade.js", "/intro.js", "/intro.css",
+                     "/i18n/ar.js", "/home.js", "/home.css",
+                     "/tour.js", "/tour.css"):
                 return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):

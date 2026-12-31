@@ -172,7 +172,7 @@ async function drawOutputs() {
   g.innerHTML = '<div class="empty">بيحمّل…</div>';
   const list = await api('/api/outputs');
   if (!list.length) {
-    g.innerHTML = '<div class="empty">لسه مفيش ملفات. اعمل رندر الأول.</div>';
+    g.innerHTML = `<div class="empty">${VW_T('empty.outputs')}</div>`;
     return;
   }
   g.innerHTML = '';
@@ -193,8 +193,8 @@ async function drawOutputs() {
 }
 
 // ----------------------------------------------------------------- الرندر
-const TITLES = { reels: 'بيرندر', polish: 'بيجهّز الفيديو',
-                 matte: 'بيعزل الشخص', edit: 'بيرندر المونتاج',
+const TITLES = { reels: 'بيصدّر الريلز', polish: 'بيجهّز الفيديو',
+                 matte: 'بيعزل الشخص', edit: VW_T('ex.title'),
                  transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
                  convert: 'بيحوّل', analyze: 'بيحلّل المونتاج',
                  cutout: 'بيعزل الشخص', match: 'بيوحّد اللقطات' };
@@ -206,7 +206,7 @@ window.watchJob = function (id, kind, title) {
   $('#overlay').hidden = false;
   $('#jobLog').textContent = '';
   $('#jobClose').disabled = true;
-  $('#jobTitle').textContent = title || 'بيرندر المونتاج…';
+  $('#jobTitle').textContent = title || VW_T('ex.title');
   RENDER_KIND = kind || 'edit';
   poll(id);
 };
@@ -216,7 +216,7 @@ async function render(target, kind = 'reels') {
   $('#jobLog').textContent = '';
   $('#jobClose').disabled = true;
   $('#jobTitle').textContent =
-    kind === 'reels' ? (target ? `بيرندر ${target}…` : 'بيرندر الكل…')
+    kind === 'reels' ? (target ? `بيصدّر ${target}…` : 'بيصدّر كل الريلز…')
                      : TITLES[kind] + '…';
 
   RENDER_KIND = kind;
@@ -861,7 +861,7 @@ async function init() {
     SEL = CFG.reels.length - 1;
     queueSave(); drawList(); select(SEL);
     openTool('reels', 'ريلز من نص');
-    toast('اتعمل ريل «' + id + '» — ظبّط القالب واعمل رندر.', 7000);
+    toast('اتعمل ريل «' + id + '» — ظبّط القالب وبعدين صدّر.', 7000);
   };
 
   $('#vcCopy').onclick = () => {
@@ -1053,11 +1053,22 @@ function openTool(id, title) {
   closeTool();
   const el = document.getElementById('v-' + id);
   if (!el) return;
-  TOOL = {id, home: el.parentNode, next: el.nextSibling, was: el.hidden};
+  TOOL = {id, home: el.parentNode, next: el.nextSibling, was: el.hidden,
+          from: document.activeElement};
   document.getElementById('toolT').textContent = title;
   document.getElementById('toolBody').appendChild(el);
   el.hidden = false;
   document.getElementById('toolPane').hidden = false;
+  /* «إنت هنا». `.tab.on` كانت معرّفة في app.css من زمان بس
+     مفيش حاجة كانت بتحطّها — فالتبويب المفتوح مكانش بيبان. */
+  $$('.tab[data-tool]').forEach(t =>
+    t.classList.toggle('on', t.dataset.tool === id));
+  $$('.tab[data-tool]').forEach(t =>
+    t.setAttribute('aria-pressed', t.dataset.tool === id ? 'true' : 'false'));
+  // التركيز يدخل اللوحة، وإلا تاب بيمشي على الصفحة اللي ورا
+  const first = el.querySelector(
+    'input:not([hidden]),select,textarea,button,[tabindex]');
+  (first || document.getElementById('toolX')).focus({preventScroll: true});
   if (id === 'note' && typeof nbFill === 'function') nbFill();
   if (id === 'space' && typeof spaceFill === 'function') spaceFill();
   if (id === 'flow' && typeof flowFill === 'function') flowFill();
@@ -1073,7 +1084,14 @@ function closeTool() {
     TOOL.home.insertBefore(el, TOOL.next);
   }
   document.getElementById('toolPane').hidden = true;
+  $$('.tab[data-tool]').forEach(t => {
+    t.classList.remove('on');
+    t.setAttribute('aria-pressed', 'false');
+  });
+  // التركيز يرجع للزرار اللي فتح اللوحة، مش لأول حاجة في الصفحة
+  const back = TOOL.from;
   TOOL = null;
+  if (back && back.focus) back.focus({preventScroll: true});
 }
 
 /* شيل الهوا: بيعرض اللي لقاه الأول، والتنفيذ بضغطة منفصلة */
@@ -2311,3 +2329,106 @@ function cmpBarWire() {
   addEventListener('pointermove', move);
   addEventListener('pointerup', () => { on = false; });
 }
+
+
+/* ==================================================================
+   تقسيم المساحة بين المعاينة والتايم لاين
+
+   `timeline.js` كله IIFE من سطر ١٠، فاللي بيتكتب بعد قفلته
+   مابيشوفش `fitStage` ولا `draw`. الجسر الموجود أصلاً هو
+   `window.vwFit` — لو مش موجود بنعتمد على حدث `resize` اللي
+   `initTimeline` رابطه على `fitStage`.
+   ================================================================== */
+(function () {
+  const GRIP = document.getElementById('tlGrip');
+  if (!GRIP) return;
+  const KEY = 'vw.tlh';
+  const MIN = 120;
+
+  function cap() {
+    // المعاينة مالهاش تنزل تحت ٢٦٠px، فالتايم لاين سقفه الباقي
+    const ed = document.getElementById('v-edit');
+    const mid = document.querySelector('.ed-mid');
+    if (!ed || !mid) return 420;
+    return Math.max(MIN, mid.getBoundingClientRect().height +
+      parse() - 260);
+  }
+  function parse() {
+    const v = parseInt(getComputedStyle(document.documentElement)
+      .getPropertyValue('--tlh'), 10);
+    return isNaN(v) ? 260 : v;
+  }
+  function put(px, remember = true) {
+    px = Math.max(MIN, Math.min(px, cap()));
+    document.documentElement.style.setProperty('--tlh', px + 'px');
+    if (remember) try { localStorage.setItem(KEY, px); } catch (e) {}
+    // المعاينة بتتقاس من ارتفاع المنطقة، فلازم تتحسب تاني
+    dispatchEvent(new Event('resize'));
+    return px;
+  }
+
+  const saved = parseInt(localStorage.getItem(KEY) || '', 10);
+  if (saved > 0) put(saved, false);
+
+  let drag = null;
+  GRIP.addEventListener('pointerdown', e => {
+    drag = {y: e.clientY, h: parse()};
+    GRIP.classList.add('on');
+    document.body.classList.add('tl-drag');
+    try { GRIP.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault();
+  });
+  addEventListener('pointermove', e => {
+    if (!drag) return;
+    // المقبض فوق التايم لاين: السحب لفوق بيكبّره
+    put(drag.h + (drag.y - e.clientY));
+  });
+  addEventListener('pointerup', () => {
+    if (!drag) return;
+    drag = null;
+    GRIP.classList.remove('on');
+    document.body.classList.remove('tl-drag');
+  });
+  GRIP.addEventListener('dblclick', () => {
+    put(260);
+    toast('رجع للتقسيم الافتراضي');
+  });
+  GRIP.addEventListener('keydown', e => {
+    const step = e.shiftKey ? 48 : 12;
+    if (e.key === 'ArrowUp')   { put(parse() + step); e.preventDefault(); }
+    if (e.key === 'ArrowDown') { put(parse() - step); e.preventDefault(); }
+    if (e.key === 'Home')      { put(300); e.preventDefault(); }
+  });
+})();
+
+
+/* ==================================================================
+   الريل الرأسي — أسماء الأدوات والتوسيع
+
+   الاسم بيتحطّ على `data-tool-name` عشان الـCSS يرسمه في بالون
+   جنب الأيقونة: `title` بتاعة النظام بتتأخّر ثانية وبتطلع تحت
+   المؤشر، والريل ضيّق فالأيقونة لوحدها مش كفاية للتعرّف.
+   ================================================================== */
+(function () {
+  const rail = document.getElementById('tools');
+  if (!rail) return;
+  $$('.tab[data-tool]', rail).forEach(t => {
+    const sp = t.querySelector('span');
+    t.dataset.toolName = sp ? sp.textContent.trim() : (t.title || '');
+    t.setAttribute('aria-pressed', 'false');
+  });
+
+  const tog = document.getElementById('railWide');
+  const KEY = 'vw.rail';
+  const put = on => {
+    rail.classList.toggle('wide', on);
+    tog.title = on ? 'ضيّق الريل' : 'وسّع الريل عشان تشوف أسماء الأدوات';
+    tog.setAttribute('aria-label', tog.title);
+    tog.setAttribute('aria-expanded', on ? 'true' : 'false');
+    const sp = tog.querySelector('span');
+    if (sp) sp.textContent = on ? 'ضيّق' : 'وسّع';
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
+  };
+  put(localStorage.getItem(KEY) === '1');
+  if (tog) tog.onclick = () => put(!rail.classList.contains('wide'));
+})();

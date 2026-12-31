@@ -9,6 +9,10 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/timeline.css">
 <link rel="stylesheet" href="/intro.css">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/tour.css">
+<!-- القاموس الأول: كل اللي بعده بينادي عليه بـVW_T -->
+<script src="/i18n/ar.js"></script>
 </head>
 <body>
 
@@ -24,13 +28,53 @@
   <symbol id="i-reels" viewBox="0 0 24 24"><path d="M5 3.5h9l5 5v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z"/><path d="M14 3.5v5h5"/><path d="m10 12.5 4 2.5-4 2.5z"/></symbol>
   <symbol id="i-raw" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 12h4M17 12h4M3 8.5h4M17 8.5h4M3 15.5h4M17 15.5h4"/></symbol>
   <symbol id="i-out" viewBox="0 0 24 24"><path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="m11 12 3.5 2L11 16z"/></symbol>
+
+  <!-- أيقونات بار المونتاج — بدل الإيموجي. نفس القاعدة اللي في
+       CLAUDE.md: الإيموجي شكله بيختلف من جهاز لجهاز وألوانه مالهاش
+       علاقة بالبراند. كلها 24 viewBox و currentColor عشان `.ti`
+       تلوّنها مع الزرار. -->
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M9.5 20v-5.5h5V20"/></symbol>
+  <symbol id="i-switch" viewBox="0 0 24 24"><path d="M7 4v14M7 18l-3-3M7 18l3-3"/><path d="M17 20V6M17 6l-3 3M17 6l3 3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-hide" viewBox="0 0 24 24"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.6"/><path d="m4 20 16-16"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4.5l2 2.5H19a2 2 0 0 1 2 2V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-room" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 9h18M8.5 9v10.5"/><path d="M12 12.5h5.5M12 15.5h3.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="m8 5.5 10 6.5-10 6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 5h2.2v14H8.5zM13.3 5h2.2v14h-2.2z"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15.5V4M12 4 8 8M12 4l4 4"/><path d="M4 14v4.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5V14"/></symbol>
+  <symbol id="i-air" viewBox="0 0 24 24"><path d="M3 12h2.5M8.5 12H11M14 12h2.5M19.5 12H21"/><path d="M6.8 7.5v9M12.4 5v14M17.8 8.5v7"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19.3 8.7a2 2 0 0 0 0-2.8l-1.2-1.2a2 2 0 0 0-2.8 0L4 16z"/><path d="M14.5 6.5 17.5 9.5"/></symbol>
+  <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M9 4.5v15M15 4.5v15M3 9.5h18M3 14.5h18"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 24 24"><path d="M4 20V11M8.7 20V5M13.3 20v-7M18 20V8"/><path d="M2.5 20h19"/></symbol>
+  <symbol id="i-still" viewBox="0 0 24 24"><rect x="3" y="5.5" width="13" height="13" rx="1.8"/><path d="M19 8.5h2v10a1 1 0 0 1-1 1H9"/><path d="m6 15 3-3.2 2.4 2.4 2-2.1 2.6 3"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z"/><path d="M15.8 9.3a4 4 0 0 1 0 5.4M18.6 6.8a7.6 7.6 0 0 1 0 10.4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4 9.5h10a5 5 0 0 1 0 10h-6"/><path d="M4 9.5 8 5.5M4 9.5l4 4"/></symbol>
 </svg>
 
+<!-- الهيدر رفيع، والأدوات بقت ريل رأسي على الجنب.
+     السبب مقيس: التبويبات + أزرار اليمين محتاجين ١٦٩٨px في صف
+     واحد، والنافذة اللي الأداة بتفتح بيها ١٤٠٠ — فالهيدر كان
+     بياخد سطرين (١٠١px) من ارتفاع المعاينة في كل جلسة. الريل
+     الرأسي بياخد صفر من الارتفاع.
+     كل `class="tab"` و`data-tool` زي ما هم بالحرف عشان الربط
+     في app.js ما يتغيّرش. -->
 <header>
   <h1><img src="/assets/brand/videoway.png" alt="" class="logo"><span>فيديو واي</span></h1>
-  <nav id="tools">
+  <span class="grow"></span>
+  <button id="tourBtn" class="ghost" type="button"
+          title="جولة سريعة في الأداة">جولة سريعة</button>
+  <button id="helpBtn" class="ghost" type="button"
+          title="مساعدة · روابط الكورسات · الافتتاحية"
+          aria-label="مساعدة">؟</button>
+  <button id="folder" class="ghost">شوف الفيديوهات</button>
+  <button id="renderAll" class="go">صدّر كل الريلز</button>
+</header>
+
+<div id="shell">
+  <nav id="tools" aria-label="أدوات فيديو واي">
     <button type="button" class="tab" data-tool="grab" title="استورد"><svg class="ti" aria-hidden="true"><use href="#i-grab"/></svg><span>استورد</span></button>
     <button type="button" class="tab" data-tool="voice" title="صوت ← نص"><svg class="ti" aria-hidden="true"><use href="#i-voice"/></svg><span>صوت ← نص</span></button>
+    <button type="button" class="tab" data-tool="sound" title="نقّي الصوت وارفعه"><svg class="ti" aria-hidden="true"><use href="#i-sound"/></svg><span>الصوت</span></button>
     <button type="button" class="tab" data-tool="cut" title="عزل الشخص"><svg class="ti" aria-hidden="true"><use href="#i-cut"/></svg><span>عزل الشخص</span></button>
     <button type="button" class="tab" data-tool="note" title="بورد الفريمات"><svg class="ti" aria-hidden="true"><use href="#i-note"/></svg><span>بورد الفريمات</span></button>
     <button type="button" class="tab" data-tool="space" title="المساحة"><svg class="ti" aria-hidden="true"><use href="#i-space"/></svg><span>المساحة</span></button>
@@ -39,15 +83,16 @@
     <span class="nsep"></span>
     <button type="button" class="tab" data-tool="reels" title="ريلز من نص"><svg class="ti" aria-hidden="true"><use href="#i-reels"/></svg><span>ريلز من نص</span></button>
     <button type="button" class="tab" data-tool="raw" title="فيديو خام"><svg class="ti" aria-hidden="true"><use href="#i-raw"/></svg><span>فيديو خام</span></button>
-    <button type="button" class="tab" data-tool="out" title="الناتج"><svg class="ti" aria-hidden="true"><use href="#i-out"/></svg><span>الناتج</span></button>
+    <button type="button" class="tab" data-tool="out" title="الفيديوهات اللي اتصدّرت"><svg class="ti" aria-hidden="true"><use href="#i-out"/></svg><span>الفيديوهات</span></button>
+    <span class="grow"></span>
+    <button type="button" id="railWide" class="railtog"
+            title="وسّع الريل عشان تشوف أسماء الأدوات"
+            aria-label="وسّع شريط الأدوات"><svg class="ti"
+      aria-hidden="true"><use href="#i-switch"/></svg><span>وسّع</span></button>
   </nav>
-  <div class="grow"></div>
-  <button id="helpBtn" class="ghost" type="button" title="مساعدة · الافتتاحية">؟</button>
-  <button id="folder" class="ghost">شوف الناتج</button>
-  <button id="renderAll" class="go">رندر الكل</button>
-</header>
 
-<!-- ================================================= ريلز -->
+  <div id="views">
+
 <main id="v-reels" class="view" hidden>
   <aside id="list">
     <div class="side-head">
@@ -65,7 +110,7 @@
       <button type="button" class="mini" id="prevGo">▶ شغّل</button>
     </div>
     <div id="prevWrap"><div class="noDoc">اختار ريل من على اليمين.</div></div>
-    <p class="note" id="prevNote">نفس القالب اللي هيترندر — اللي بتشوفه
+    <p class="note" id="prevNote">نفس القالب اللي هيتصدّر — اللي بتشوفه
       هنا هو اللي هيطلع.</p>
   </aside>
 
@@ -127,14 +172,12 @@
 
       <div class="row end">
         <button type="button" id="delReel" class="danger">احذف الريل</button>
-        <button type="button" id="renderOne" class="go">رندر ده بس</button>
+        <button type="button" id="renderOne" class="go">صدّر ده بس</button>
       </div>
     </form>
   </section>
 </main>
 
-
-<!-- ================================================= فيديو خام -->
 <main id="v-raw" class="view" hidden>
   <section class="pad">
     <form id="rawForm">
@@ -207,7 +250,6 @@
   </section>
 </main>
 
-<!-- ================================================= عزل -->
 <main id="v-cut" class="view" hidden>
   <section class="pad narrow">
     <h2>عزل الشخص عن الخلفية</h2>
@@ -224,7 +266,6 @@
   </section>
 </main>
 
-<!-- ================================================= الناتج -->
 <main id="v-grab" class="view" hidden>
   <section class="pad">
     <h2>استورد وحوّل</h2>
@@ -403,52 +444,104 @@
 </main>
 
 <main id="v-edit" class="view">
+  <!-- بار المونتاج — مجموعات.
+       كان ٢٥ عنصر في صف واحد بنفس وزن الزرار و١٣ إيموجي.
+       الإيموجي شكله بيختلف من جهاز لجهاز وألوانه مالهاش علاقة
+       بالبراند — نفس القاعدة اللي في CLAUDE.md للفيديو، بس
+       مكانتش متطبّقة على الواجهة نفسها.
+       كل `id` زي ما هو بالحرف عشان كل الربط في app.js و
+       timeline.js يفضل شغّال. -->
   <div class="ed-top">
-    <select id="edPick"></select>
-    <button type="button" class="mini" id="edSwitch"
-            title="ليستة بكل المونتاجات">⇅ بدّل</button>
-    <button type="button" class="mini" id="edNew"
-            title="يعمل مشروع مونتاج جديد">＋ مونتاج جديد</button>
-    <button type="button" class="mini" id="edDel"
-            title="يخبّي المشروع المفتوح">🗑</button>
-    <button type="button" class="go" id="addMedia"
-            title="فيديو أو صورة أو صوت">＋ ضيف ملف</button>
-    <button type="button" class="mini" id="binBtn"
-            title="كل ملفات المشروع">📁 الملفات</button>
-    <button type="button" class="mini play" id="playBtn" title="مسطرة">▶</button>
-    <span class="tc" id="tc">00:00.00</span>
-    <button type="button" class="mini" id="airBtn"
-            title="شيل السكتات و«الآآآه» من الصوت">✂ شيل الهوا</button>
-    <button type="button" class="mini" id="roomBtn"
-            title="البريف والريفرنس والفوتج والأصول والمراجعة">🗂 المواد</button>
-    <button type="button" class="mini" id="markBtn"
-            title="حوّط على الفريم اللي المؤشر عليه">✎ حوّط</button>
-    <button type="button" class="mini" id="toolGrab"
-            title="هات فيديو من لينك أو من جهازك">⬇ استورد</button>
-    <button type="button" class="mini" id="toolVoice"
-            title="فرّغ الصوت لسطور بمواعيدها">🎙 صوت ← نص</button>
-    <button type="button" class="mini" id="toolSound"
-            title="نقّي الصوت من الضوضاء وارفعه لمستوى قياسي">🔊 الصوت</button>
-    <button type="button" class="mini" id="toolBoard"
-            title="كل فريمات الريل بالثواني">▦ البورد</button>
-    <button type="button" class="mini" id="scopeBtn"
-            title="يقيس الفريم من محرّك الرندر — مش من المعاينة">📊 السكوب</button>
-    <button type="button" class="mini" id="stillBtn"
-            title="فريمات محفوظة بتدريجها — للمقارنة">🖼 اللقطات</button>
-    <button type="button" class="mini" id="zoomOut">−</button>
-    <button type="button" class="mini" id="zoomIn">+</button>
-    <label style="font-size:13px;color:var(--dim)">
-      <input type="checkbox" id="safeT"> المنطقة الآمنة</label>
-    <span class="sep"></span>
-    <span style="font-size:13px;color:var(--dim)">تراك:</span>
-    <button type="button" class="mini" id="addV" title="تراك لقطات">لقطات</button>
-    <button type="button" class="mini" id="addT" title="تراك كابشنز">كابشنز</button>
-    <button type="button" class="mini" id="addA" title="تراك صوت">صوت</button>
-    <button type="button" class="mini" id="addS" title="تراك ملصقات">ملصقات</button>
+    <div class="edg" data-g="المشروع">
+      <button type="button" class="mini ic" id="homeBtn"
+              title="كل المشاريع" aria-label="كل المشاريع"><svg class="ti"
+        aria-hidden="true"><use href="#i-home"/></svg></button>
+      <select id="edPick" aria-label="المشروع المفتوح"></select>
+      <button type="button" class="mini ic" id="edSwitch"
+              title="ليستة بكل المشاريع" aria-label="بدّل المشروع"><svg
+        class="ti" aria-hidden="true"><use href="#i-switch"/></svg></button>
+      <button type="button" class="mini" id="edNew"
+              title="يعمل مشروع مونتاج جديد"><svg class="ti"
+        aria-hidden="true"><use href="#i-plus"/></svg><span>مشروع جديد</span></button>
+      <button type="button" class="mini ic" id="edDel"
+              title="يخبّي المشروع المفتوح — الملف بيفضل على القرص"
+              aria-label="خبّي المشروع"><svg class="ti"
+        aria-hidden="true"><use href="#i-hide"/></svg></button>
+    </div>
+
+    <div class="edg" data-g="الملفات">
+      <button type="button" class="go" id="addMedia"
+              title="فيديو أو صورة أو صوت"><svg class="ti"
+        aria-hidden="true"><use href="#i-plus"/></svg><span>ضيف ملف</span></button>
+      <button type="button" class="mini" id="binBtn"
+              title="كل ملفات المشروع"><svg class="ti"
+        aria-hidden="true"><use href="#i-folder"/></svg><span>الملفات</span></button>
+      <button type="button" class="mini" id="roomBtn"
+              title="البريف والريفرنس والفوتج والأصول والمراجعة"><svg
+        class="ti" aria-hidden="true"><use href="#i-room"/></svg><span>المواد</span></button>
+    </div>
+
+    <div class="edg" data-g="التشغيل">
+      <button type="button" class="mini play ic" id="playBtn"
+              title="شغّل / وقّف — أو مسطرة" aria-label="شغّل أو وقّف"><svg
+        class="ti" aria-hidden="true"><use href="#i-play"/></svg></button>
+      <span class="tc" id="tc" title="مكان المؤشر">00:00.00</span>
+    </div>
+
     <span class="grow"></span>
-    <span id="edState" style="font-size:13px;color:var(--dim)"></span>
-    <span id="edWho" style="font-size:13px;color:var(--accent)"></span>
-    <button type="button" class="go" id="renderEdit">رندر المونتاج</button>
+    <span id="edState" class="edmeta"></span>
+    <span id="edWho" class="edmeta who"></span>
+    <button type="button" class="go big" id="renderEdit"><svg class="ti"
+      aria-hidden="true"><use href="#i-export"/></svg><span>صدّر الفيديو</span></button>
+  </div>
+
+  <div class="ed-top ed-top2">
+    <div class="edg" data-g="الشغل">
+      <button type="button" class="mini" id="airBtn"
+              title="شيل السكتات و«الآآآه» من الصوت"><svg class="ti"
+        aria-hidden="true"><use href="#i-air"/></svg><span>شيل الهوا</span></button>
+      <button type="button" class="mini" id="markBtn"
+              title="حوّط على الفريم اللي المؤشر عليه واكتب عليه"><svg
+        class="ti" aria-hidden="true"><use href="#i-pen"/></svg><span>حوّط</span></button>
+      <button type="button" class="mini" id="toolBoard"
+              title="كل فريمات الريل بالثواني في بورد واحد"><svg class="ti"
+        aria-hidden="true"><use href="#i-board"/></svg><span>البورد</span></button>
+      <button type="button" class="mini" id="scopeBtn"
+              title="يقيس الفريم من محرّك التصدير — مش من المعاينة"><svg
+        class="ti" aria-hidden="true"><use href="#i-scope"/></svg><span>السكوب</span></button>
+      <button type="button" class="mini" id="stillBtn"
+              title="فريمات محفوظة بتدريجها — للمقارنة"><svg class="ti"
+        aria-hidden="true"><use href="#i-still"/></svg><span>اللقطات</span></button>
+    </div>
+
+    <div class="edg" data-g="الأدوات">
+      <button type="button" class="mini" id="toolGrab"
+              title="هات فيديو من لينك أو من جهازك"><svg class="ti"
+        aria-hidden="true"><use href="#i-grab"/></svg><span>استورد</span></button>
+      <button type="button" class="mini" id="toolVoice"
+              title="فرّغ الصوت لسطور بمواعيدها"><svg class="ti"
+        aria-hidden="true"><use href="#i-voice"/></svg><span>صوت ← نص</span></button>
+      <button type="button" class="mini" id="toolSound"
+              title="نقّي الصوت من الضوضاء وارفعه لمستوى قياسي"><svg
+        class="ti" aria-hidden="true"><use href="#i-sound"/></svg><span>الصوت</span></button>
+    </div>
+
+    <div class="edg" data-g="العرض">
+      <button type="button" class="mini ic" id="zoomOut"
+              title="بعّد التايم لاين" aria-label="بعّد التايم لاين">−</button>
+      <button type="button" class="mini ic" id="zoomIn"
+              title="قرّب التايم لاين" aria-label="قرّب التايم لاين">+</button>
+      <label class="edchk"
+             title="بتوري المساحة اللي واجهة إنستجرام بتغطّيها — ٢٢٠px من فوق و٤٢٠px من تحت">
+        <input type="checkbox" id="safeT"> المنطقة الآمنة</label>
+    </div>
+
+    <div class="edg" data-g="ضيف تراك">
+      <button type="button" class="mini" id="addV" title="تراك لقطات جديد">لقطات</button>
+      <button type="button" class="mini" id="addT" title="تراك كابشنز جديد">كابشنز</button>
+      <button type="button" class="mini" id="addA" title="تراك صوت جديد">صوت</button>
+      <button type="button" class="mini" id="addS" title="تراك ملصقات جديد">ملصقات</button>
+    </div>
   </div>
 
   <div class="ed-mid">
@@ -462,23 +555,31 @@
       <div id="pickLayer" hidden><div id="pickBox"></div></div>
     </div>
     <div id="sidePane">
-      <div class="spane">
-        <div class="spl">اللقطة</div>
-        <div id="insp"><div class="empty">اختار مستند مونتاج من فوق.</div></div>
+      <div class="spane insp-pane">
+        <div class="spl" id="inspTitle">الخصائص</div>
+        <div id="insp"><div class="empty">افتح مشروع من فوق.</div></div>
       </div>
-      <div class="spane">
-        <div class="spl">🗂 المواد</div>
+      <div class="spane room-pane">
+        <div class="spl"><svg class="ti" aria-hidden="true"><use href="#i-room"/></svg>
+          المواد</div>
         <div id="roomBin"><div id="binBody"></div></div>
       </div>
     </div>
   </div>
 
+  <!-- مقبض يقسم المساحة بين المعاينة والتايم لاين. من غيره كان
+       التايم لاين بياخد ٣٨vh ثابتة والمعاينة تاخد الباقي — يعني
+       المستخدم اللي عايز يبصّ على الصورة مش على الكليبات مالوش
+       أي طريق. المقاس بيتحفظ، والأسهم بتحرّكه بالكيبورد. -->
+  <div id="tlGrip" role="separator" tabindex="0" aria-orientation="horizontal"
+       aria-label="اسحب عشان تكبّر المعاينة أو التايم لاين"
+       title="اسحب عشان تكبّر المعاينة أو التايم لاين · دبل كليك يرجّع الافتراضي"><i></i></div>
   <div class="ed-tl" id="tl"><div class="tl-inner" id="tlInner"></div></div>
   <div id="edStart" hidden>
     <div class="startbox">
       <h2>ابدأ مونتاج</h2>
       <p>المونتاج مشروع لوحده: بتحط فيه لقطات وكابشنز وصوت وتظبطهم،
-         وبعدين ترندر.</p>
+         وبعدين تصدّر فيديو.</p>
       <div class="steps">
         <button type="button" class="go" id="startNew">＋ مونتاج جديد</button>
         <button type="button" class="mini" id="startBin">📁 من ملفات المشروع</button>
@@ -492,7 +593,7 @@
 <main id="v-out" class="view" hidden>
   <div class="pad" style="padding-bottom:0">
     <div class="row" style="align-items:center">
-      <h2 style="margin:0">الريلز الجاهزة</h2>
+      <h2 style="margin:0">الفيديوهات اللي اتصدّرت</h2>
       <span class="grow"></span>
       <button type="button" id="folderWin" class="mini">افتح الفولدر في ويندوز</button>
     </div>
@@ -501,7 +602,6 @@
   <div id="grid" class="grid"></div>
 </main>
 
-<!-- ==================================================== الفلو -->
 <main id="v-flow" class="view" hidden>
   <div class="pad">
     <div class="row" style="align-items:center">
@@ -517,67 +617,6 @@
   </div>
 </main>
 
-<!-- ================================================= اللقطات -->
-<div id="pickOv" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">المونتاجات</h2>
-      <span class="grow"></span>
-      <button type="button" class="mini" id="pkClose">اقفل</button>
-    </div>
-    <p class="note">اضغط على أي مونتاج عشان تفتحه.</p>
-    <div id="pkList"></div>
-  </div>
-</div>
-
-<div id="stillOv" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">اللقطات</h2>
-      <span class="grow"></span>
-      <button type="button" class="go" id="stGrab">احفظ الفريم ده</button>
-      <button type="button" class="mini" id="stClose">اقفل</button>
-    </div>
-    <p class="note">بتحفظ الفريم <b>وتدريجه معاه</b>. بعد كده تقارن
-      أي لقطة بيه، أو تطبّق تدريجه عليها — عشان الريل كله يطلع
-      بنفس اللوك.</p>
-    <div id="stList" class="stgrid"></div>
-    <div id="stCmp" hidden></div>
-  </div>
-</div>
-
-<!-- ================================================= السكوب -->
-<div id="scopeOv" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">السكوب</h2>
-      <span class="tc" id="scT">00:00.00</span>
-      <span class="grow"></span>
-      <button type="button" class="go" id="scGo">قيس الفريم ده</button>
-      <button type="button" class="mini" id="scClose">اقفل</button>
-    </div>
-    <p class="note">الفريم بيتاخد من <b>محرّك الرندر</b> مش من
-      المعاينة — المعاينة كروم تاني بإعدادات تانية، وفيه ملفات
-      بتبان فيها وبتترندر سودا. بياخد ٣ ثواني.</p>
-    <div id="scBody" hidden>
-      <div class="scwrap">
-        <div class="scshot"><img id="scImg" alt=""></div>
-        <div class="scpanes">
-          <div class="scpane"><b>RGB Parade</b>
-            <canvas id="scPar" width="512" height="190"></canvas></div>
-          <div class="scpane"><b>هيستوجرام</b>
-            <canvas id="scHis" width="512" height="130"></canvas></div>
-        </div>
-      </div>
-      <table id="scNum" class="scnum"></table>
-    </div>
-  </div>
-</div>
-
-<!-- ================================================= المساحة -->
-<!-- الشاشة لازم تكون <main id="v-..."> واسمها متكتب في قايمة
-     الأدوات فوق، وإلا التبويب بيشتغل والشاشة تفضل مخفية من غير
-     أي رسالة. و`.view{display:flex}` أفقي فلازم عمود. -->
 <main id="v-space" class="view" hidden style="flex-direction:column">
   <div class="pad">
     <div class="row" style="align-items:center">
@@ -618,60 +657,6 @@
   </div>
 </main>
 
-<!-- ================================================= ملفات المشروع -->
-<div id="binOv" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">ملفات المشروع</h2>
-      <span class="grow"></span>
-      <button type="button" id="binUpload" class="mini">ارفع ملفات</button>
-      <button type="button" id="binClose" class="mini">اقفل</button>
-    </div>
-    <p class="note" id="binNote">اضغط «ضيف» عشان الملف ينزل على التايم لاين
-      عند المؤشر. اللي بترفعه بيتحفظ في <code>_drops/</code> جنب الأداة.</p>
-    <div id="binList" class="binlist"></div>
-    <input type="file" id="binFiles" multiple hidden
-           accept="video/*,audio/*,image/*">
-  </div>
-</div>
-
-<!-- ================================================= مشغّل الناتج -->
-<div id="playOv" hidden>
-  <div class="panel">
-    <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0" id="playName">—</h2>
-      <span class="grow"></span>
-      <button type="button" id="playReveal" class="mini">افتح مكانه</button>
-      <button type="button" id="playClose" class="mini">اقفل</button>
-    </div>
-    <video id="playVid" controls playsinline></video>
-    <p class="note" id="playPath"></p>
-  </div>
-</div>
-
-<!-- ================================================= الرندر -->
-<div id="overlay" hidden>
-  <div class="panel">
-    <h2 id="jobTitle">بيرندر…</h2>
-    <div id="jobBar" class="wait"><i></i></div>
-    <p id="jobNow"></p>
-    <pre id="jobLog"></pre>
-    <div class="row end">
-      <button id="jobStop" class="ghost">وقّف</button>
-      <button id="jobClose" class="ghost" disabled>اقفل</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast" hidden></div>
-
-<script src="/grade.js"></script>
-<div id="verNote" hidden>
-  الأداة اتحدّثت — الصفحة دي لسه شغّالة بالنسخة القديمة.
-  <button type="button">حدّث الصفحة</button>
-</div>
-
-<!-- قبل / بعد — نسختين بنفس المؤشر، والفرق مقيس تحتيهم. -->
 <main id="v-cmp" class="view" hidden style="flex-direction:column">
   <div class="row" style="gap:10px; flex-wrap:wrap; align-items:flex-end">
     <label>قبل <select id="cmpA"></select></label>
@@ -716,6 +701,136 @@
     <p class="muted">اضغط على أي فريم عشان تحوّط وتكتب عليه.</p>
     <div id="nbBoard" class="board"></div>
 </main>
+
+  </div>
+</div>
+
+<!-- ================================================= ريلز -->
+
+<!-- ================================================= فيديو خام -->
+
+<!-- ================================================= عزل -->
+
+<!-- ================================================= الناتج -->
+
+<!-- ==================================================== الفلو -->
+
+<!-- ================================================= اللقطات -->
+<div id="pickOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">المونتاجات</h2>
+      <span class="grow"></span>
+      <button type="button" class="mini" id="pkClose">اقفل</button>
+    </div>
+    <p class="note">اضغط على أي مونتاج عشان تفتحه.</p>
+    <div id="pkList"></div>
+  </div>
+</div>
+
+<div id="stillOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">اللقطات</h2>
+      <span class="grow"></span>
+      <button type="button" class="go" id="stGrab">احفظ الفريم ده</button>
+      <button type="button" class="mini" id="stClose">اقفل</button>
+    </div>
+    <p class="note">بتحفظ الفريم <b>وتدريجه معاه</b>. بعد كده تقارن
+      أي لقطة بيه، أو تطبّق تدريجه عليها — عشان الريل كله يطلع
+      بنفس اللوك.</p>
+    <div id="stList" class="stgrid"></div>
+    <div id="stCmp" hidden></div>
+  </div>
+</div>
+
+<!-- ================================================= السكوب -->
+<div id="scopeOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">السكوب</h2>
+      <span class="tc" id="scT">00:00.00</span>
+      <span class="grow"></span>
+      <button type="button" class="go" id="scGo">قيس الفريم ده</button>
+      <button type="button" class="mini" id="scClose">اقفل</button>
+    </div>
+    <p class="note">الفريم بيتاخد من <b>محرّك التصدير</b> مش من
+      المعاينة — المعاينة كروم تاني بإعدادات تانية، وفيه ملفات
+      بتبان فيها وبتتصدّر سودا. بياخد ٣ ثواني.</p>
+    <div id="scBody" hidden>
+      <div class="scwrap">
+        <div class="scshot"><img id="scImg" alt=""></div>
+        <div class="scpanes">
+          <div class="scpane"><b>RGB Parade</b>
+            <canvas id="scPar" width="512" height="190"></canvas></div>
+          <div class="scpane"><b>هيستوجرام</b>
+            <canvas id="scHis" width="512" height="130"></canvas></div>
+        </div>
+      </div>
+      <table id="scNum" class="scnum"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================= المساحة -->
+<!-- الشاشة لازم تكون <main id="v-..."> واسمها متكتب في قايمة
+     الأدوات فوق، وإلا التبويب بيشتغل والشاشة تفضل مخفية من غير
+     أي رسالة. و`.view{display:flex}` أفقي فلازم عمود. -->
+
+<!-- ================================================= ملفات المشروع -->
+<div id="binOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0">ملفات المشروع</h2>
+      <span class="grow"></span>
+      <button type="button" id="binUpload" class="mini">ارفع ملفات</button>
+      <button type="button" id="binClose" class="mini">اقفل</button>
+    </div>
+    <p class="note" id="binNote">اضغط «ضيف» عشان الملف ينزل على التايم لاين
+      عند المؤشر. اللي بترفعه بيتحفظ في <code>_drops/</code> جنب الأداة.</p>
+    <div id="binList" class="binlist"></div>
+    <input type="file" id="binFiles" multiple hidden
+           accept="video/*,audio/*,image/*">
+  </div>
+</div>
+
+<!-- ================================================= مشغّل الناتج -->
+<div id="playOv" hidden>
+  <div class="panel">
+    <div class="row" style="align-items:center; gap:10px">
+      <h2 style="margin:0" id="playName">—</h2>
+      <span class="grow"></span>
+      <button type="button" id="playReveal" class="mini">افتح مكانه</button>
+      <button type="button" id="playClose" class="mini">اقفل</button>
+    </div>
+    <video id="playVid" controls playsinline></video>
+    <p class="note" id="playPath"></p>
+  </div>
+</div>
+
+<!-- ================================================= الرندر -->
+<div id="overlay" hidden>
+  <div class="panel">
+    <h2 id="jobTitle">بيشتغل…</h2>
+    <div id="jobBar" class="wait"><i></i></div>
+    <p id="jobNow"></p>
+    <pre id="jobLog"></pre>
+    <div class="row end">
+      <button id="jobStop" class="ghost">وقّف</button>
+      <button id="jobClose" class="ghost" disabled>اقفل</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="/grade.js"></script>
+<div id="verNote" hidden>
+  الأداة اتحدّثت — الصفحة دي لسه شغّالة بالنسخة القديمة.
+  <button type="button">حدّث الصفحة</button>
+</div>
+
+<!-- قبل / بعد — نسختين بنفس المؤشر، والفرق مقيس تحتيهم. -->
 
   <div id="airPane" hidden>
     <div id="airCard">

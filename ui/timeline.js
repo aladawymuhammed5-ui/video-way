@@ -107,8 +107,13 @@ function fitStage() {
   const wrap = $('#stageWrap');
   if (!DOC || !FRAME) return;
   setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 30);
-  const avail = Math.max(240, wrap.parentElement.clientHeight - 28);
-  const k = avail / DOC.h;
+  const mid = wrap.parentElement;
+  const availH = Math.max(240, mid.clientHeight - 28);
+  /* سقف من العرض كمان: لوحة الخصائص ولوحة المواد محتاجين
+     مساحتهم، فالمعاينة بتاخد لحد ٣٤٪ من العرض — وفي النافذة
+     الواطية ده مابيأثّرش لأن الارتفاع بيبقى هو الأقل. */
+  const availW = Math.max(150, (mid.clientWidth || 900) * 0.34);
+  const k = Math.min(availH / DOC.h, availW / DOC.w);
   wrap.style.width  = Math.round(DOC.w * k) + 'px';
   wrap.style.height = Math.round(DOC.h * k) + 'px';
   FRAME.style.width = DOC.w + 'px';
@@ -120,7 +125,7 @@ function seek(t) {
   PLAYING = false;
   // العناصر بتظهر وتختفي مع الوقت، فالبوكس لازم يلحق
   setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 60);
-  const b = $('#playBtn'); if (b) b.textContent = '▶';
+  playIcon(false);
   T = Math.max(0, Math.min(DOC ? DOC.duration : 0, t));
   $('#tc').textContent = tc(T);
   $('#head').style.transform = `translateX(${-T * PPS}px)`;
@@ -132,14 +137,26 @@ function playPause() {
   PLAYING = !PLAYING;
   FRAME.contentWindow.postMessage(
     {vw: PLAYING ? 'play' : 'pause', t: T}, '*');
-  $('#playBtn').textContent = PLAYING ? '⏸' : '▶';
+  playIcon(PLAYING);
+}
+
+/* الزرار بقى فيه <svg> مش حرف، فـ`textContent` كانت هتمسحه.
+   بتبدّل الرمز المستعمل بس. */
+function playIcon(on) {
+  const b = $('#playBtn');
+  if (!b) return;
+  const u = b.querySelector('use');
+  if (u) u.setAttribute('href', on ? '#i-pause' : '#i-play');
+  b.setAttribute('aria-label', on ? 'وقّف' : 'شغّل');
+  b.title = on ? 'وقّف' : 'شغّل — أو مسطرة';
+  b.classList.toggle('on', !!on);
 }
 
 /* المحرّك بيقول المؤشر فين وهو شغّال */
 function headAt(t, playing) {
   T = t;
   PLAYING = playing;
-  $('#playBtn').textContent = playing ? '⏸' : '▶';
+  playIcon(playing);
   $('#tc').textContent = tc(T);
   const h = $('#head');
   if (h) h.style.transform = `translateX(${-T * PPS}px)`;
@@ -2697,7 +2714,7 @@ window.initTimeline = function () {
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: DOC.name})});
       if (window.watchJob) window.watchJob(j.id);
-      else toast('الرندر بدأ.');
+      else toast('التصدير بدأ.');
     } catch (e) { toast(e.message); }
   };
   document.addEventListener('keydown', e => {
@@ -2780,7 +2797,7 @@ window.initTimeline = function () {
       <div class="bggrid">${chips}</div>
       <div class="hint">الكلام يفضل مقروء فوق أي لقطة. الاختيار بيمسح
         الشكل اللي قبله — ما ينفعش شكلين فوق بعض. و<code>--look</code>
-        بيقيس القراية الفعلية قبل الرندر.</div>
+        بيقيس القراية الفعلية قبل التصدير.</div>
       ${cur < 0 ? '<div class="hint">الشكل الحالي مخصّص بالإيد.</div>' : ''}
     </div>`;
   }

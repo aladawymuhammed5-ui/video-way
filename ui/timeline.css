@@ -573,3 +573,111 @@
   box-shadow:-2px 2px 0 rgba(31,30,29,.55)}
 .hsw.on{outline:3px solid var(--coral); outline-offset:2px}
 .hsw:active{transform:translate(-2px,2px); box-shadow:none}
+
+/* ===================================== بار المونتاج ٢.٠
+   كان ٢٥ عنصر في صف واحد بنفس وزن الزرار، فالعين مالقيتش حاجة
+   تبدأ منها. دلوقتي صفّين: الأول «المشروع · الملفات · التشغيل»
+   والتصدير في آخره، والتاني «الشغل · الأدوات · العرض · التراكات».
+   كل مجموعة ليها اسم بيبان فوقها — من غير قوايم منسدلة، لأن
+   المنسدلة مابتنزلش في نافذة الأداة عند بعض الناس. */
+.ed-top{ align-items:flex-end; row-gap:7px; padding:6px 18px 7px; }
+
+.edg{
+  display:flex; align-items:center; gap:6px; position:relative;
+  padding:0 11px 0 0; margin-inline-end:5px;
+}
+/* فاصل بين المجموعات بدل ما تبقى كتلة واحدة */
+.edg:not(:last-of-type)::after{
+  content:''; position:absolute; inset-inline-start:0; top:2px; bottom:2px;
+  width:2px; background:var(--ink); opacity:.16;
+}
+.edg::before{
+  content:attr(data-g);
+  position:absolute; top:-12px; inset-inline-end:2px;
+  font-size:10px; font-weight:800; color:var(--dim);
+  letter-spacing:.2px; white-space:nowrap; pointer-events:none;
+}
+.ed-top{ padding-top:18px; }
+
+/* زرار أيقونة بس — مربّع، عشان ما يبقاش عرضه نص الشاشة */
+.ed-top .mini.ic{
+  width:32px; min-width:32px; padding:5px 0; justify-content:center;
+  font-size:16px; line-height:1;
+}
+.ed-top .mini, .ed-top .go{
+  display:inline-flex; align-items:center; gap:6px; white-space:nowrap;
+}
+.ed-top .go.big{ font-size:15px; padding:8px 16px; }
+.ed-top .ti{ width:16px; height:16px; flex:0 0 auto; }
+.ed-top .go.big .ti{ width:18px; height:18px; }
+.ed-top .play.ic{ background:var(--coral); }
+.ed-top .play.ic:hover:not(:disabled){ background:#f5856f; }
+.ed-top .play.ic .ti{ width:18px; height:18px; fill:currentColor; stroke:none; }
+.ed-top .play.ic.on .ti{ fill:currentColor; }
+
+.ed-top #edPick{ max-width:230px; }
+.edmeta{
+  font-size:12.5px; color:var(--dim); font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+/* المرجاني على الكريمي نسبته ٢.٨:١ — مش مقروء كلون نص.
+   الاسم بيبان على خلفية مرجانية بنص حبر، نسبتها ٥.٦:١. */
+.edmeta.who:not(:empty){
+  background:var(--coral); color:var(--ink); border:var(--bd);
+  border-radius:6px; padding:2px 8px;
+}
+.edchk{
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:12.5px; font-weight:700; color:var(--ink); white-space:nowrap;
+}
+.edchk input{ accent-color:var(--coral); width:16px; height:16px; }
+
+/* الصف التاني أخفّ — أدوات مش إجراءات */
+.ed-top2{
+  background:var(--cream); border-bottom:var(--bd);
+  padding:17px 18px 6px;
+}
+.ed-top2 .mini{ padding:4px 10px; font-size:12.5px; }
+
+/* ضيّقة؟ الكلام بيختفي وتفضل الأيقونة. نفس اللي في #tools بالظبط
+   عشان الاتنين يتصرّفوا بنفس الطريقة. */
+@media (max-width:1320px){
+  .ed-top2 .mini>span{ display:none; }
+  .ed-top2 .mini{ padding:6px 9px; }
+  .ed-top2 .ti{ width:18px; height:18px; }
+  .edg[data-g="ضيف تراك"] .mini>span{ display:inline; }
+}
+@media (max-width:1080px){
+  .ed-top .mini>span{ display:none; }
+  .edg::before{ display:none; }
+  .ed-top{ padding-top:10px; }
+  .ed-top .go.big>span{ display:inline; }
+}
+
+/* ===================================== تقسيم المساحة
+   المعاينة هي **نفس** محرّك التصدير، فهي أهم سطح في الأداة.
+   التايم لاين كان ماخد 38vh ثابتة والمعاينة بتاخد الباقي —
+   فقِست المعاينة في نافذة ١٤٠٠×٩٠٠ ولقيتها ١٥٣px عرض. */
+.ed-mid{ min-height:260px; }
+.ed-tl{
+  height:var(--tlh, 260px); max-height:none; flex:none; min-height:120px;
+}
+#tlGrip{
+  flex:none; height:9px; cursor:row-resize; background:var(--clay);
+  border-top:var(--bd); display:grid; place-items:center;
+}
+#tlGrip i{
+  display:block; width:56px; height:3px; border-radius:2px;
+  background:var(--ink); opacity:.32;
+}
+#tlGrip:hover i, #tlGrip.on i{ opacity:1; background:var(--coral); }
+#tlGrip:focus-visible{ outline:3px solid var(--coral); outline-offset:-3px; }
+body.tl-drag{ cursor:row-resize; user-select:none; }
+
+/* لوحة الخصائص فيها ٤٠+ مؤشر، ولوحة المواد شبكة فولدرات.
+   كانوا ١:١ — فالخصائص بتتكدّس في عمود نصّه فاضي جنبه. */
+.spane.insp-pane{ flex:1.45; }
+.spane.room-pane{ flex:1; }
+@media (max-width:1240px){ .spane.insp-pane{ flex:1.9; } }
+.spl{ display:flex; align-items:center; gap:6px; }
+.spl .ti{ width:14px; height:14px; }
