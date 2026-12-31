@@ -1771,7 +1771,11 @@ function bindExport() {
   }, true);
 }
 
-async function saveNow() {
+/* الحفظات ورا بعض مش فوق بعض: لو واحدة أخدت أكتر من مهلة الانتظار،
+   التانية كانت بتطلع بنفس الـ`rev` والسيرفر بيرفضها كتعارض. */
+let SAVE_Q = Promise.resolve();
+function saveNow() { return SAVE_Q = SAVE_Q.then(saveNow0); }
+async function saveNow0() {
   clearTimeout(SAVE_T);
   {
     try {
@@ -1849,8 +1853,16 @@ function patchClip(c) {
     {vw: 'patch', id: c.id, clip: JSON.parse(JSON.stringify(c))}, '*');
 }
 
+/* التراجع والتكرار واللصق بيرجّعوا كليبات من غير `_url`، فالمحرّك كان
+   بيطلب المسار الخام وياخد ٤٠٤ والمعاينة تسودّ. */
+const URLS = new Map();
 function reloadEngine() {
   if (!FRAME || !DOC) return;
+  for (const {c} of clipsAll()) {
+    if (!c.src) continue;
+    if (c._url) URLS.set(c.src, c._url);
+    else c._url = URLS.get(c.src) || fileUrl(c.src);
+  }
   READY = false;
   FRAME.contentWindow.postMessage({vw: 'load', doc: DOC}, '*');
 }

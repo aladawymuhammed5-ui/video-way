@@ -861,6 +861,8 @@ def start_job(kind, target, extra=None):
     elif kind == "transcribe":
         cmd = [sys.executable, "-I", "-X", "utf8", "transcribe.py", target,
                "--json", str(HERE / "_work" / "transcribe.json")]
+        if extra and extra.get("lang"):
+            cmd += ["--lang", extra["lang"]]
         total_hint = "تفريغ"
     elif kind == "fetch":
         cmd = [sys.executable, "-I", "-X", "utf8", "fetch.py", target,
@@ -1744,9 +1746,13 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json({"error": "مش لاقي ملف الصوت"}, 404)
                 f = HERE / "_work" / "transcribe.json"
                 f.unlink(missing_ok=True)
+                lang = data.get("lang")
+                if lang not in ("ar", "en", "auto"):
+                    lang = "ar"
                 return self.send_json(
                     {"id": start_job("transcribe",
-                                     str(E.resolve_media(src)))})
+                                     str(E.resolve_media(src)),
+                                     {"lang": lang})})
 
             if u.path == "/api/sound":
                 src = (str(data.get("src") or "")).strip()

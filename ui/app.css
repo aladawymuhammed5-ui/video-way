@@ -167,7 +167,7 @@ legend small{color:#cdc6bb; font-weight:600}
 /* --------------------------------------------------------- نافذة الرندر */
 #overlay{
   position:fixed; inset:0; background:#1f1e1dcc; display:grid;
-  place-items:center; z-index:9;
+  place-items:center; z-index:9000;
 }
 .panel{
   background:var(--cream); border:3px solid var(--ink); border-radius:12px;
@@ -714,3 +714,39 @@ textarea{
 #jobMore summary::before{ content:'▸ '; }
 #jobMore[open] summary::before{ content:'▾ '; }
 #jobMore summary:hover{ color:var(--ink) }
+
+/* ---------------------------------------------- هوية copyway.tech
+   اللوجو من ملف الموقع نفسه، والفوتر بنفس كلامه وألوانه. */
+.cwBrand{display:flex; align-items:center; flex:none;
+  padding-inline-end:12px; border-inline-end:2px solid var(--ink)}
+.cwBrand img{display:block; height:22px; width:auto}
+#cwFoot{flex:none; display:flex; align-items:center;
+  justify-content:space-between; padding:2px 18px; min-height:26px;
+  background:var(--cream); border-top:var(--bd);
+  font-size:12px; color:var(--dim)}
+#cwFoot a{color:var(--ink); font-weight:800; font-size:14px;
+  letter-spacing:-.4px; text-decoration:none}
+#cwFoot a span{color:var(--coral)}
+@media (max-width:780px){ .cwBrand img{height:17px} }
+
+/* نوافذ الأدوات والتصدير فوق الصفحة. القاعدة دي اتشالت بالغلط في
+   7fde1a4 فالنوافذ كانت بتفتح تحت المونتاج. نافذة الشغل (`#overlay`)
+   لازم تفضل فوقهم: زرار «اقفل» بتاعها كان مابيتضغطش. */
+#toolPane{position:fixed; inset:0; z-index:880; display:flex;
+  align-items:stretch; justify-content:center; background:#1f1e1db8;
+  padding:18px}
+#toolPane[hidden], #exOv[hidden]{display:none}
+#toolCard{background:var(--cream); border:var(--bd); border-radius:8px;
+  box-shadow:var(--sh); padding:12px; width:min(1180px,100%);
+  display:flex; flex-direction:column; gap:10px; min-height:0}
+#toolCard>.row{flex:none; align-items:center}
+#toolBody{flex:1; min-height:0; display:flex; overflow:auto}
+#toolBody>.view{flex:1; display:flex; min-height:0}
+#toolBody>.view[hidden]{display:none}
+#toolBody>#v-note{flex-direction:column; overflow:auto}
+#exOv{position:fixed; inset:0; z-index:8600; background:#1f1e1dcc;
+  display:grid; place-items:center}
+
+/* الكانفاس بياخد مقاس الغلاف، فالغلاف لازم يبقى قد الصورة بالظبط
+   وإلا الرسمة بتتحفظ مزحلقة. */
+#nbWrap{width:fit-content; margin-inline:auto}
