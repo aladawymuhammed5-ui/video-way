@@ -665,3 +665,15 @@ textarea{
 /* أسباب وقفة التصدير — سطر لكل مشكلة بدل فقرة واحدة */
 .whylist{ margin:10px 0 0; padding-inline-start:20px; }
 .whylist li{ margin-bottom:5px; line-height:1.7; font-size:13px; }
+
+/* ======================================= الحالة الفاضية
+   الشاشة اللي بتفتح فاضية مش «نضيفة» — هي بتسيب اللي فتحها
+   مش عارف هي بتعمل إيه. كل شاشة فيها كارت بيقول يعني إيه
+   والخطوة الجاية. */
+.vw-empty{
+  background:var(--clay); border:3px solid var(--ink); border-radius:12px;
+  box-shadow:var(--sh-lg); padding:26px 28px; text-align:center;
+  max-width:560px; margin:18px auto;
+}
+.vw-empty p{ margin:0 0 14px; font-size:14px; line-height:1.9; }
+.vw-empty .go{ margin:0 auto; }

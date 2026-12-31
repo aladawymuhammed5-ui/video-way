@@ -1375,7 +1375,23 @@ function inspect() {
   wireCurves(c);
   wireWheels(c);
   wireMask(c);
+  /* دول بيعيدوا كتابة تدريج **كل** لقطة فيديو في المونتاج،
+     وكان بيحصل من ضغطة واحدة من غير ما حد يعرف العدد — ولا
+     إن ده بيمسح التدريج اللي اتظبّط بالإيد. */
+  const lookCount = () => {
+    let n = 0;
+    for (const tr2 of DOC.tracks) {
+      if (tr2.kind !== 'video') continue;
+      for (const x of tr2.clips) if (!x.nograde) n++;
+    }
+    return n;
+  };
   const applyLookAll = (look, name) => {
+    const n = lookCount();
+    if (!n) return toast('مفيش لقطات فيديو في المونتاج.', 4000);
+    if (!confirm(`«${name}» هيتكتب على ${n} لقطة ويمسح تدريجهم ` +
+                 'الحالي. Ctrl+Z بيرجّعه. تمام؟')) return;
+    pushUndo();
     for (const tr2 of DOC.tracks) {
       if (tr2.kind !== 'video') continue;
       for (const x of tr2.clips) {
@@ -3427,6 +3443,10 @@ function stDraw() {
   $$('#stList img').forEach(el => el.onclick =
     () => stCompare(el.closest('.stcard').dataset.st));
   $$('#stList [data-stdel]').forEach(el => el.onclick = async () => {
+    // بتتشال من `_review/<اسم>/stills/` على القرص — مفيش تراجع
+    const t = (el.closest('.stcard').querySelector('b') || {}).textContent || '';
+    if (!confirm(window.VW_T ? window.VW_T('del.still', {t: t})
+                             : `تحذف اللقطة ${t}؟`)) return;
     await api('/api/still/del', {method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({name: DOC.name, id: el.dataset.stdel})});

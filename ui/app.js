@@ -1506,7 +1506,10 @@ function roomBind(body) {
     };
   });
 
+  /* ده بيمسح الملف من `_room/` على القرص فعلاً، ومفيش تراجع —
+     وكان بيحصل من ضغطة واحدة على × صغيّرة. */
   $$('.rdel', body).forEach(b => b.onclick = async () => {
+    if (!confirm(VW_T('del.file', {name: b.dataset.rfile}))) return;
     await roomPost({op: 'delete', sec: b.dataset.rsec, file: b.dataset.rfile});
     await roomLoad();
   });
@@ -1799,8 +1802,8 @@ async function flowFill() {
     FLOWS = (await api('/api/flows')).flows || [];
   } catch (e) { box.innerHTML = ''; return; }
   if (!FLOWS.length) {
-    box.innerHTML = '<p class="note">مفيش فلوهات لسه. اشتغل على ريل '
-      + 'لحد ما يعجبك، وبعدين اضغط «ثبّت فلو من مونتاج».</p>';
+    box.innerHTML = '<div class="vw-empty"><p>' +
+      esc(VW_T('empty.flows')) + '</p></div>';
     return;
   }
   box.innerHTML = FLOWS.map(f => {
@@ -2014,7 +2017,23 @@ async function spaceFill() {
   sel.innerHTML = (j.spaces || []).map(s =>
     `<option value="${s.name}">${s.name} — ${s.dur}ث · ${s.beats} مشهد</option>`
   ).join('');
-  if (!j.spaces || !j.spaces.length) { $('#spBody').hidden = true; return; }
+  if (!j.spaces || !j.spaces.length) {
+    /* كانت بتفتح **فاضية تمامًا**: منسدلة من غير بنود ولوحة
+       مخفية، فاللي دخل الشاشة ماكانش يعرف هي بتعمل إيه أصلاً. */
+    $('#spBody').hidden = true;
+    const box = $('#spEmpty');
+    if (box) {
+      box.hidden = false;
+      box.innerHTML = '<div class="vw-empty"><p>' +
+        esc(VW_T('empty.spaces')) + '</p>' +
+        '<button type="button" class="go" id="spFirst">' +
+        esc(VW_T('empty.spacesCta')) + '</button></div>';
+      const f = $('#spFirst');
+      if (f) f.onclick = () => { const n = $('#spNew'); if (n) n.click(); };
+    }
+    return;
+  }
+  { const box = $('#spEmpty'); if (box) { box.hidden = true; box.innerHTML = ''; } }
   sel.value = (j.spaces.some(s => s.name === want) ? want : j.spaces[0].name);
   await spaceOpen(sel.value);
 }
@@ -2239,6 +2258,10 @@ async function cmpFill() {
   }
   const opt = v => `<option value="${v.path.replace(/"/g, '&quot;')}">`
     + `${v.where} · ${v.name} · ${v.dur}ث</option>`;
+  if (vs.length < 2) {
+    $('#cmpMsg').textContent = VW_T('empty.compare');
+    return;
+  }
   a.innerHTML = b.innerHTML = vs.map(opt).join('');
   if (vs.length > 1) b.selectedIndex = 1;
   a.dataset.ready = '1';
