@@ -677,3 +677,18 @@ textarea{
 }
 .vw-empty p{ margin:0 0 14px; font-size:14px; line-height:1.9; }
 .vw-empty .go{ margin:0 auto; }
+
+/* ======================================= الوصول بالكيبورد
+   المستخدم اللي بيمشي بـTab لازم يشوف هو فين. الصفوف والكروت
+   اللي بتتضغط كانت بتاخد التركيز من غير أي علامة. */
+.pkrow:focus-visible, .bin-f:focus-visible, .binrow:focus-visible,
+.stcard:focus-visible, .flowcard:focus-visible, .beat:focus-visible{
+  outline:3px solid var(--coral); outline-offset:2px;
+}
+/* اللي مش بيحب الحركة: الانتقالات بتتلغي، والمحتوى زي ما هو */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration:.001ms !important; animation-iteration-count:1 !important;
+    transition-duration:.001ms !important; scroll-behavior:auto !important;
+  }
+}

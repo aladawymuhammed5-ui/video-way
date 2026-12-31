@@ -657,13 +657,13 @@
 
     <div id="spBody" hidden>
       <div class="sprow">
-        <label>الهدف</label><input id="spGoal" placeholder="الريل ده عايز يوصّل إيه">
+        <label for="spGoal">الهدف</label><input id="spGoal" placeholder="الريل ده عايز يوصّل إيه">
       </div>
       <div class="sprow">
-        <label>لمين</label><input id="spWho" placeholder="مين اللي هيتفرّج">
+        <label for="spWho">لمين</label><input id="spWho" placeholder="مين اللي هيتفرّج">
       </div>
       <div class="sprow">
-        <label>ممنوع</label><input id="spNever" placeholder="حاجات ما تتقالش خالص">
+        <label for="spNever">ممنوع</label><input id="spNever" placeholder="حاجات ما تتقالش خالص">
       </div>
       <div class="sprow">
         <label>الفلو</label><select id="spFlow"></select>
@@ -829,10 +829,10 @@
   </div>
 </div>
 
-<div id="pickOv" hidden>
+<div id="pickOv" hidden role="dialog" aria-modal="true" aria-labelledby="pickT">
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">المونتاجات</h2>
+      <h2 style="margin:0" id="pickT">المونتاجات</h2>
       <span class="grow"></span>
       <button type="button" class="mini" id="pkClose">اقفل</button>
     </div>
@@ -841,10 +841,10 @@
   </div>
 </div>
 
-<div id="stillOv" hidden>
+<div id="stillOv" hidden role="dialog" aria-modal="true" aria-labelledby="stillT">
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">اللقطات</h2>
+      <h2 style="margin:0" id="stillT">اللقطات</h2>
       <span class="grow"></span>
       <button type="button" class="go" id="stGrab">احفظ الفريم ده</button>
       <button type="button" class="mini" id="stClose">اقفل</button>
@@ -858,10 +858,10 @@
 </div>
 
 <!-- ================================================= السكوب -->
-<div id="scopeOv" hidden>
+<div id="scopeOv" hidden role="dialog" aria-modal="true" aria-labelledby="scopeT">
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">السكوب</h2>
+      <h2 style="margin:0" id="scopeT">السكوب</h2>
       <span class="tc" id="scT">00:00.00</span>
       <span class="grow"></span>
       <button type="button" class="go" id="scGo">قيس الفريم ده</button>
@@ -891,10 +891,10 @@
      أي رسالة. و`.view{display:flex}` أفقي فلازم عمود. -->
 
 <!-- ================================================= ملفات المشروع -->
-<div id="binOv" hidden>
+<div id="binOv" hidden role="dialog" aria-modal="true" aria-labelledby="binT">
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
-      <h2 style="margin:0">ملفات المشروع</h2>
+      <h2 style="margin:0" id="binT">ملفات المشروع</h2>
       <span class="grow"></span>
       <button type="button" id="binUpload" class="mini">ارفع ملفات</button>
       <button type="button" id="binClose" class="mini">اقفل</button>
@@ -908,7 +908,7 @@
 </div>
 
 <!-- ================================================= مشغّل الناتج -->
-<div id="playOv" hidden>
+<div id="playOv" hidden role="dialog" aria-modal="true" aria-labelledby="playName">
   <div class="panel">
     <div class="row" style="align-items:center; gap:10px">
       <h2 style="margin:0" id="playName">—</h2>
@@ -922,7 +922,7 @@
 </div>
 
 <!-- ================================================= الرندر -->
-<div id="overlay" hidden>
+<div id="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="jobTitle">
   <div class="panel">
     <h2 id="jobTitle">بيشتغل…</h2>
     <div id="jobBar" class="wait"><i></i></div>
@@ -945,9 +945,9 @@
 
 <!-- قبل / بعد — نسختين بنفس المؤشر، والفرق مقيس تحتيهم. -->
 
-  <div id="airPane" hidden>
+  <div id="airPane" hidden role="dialog" aria-modal="true" aria-labelledby="airT">
     <div id="airCard">
-      <div class="row"><strong>شيل الهوا</strong>
+      <div class="row"><strong id="airT">شيل الهوا</strong>
         <span class="grow"></span>
         <button type="button" id="airX">اقفل</button>
         <button type="button" id="airGo" class="go">نفّذ</button></div>
@@ -955,9 +955,9 @@
     </div>
   </div>
 
-  <div id="roomPane" hidden>
+  <div id="roomPane" hidden role="dialog" aria-modal="true" aria-labelledby="roomT">
     <div id="roomCard">
-      <div class="row"><strong>مواد الريل</strong>
+      <div class="row"><strong id="roomT">مواد الريل</strong>
         <span id="roomName" class="rnm"></span>
         <span class="grow"></span>
         <button type="button" id="roomX" class="go">اقفل</button></div>
@@ -965,7 +965,7 @@
     </div>
   </div>
 
-  <div id="toolPane" hidden>
+  <div id="toolPane" hidden role="dialog" aria-modal="true" aria-labelledby="toolT">
     <div id="toolCard">
       <div class="row"><strong id="toolT"></strong>
         <span class="grow"></span>
@@ -974,7 +974,7 @@
     </div>
   </div>
 
-  <div id="nbPane" hidden>
+  <div id="nbPane" hidden role="dialog" aria-modal="true" aria-labelledby="nbT">
     <div id="nbCard">
       <div class="row">
         <strong id="nbT"></strong>

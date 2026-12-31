@@ -925,10 +925,18 @@ async function init() {
   $('#playClose').onclick = closePlayer;
   $('#playOv').onclick = e => { if (e.target.id === 'playOv') closePlayer(); };
   $('#playReveal').onclick = () => $('#folderWin').click();
+  /* Esc بيقفل أي لوحة مفتوحة — **آخر واحدة اتفتحت** الأول.
+     قبل كده كان بيقفل المشغّل والسلة بس، فاللقطات والسكوب
+     والمونتاجات كانوا محتاجين الماوس يوصل لزرار «اقفل». */
+  const ESC_OV = ['#playOv', '#binOv', '#stillOv', '#scopeOv', '#pickOv'];
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
-    if (!$('#playOv').hidden) closePlayer();
-    else if (!$('#binOv').hidden) $('#binOv').hidden = true;
+    if (!$('#playOv').hidden) { closePlayer(); return; }
+    // الأعلى في الشاشة = اللي `z-index` بتاعه أكبر، ولو اتساووا
+    // يبقى اللي بعده في الصفحة
+    const open = ESC_OV.map(s2 => $(s2)).filter(el => el && !el.hidden);
+    if (!open.length) return;
+    open[open.length - 1].hidden = true;
   });
 
   $('#folderWin').onclick = async () => {
@@ -2442,8 +2450,17 @@ function cmpBarWire() {
     return px;
   }
 
+  /* الافتراضي بيتحسب من النافذة مش رقم ثابت: على ٨٠٠px ارتفاع،
+     تايم لاين ٢٦٠ بيسيب للمعاينة ٢٩٧ يعني صورة عرضها ١٦٧px —
+     ٩:١٦ أطول من عرضه ١.٧٨ مرة، فالارتفاع هو اللي بيحكم دايمًا.
+     المقبض موجود، بس الافتتاحية المفروض تبقى معقولة من غيره. */
+  function fit() {
+    const h = innerHeight;
+    return Math.round(Math.max(170, Math.min(280, h * 0.29)));
+  }
   const saved = parseInt(localStorage.getItem(KEY) || '', 10);
   if (saved > 0) put(saved, false);
+  else put(fit(), false);
 
   let drag = null;
   GRIP.addEventListener('pointerdown', e => {
@@ -2465,7 +2482,7 @@ function cmpBarWire() {
     document.body.classList.remove('tl-drag');
   });
   GRIP.addEventListener('dblclick', () => {
-    put(260);
+    put(fit());
     toast('رجع للتقسيم الافتراضي');
   });
   GRIP.addEventListener('keydown', e => {
