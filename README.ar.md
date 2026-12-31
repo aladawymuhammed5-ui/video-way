@@ -8,6 +8,12 @@
 
 [تحميل فيديو التجربة](https://github.com/aladawymuhammed5-ui/video-way/releases/tag/v0.1.0-preview)
 
+## تشغيل ويندوز من غير كتابة أوامر
+
+[تحميل ZIP](https://github.com/aladawymuhammed5-ui/video-way/archive/refs/heads/main.zip) · [اسأل أو شارك تجربتك](https://github.com/aladawymuhammed5-ui/video-way/discussions) · [ساهم في التطوير](CONTRIBUTING.md)
+
+فك الضغط في فولدر ثابت تقدر تكتب فيه، وافتح **Setup-VideoWay.cmd** بدبل كليك وأنت متصل بالإنترنت. هيطلب موافقتك قبل تثبيت الأدوات الناقصة من WinGet، وبعدها هينزّل مكتبات بايثون وChromium. لو طلب منك تفتح ملف التثبيت تاني بعد تنزيل الأدوات، افتحه من نفس الفولدر. بعد التثبيت افتح **VideoWay Editor** من سطح المكتب أو **Launch-VideoWay.cmd** من الفولدر. سيب الفولدر في مكانه عشان الاختصار يفضل شغال.
+
 ## أول تشغيل على ويندوز
 
 ثبّت [Git](https://git-scm.com/downloads) و[Python](https://www.python.org/downloads/) و[Node.js](https://nodejs.org/) و[FFmpeg](https://ffmpeg.org/download.html). اتأكد إن أوامر `ffmpeg` و`ffprobe` و`npx` متاحة في PowerShell. جرّبنا Python 3.14 وNode 24.

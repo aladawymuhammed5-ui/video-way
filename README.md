@@ -14,6 +14,12 @@ The animation is a reduced preview of the 11-second sample MP4. It needs no foot
 
 [Download the sample MP4](https://github.com/aladawymuhammed5-ui/video-way/releases/tag/v0.1.0-preview)
 
+## Windows quick start
+
+[Download ZIP](https://github.com/aladawymuhammed5-ui/video-way/archive/refs/heads/main.zip) · [Ask a question or share a reel](https://github.com/aladawymuhammed5-ui/video-way/discussions) · [Contribute](CONTRIBUTING.md)
+
+Extract the ZIP to a permanent writable folder. Double-click **Setup-VideoWay.cmd**. Setup checks Python, Node and FFmpeg, asks before installing missing tools via WinGet, then downloads Python dependencies and Chromium. Internet required. If prompted, run setup again after the tools install. Use **VideoWay Editor** on the desktop or **Launch-VideoWay.cmd** afterwards. Keep the folder in place. For manual setup see below.
+
 ## Windows setup
 
 Install [Git](https://git-scm.com/downloads), [Python](https://www.python.org/downloads/), [Node.js with npm](https://nodejs.org/) and [FFmpeg](https://ffmpeg.org/download.html). Check that `ffmpeg`, `ffprobe` and `npx` work in PowerShell. Tested on Windows with Python 3.14 and Node 24.
