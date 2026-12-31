@@ -74,7 +74,7 @@ function snapPoints(exceptId) {
    تانية. دافنشي بيعمل نفس الحاجة — تدوس على نود فالفيور بينط
    عليها.
 
-   المؤشر بيروح **نص** اللقطة مش بدايتها: البداية غالبًا جوه
+   المؤشر بيروح **نص** اللقطة مش بدايتها: البداية غالبا جوه
    الانتقال، فاللي بتشوفه مخلوط باللقطة اللي قبلها. */
 function seekInto(c) {
   const a = +c.t, b = a + (+c.dur || 0);
@@ -108,7 +108,10 @@ function fitStage() {
   if (!DOC || !FRAME) return;
   setTimeout(() => { if (typeof drawGrab === 'function') drawGrab(); }, 30);
   const mid = wrap.parentElement;
-  const availH = Math.max(240, mid.clientHeight - 28);
+  /* الأرضية كانت ٢٤٠: في نافذة ٨٨٦×٦٩٤ منطقة الوسط بتبقى
+     ٢٢٢، فالمعاينة بتطلع ٢٤٠ وتخرج من الكادر وتزقّ لوحة
+     الخصائص تحت الحافة. الأرضية الحقيقية هي اللي فاضل. */
+  const availH = Math.max(140, mid.clientHeight - 28);
   /* سقف من العرض كمان: لوحة الخصائص ولوحة المواد محتاجين
      مساحتهم، فالمعاينة بتاخد لحد ٣٤٪ من العرض — وفي النافذة
      الواطية ده مابيأثّرش لأن الارتفاع بيبقى هو الأقل. */
@@ -147,8 +150,8 @@ function playIcon(on) {
   if (!b) return;
   const u = b.querySelector('use');
   if (u) u.setAttribute('href', on ? '#i-pause' : '#i-play');
-  b.setAttribute('aria-label', on ? 'وقّف' : 'شغّل');
-  b.title = on ? 'وقّف' : 'شغّل — أو مسطرة';
+  b.setAttribute('aria-label', on ? 'وقف' : 'شغل');
+  b.title = on ? 'وقف' : 'شغل — أو مسطرة';
   b.classList.toggle('on', !!on);
 }
 
@@ -338,7 +341,7 @@ const KEYS = `<div class="keys">
   <b>أسهم</b> فريم فريم · <b>Shift+سهم</b> ثانية ·
   <b>Home</b> الأول<br>
   <b>S</b> قص عند المؤشر · <b>Delete</b> حذف ·
-  <b>Alt</b> وانت بتسحب يوقّف الالتصاق<br>
+  <b>Alt</b> وانت بتسحب يوقف الالتصاق<br>
   <b>Ctrl+Z</b> تراجع · <b>Ctrl+Y</b> إعادة ·
   <b>Ctrl+C/V</b> نسخ ولصق · <b>Ctrl+D</b> تكرار<br>
   <b>+</b> جنب اسم التراك بيضيف كليب جديد
@@ -371,7 +374,7 @@ function fxRows(c) {
     ${sl('contrast', f.contrast ?? 1, 0.2, 2, 0.05)}
     ${sl('blur',     f.blur     ?? 0, 0, 24, 0.5)}
     ${sl('vignette', f.vignette ?? 0, 0, 1, 0.05)}
-    <button type="button" class="mini" id="fxReset">رجّعها زي ما كانت</button>
+    <button type="button" class="mini" id="fxReset">رجعها زي ما كانت</button>
     </div>`;
 }
 
@@ -387,11 +390,11 @@ function kfHere(c) {
 function camRows(c) {
   if (!c.camk || !c.camk.length) {
     return `<div class="fxbox"><b>حركة الكاميرا</b>
-      <div class="hint">زووم أو تمشية مع الوقت — تظبط الكادر وتثبّته
+      <div class="hint">زووم أو تمشية مع الوقت — تظبط الكادر وتثبته
         في لحظات، والباقي بيتحسب لوحده.</div>
       <button type="button" class="mini" id="camStart">ابدأ حركة</button>
       ${(c.cam || []).length ? `<button type="button" class="mini"
-        id="camConv">حوّل الحركة القديمة (${c.cam.length} نقطة)</button>` : ''}
+        id="camConv">حول الحركة القديمة (${c.cam.length} نقطة)</button>` : ''}
       </div>`;
   }
   const here = kfHere(c);
@@ -406,11 +409,11 @@ function camRows(c) {
   }).join('');
   return `<div class="fxbox"><b>حركة الكاميرا — ${c.camk.length} نقطة</b>
     ${pts}
-    <button type="button" class="mini" id="camPin">📌 ثبّت الكادر عند المؤشر</button>
+    <button type="button" class="mini" id="camPin">📌 ثبت الكادر عند المؤشر</button>
     <button type="button" class="mini" id="camClear">امسح الحركة</button>
     <div class="hint">${here
-      ? 'المؤشر على نقطة — الزووم والإزاحة فوق بيعدّلوها.'
-      : '<b>المؤشر مش على نقطة.</b> اظبط الكادر واضغط «ثبّت» عشان تعمل واحدة، أو اضغط على وقت نقطة عشان تروح لها.'}</div>
+      ? 'المؤشر على نقطة — الزووم والإزاحة فوق بيعدلوها.'
+      : '<b>المؤشر مش على نقطة.</b> اظبط الكادر واضغط «ثبت» عشان تعمل واحدة، أو اضغط على وقت نقطة عشان تروح لها.'}</div>
     </div>`;
 }
 
@@ -420,14 +423,14 @@ function camBind(c, tr) {
   if (st) st.onclick = () => {
     c.camk = [{t: 0, zoom: +c.zoom || 1, panX: +c.panX || 0, panY: +c.panY || 0}];
     seek(c.t); re();
-    toast('نقطة أولى عند بداية الكليب. روح لمكان تاني، اظبط الزووم، واضغط ثبّت.', 6000);
+    toast('نقطة أولى عند بداية الكليب. روح لمكان تاني، اظبط الزووم، واضغط ثبت.', 6000);
   };
   const cv = $('#camConv');
   if (cv) cv.onclick = () => {
     const k = FRAME.contentWindow.VW.camkFromLegacy(c.id);
-    if (!k || !k.length) return toast('مالقيتش حركة أحوّلها.');
+    if (!k || !k.length) return toast('مالقيتش حركة أحولها.');
     c.camk = k; delete c.cam;
-    re(); toast(`اتحوّلت ${k.length} نقطة — دلوقتي تقدر تعدّلها.`);
+    re(); toast(`اتحولت ${k.length} نقطة — دلوقتي تقدر تعدلها.`);
   };
   const pin = $('#camPin');
   if (pin) pin.onclick = () => {
@@ -477,11 +480,11 @@ const GR = {
   'basic.exposure': 'التعريض', 'basic.contrast': 'الكونتراست',
   'basic.highlights': 'الهايلايت', 'basic.shadows': 'الظلال',
   'basic.whites': 'الأبيض', 'basic.blacks': 'الأسود',
-  'basic.sat': 'التشبّع',
+  'basic.sat': 'التشبع',
   'basic.gamma': 'جاما', 'basic.lift': 'رفع الظلال',
   'basic.blackPoint': 'نقطة السواد', 'basic.whitePoint': 'نقطة البياض',
   'out.black': 'أسود مرفوع', 'out.white': 'أبيض مقفول',
-  'detail.vibrance': 'الحيوية', 'detail.sharpen': 'الحِدّة',
+  'detail.vibrance': 'الحيوية', 'detail.sharpen': 'الحدة',
   'detail.skin': 'تنعيم البشرة'
 };
 
@@ -523,11 +526,11 @@ function mergeLook(grade, look) {
    لـfeColorMatrix فبتشتغل في المعاينة وفي الرندر بنفس الكود. */
 /* ---------------------------------------------------- قناع التدريج
    شكل واحد على اللقطة: التدريج بيشتغل جوّاه بس (أو برّه لو مقلوب).
-   كل الأرقام نِسب من الكادر، فالقناع ما بيتعلّقش بمقاس. */
+   كل الأرقام نسب من الكادر، فالقناع ما بيتعلّقش بمقاس. */
 const MK = {x: 'المكان الأفقي', y: 'المكان الرأسي',
             rx: 'العرض', ry: 'الارتفاع', angle: 'الزاوية',
             round: 'استدارة الأركان', feather: 'النعومة',
-            expand: 'كبّر/صغّر', opacity: 'الشفافية'};
+            expand: 'كبر/صغر', opacity: 'الشفافية'};
 
 function maskGuide(c) {
   if (!FRAME || !FRAME.contentWindow) return;
@@ -541,8 +544,8 @@ function maskRows(c) {
     return `<div class="fxbox"><b>قناع التدريج</b>
       <div class="row"><button type="button" class="go" id="mkAdd">
         ⬭ حط قناع على التدريج</button></div>
-      <div class="hint">التدريج هيشتغل جوه الشكل بس — تغمّق الخلفية
-        من غير ما تغمّق الوش، أو تدفّي ركن لوحده.</div>
+      <div class="hint">التدريج هيشتغل جوه الشكل بس — تغمق الخلفية
+        من غير ما تغمق الوش، أو تدفي ركن لوحده.</div>
       </div>`;
   }
   const sl = (k, lo, hi, st) =>
@@ -567,11 +570,11 @@ function maskRows(c) {
     ${sl('opacity', 0, 1, 0.02)}
     <div class="row" style="gap:6px">
       <label style="flex:0 0 auto"><input type="checkbox" id="mkInv"
-        ${m.inverted ? 'checked' : ''}> برّه بدل جوّه</label>
+        ${m.inverted ? 'checked' : ''}> بره بدل جوه</label>
       <button type="button" class="mini" id="mkDel">شيل القناع</button>
     </div>
-    <div class="hint">الخط المتقطّع في المعاينة هو حدود القناع —
-      مش بيظهر في الرندر. «برّه بدل جوّه» بتقلبه، فتقدر تغمّق
+    <div class="hint">الخط المتقطع في المعاينة هو حدود القناع —
+      مش بيظهر في الرندر. «بره بدل جوه» بتقلبه، فتقدر تغمق
       الخلفية وتسيب الوش.</div>
     </div>`;
 }
@@ -666,10 +669,10 @@ function curveRows() {
       </svg>
     </div>
     <div class="row" style="gap:6px">
-      <button type="button" class="mini" id="cvReset">صفّر القناة</button>
+      <button type="button" class="mini" id="cvReset">صفر القناة</button>
       <button type="button" class="mini" id="cvFilm">منحنى فيلم</button>
     </div>
-    <div class="hint">دوس على المنحنى عشان تزوّد نقطة، واسحبها.
+    <div class="hint">دوس على المنحنى عشان تزود نقطة، واسحبها.
       دوسة مزدوجة على نقطة بتشيلها. الشمال ظلال واليمين هايلايت.</div>
     </div>`;
 }
@@ -803,7 +806,7 @@ function wheelRows(c) {
         <span>${lab}</span></div>`;
     }).join('')}</div>
     <div class="hint">اسحب النقطة. الزاوية هي اللون والمسافة هي
-      القوّة — دبل كليك بيصفّر العجلة.</div>
+      القوة — دبل كليك بيصفر العجلة.</div>
     </div>`;
 }
 
@@ -908,7 +911,7 @@ function wireLayers(c) {
   if (a) a.onclick = () => {
     const g = c.grade || (c.grade = {});
     const more = g.more || (g.more = []);
-    if (more.length >= 6) return toast('ستّ طبقات فوق الأساسية كفاية.');
+    if (more.length >= 6) return toast('ست طبقات فوق الأساسية كفاية.');
     more.push({});
     GL = more.length;
     inspect(); queueSave();
@@ -967,8 +970,8 @@ function grSl(gr, path, label, lo, hi, st) {
    <input type="range" data-gr="${path}" min="${lo}" max="${hi}" step="${st}"
           value="${v}"><span class="fxv">${(+v).toFixed(2)}</span>
    <button type="button" class="grz" data-grz="${path}"
-     ${off ? '' : 'hidden'} title="رجّع «${label}» للمحايد (${d})"
-     aria-label="رجّع ${label} للمحايد">↺</button></div>`;
+     ${off ? '' : 'hidden'} title="رجع «${label}» للمحايد (${d})"
+     aria-label="رجع ${label} للمحايد">↺</button></div>`;
 }
 
 /* ـــــــــــــــــــــــــــــــــــــــــــــــــــــ التفاصيل
@@ -979,14 +982,14 @@ function detailRows(gr) {
   const d = gr.detail;
   return `<div class="fxbox"><b>التفاصيل</b>
     ${grSl(gr, 'detail.vibrance', 'الحيوية', -1, 1, 0.02)}
-    ${grSl(gr, 'detail.sharpen', 'الحِدّة', 0, 1, 0.02)}
+    ${grSl(gr, 'detail.sharpen', 'الحدة', 0, 1, 0.02)}
     ${grSl(gr, 'detail.skin', 'تنعيم البشرة', 0, 1, 0.02)}
     <div class="row" style="gap:6px">
       <button type="button" class="mini${d.skinShow ? ' on' : ''}"
-              id="skinShow">${d.skinShow ? '◉ القناع ظاهر' : '◯ ورّي قناع البشرة'}</button>
+              id="skinShow">${d.skinShow ? '◉ القناع ظاهر' : '◯ وري قناع البشرة'}</button>
     </div>
     <div class="hint">التنعيم بيشتغل جوه قناع لون البشرة بس —
-      العين والشعر بيفضلوا حادّين. شوف القناع الأول قبل ما ترفعه.</div>
+      العين والشعر بيفضلوا حادين. شوف القناع الأول قبل ما ترفعه.</div>
   </div>`;
 }
 
@@ -1002,11 +1005,11 @@ function hslRows(gr) {
     gr.hsl[k + 'S'] || gr.hsl[k + 'L'] || gr.hsl[k + 'H']).length;
   return `<div class="fxbox"><b>HSL — لون لون</b>
     <div class="hswrap">${sw}</div>
-    ${grSl(gr, 'hsl.' + HB + 'S', 'تشبّع ' + nm, -1, 1, 0.02)}
+    ${grSl(gr, 'hsl.' + HB + 'S', 'تشبع ' + nm, -1, 1, 0.02)}
     ${grSl(gr, 'hsl.' + HB + 'L', 'سطوع ' + nm, -1, 1, 0.02)}
     ${grSl(gr, 'hsl.' + HB + 'H', 'ميل ' + nm, -1, 1, 0.02)}
-    <div class="hint">${live ? live + ' نطاق متظبّط' :
-      'مفيش نطاق متظبّط'} — تهدّي أصفر لافتة من غير ما تلمس وش حد.</div>
+    <div class="hint">${live ? live + ' نطاق متظبط' :
+      'مفيش نطاق متظبط'} — تهدي أصفر لافتة من غير ما تلمس وش حد.</div>
   </div>`;
 }
 
@@ -1026,7 +1029,7 @@ function gradeRows(c) {
     ${sl('basic.blacks',       -1,   1, 0.02)}
     ${sl('basic.sat',           0, 1.8, 0.02)}
     <details><summary class="hint" style="cursor:pointer">المقيس
-      — اللي «وحّد اللقطات» بيكتبه</summary>
+      — اللي «وحد اللقطات» بيكتبه</summary>
       ${sl('basic.gamma',       0.6, 1.6, 0.01)}
       ${sl('basic.lift',       -0.1, 0.2, 0.005)}
       ${sl('basic.blackPoint',    0, 0.4, 0.005)}
@@ -1042,21 +1045,21 @@ function gradeRows(c) {
     ${sl('out.black', 0, 0.18, 0.005)}
     ${sl('out.white', 0.72, 1, 0.005)}
     <div class="hint">دي آخر خطوة في التدريج — بتضغط المدى
-      وبتدّي إحساس الفيلم. اللوكات بتكتب هنا.</div>
+      وبتدي إحساس الفيلم. اللوكات بتكتب هنا.</div>
     <div class="row" style="margin-top:8px; gap:6px">
-      <button type="button" class="mini" id="grReset">صفّر الكل${
+      <button type="button" class="mini" id="grReset">صفر الكل${
         grCount(gr) ? ' (' + grCount(gr) + ')' : ''}</button>
       <button type="button" class="mini" id="grFilm">🎞 لوك فيلم</button>
       <button type="button" class="mini" id="grNoir">🌑 داكن سينمائي</button>
-      <button type="button" class="go" id="grMatch">🎨 وحّد اللقطات</button>
+      <button type="button" class="go" id="grMatch">🎨 وحد اللقطات</button>
     </div>
-    <div class="hint">«وحّد اللقطات» بيقيس كل لقطة ويقرّبها من المتوسط —
+    <div class="hint">«وحد اللقطات» بيقيس كل لقطة ويقربها من المتوسط —
       اللي من قاعة باردة واللي من صالة دافية يبقوا على نغمة واحدة.</div>
     </div>`;
 }
 
 const FX = {bw: 'أبيض وأسود', sepia: 'سيبيا', hue: 'ميل اللون',
-            sat: 'التشبّع', bright: 'السطوع', contrast: 'التباين',
+            sat: 'التشبع', bright: 'السطوع', contrast: 'التباين',
             blur: 'البلور', vignette: 'تغميق الحواف'};
 const FX_DEF = {bw: 0, sepia: 0, hue: 0, sat: 1, bright: 1, contrast: 1,
                 blur: 0, vignette: 0};
@@ -1083,7 +1086,7 @@ function inspect() {
   const box = $('#insp');
   const hit = SELC && findClip(SELC);
   if (!hit) {
-    box.innerHTML = '<div class="empty">اضغط على كليب في التايم لاين عشان تعدّله.</div>' + KEYS;
+    box.innerHTML = '<div class="empty">اضغط على كليب في التايم لاين عشان تعدله.</div>' + KEYS;
     maskGuide(null);
     return;
   }
@@ -1110,17 +1113,17 @@ function inspect() {
     h += bgSection(c);
     h += row('الحركة', `<select data-k="anim">${
       [['up','من تحت'],['down','من فوق'],['side','من الجنب'],
-       ['pop','نطّة'],['none','من غير']].map(([v,n]) =>
+       ['pop','نطة'],['none','من غير']].map(([v,n]) =>
         `<option value="${v}"${(c.anim||'up')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الميل', num('rot', c.rot ?? 0, '1'));
-    /* التلات خطوط محمّلين محليًا في `assets/fonts.css` — المحرّك
+    /* التلات خطوط محمّلين محليا في `assets/fonts.css` — المحرّك
        بيحمّلها هي كمان، فاللي في المعاينة هو اللي هيترندر. */
     h += row('الخط', `<select data-k="font">${
       [['','بلكس (الافتراضي)'],['Cairo','كايرو'],
        ['JetBrains Mono','جيت براينز مونو']].map(([v,n]) =>
         `<option value="${v}"${(c.font||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('التخانة', `<select data-k="weight">${
-      [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدًا']].map(([v,n]) =>
+      [['','عادي'],['600','نص تخين'],['700','تخين'],['800','تخين جدا']].map(([v,n]) =>
         `<option value="${v}"${String(c.weight||'')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('اللون', `<select data-k="color">${
       [['','بتاع القالب'],['#FAF7EF','كريمي'],['#1F1E1D','حبر'],
@@ -1145,9 +1148,9 @@ function inspect() {
        ['pip','كارت طاير']].map(([v,n]) =>
         `<option value="${v}"${(c.fit||'cover')===v?' selected':''}>${n}</option>`).join('')}</select>`);
     h += row('الانتقال', `<select data-k="trans">${
-      [['fade','تلاشي'],['whip','سحب'],['pop','نطّة'],['slide','زحلقة'],
+      [['fade','تلاشي'],['whip','سحب'],['pop','نطة'],['slide','زحلقة'],
        ['zoom','زووم'],['blur','بلور'],['punch','اختراق'],
-       ['push','زقّة'],['stack','تكديس'],['chop','قصّة'],
+       ['push','زقة'],['stack','تكديس'],['chop','قصة'],
        ['flow','انسياب'],['match','مطابقة'],['colour','مسحة لون'],
        ['wipe-r','كشف من اليمين'],['wipe-l','كشف من الشمال'],
        ['wipe-u','كشف من تحت'],['wipe-d','كشف من فوق'],
@@ -1180,20 +1183,20 @@ function inspect() {
       `<button class="ghost" data-a="flipH">${c.flipH ? '◧ متقلوب' : '◧ أفقي'}</button>` +
       `<button class="ghost" data-a="flipV">${c.flipV ? '⬓ متقلوب' : '⬓ رأسي'}</button></span>`);
     if (cr.l || cr.r || cr.t || cr.b || c.rot || c.flipH || c.flipV)
-      h += row('', `<button class="ghost" data-a="frameReset">صفّر القص والزاوية</button>`);
+      h += row('', `<button class="ghost" data-a="frameReset">صفر القص والزاوية</button>`);
     h += `<div class="hint">الزووم ١ = ملى الكادر. الإزاحة بالنسبة لعرض
-      الكادر، يعني ٠.١ = عُشر الكادر.${(c.cam || []).length && !(c.camk || []).length
+      الكادر، يعني ٠.١ = عشر الكادر.${(c.cam || []).length && !(c.camk || []).length
         ? ` الكليب ده عليه حركة كاميرا قديمة (${c.cam.length} نقطة) —
-            وهي بتغلب الزووم والإزاحة لحد ما تحوّلها.` : ''}</div>`;
+            وهي بتغلب الزووم والإزاحة لحد ما تحولها.` : ''}</div>`;
     h += `<div class="fxbox"><b>عزل الشخص</b>
-      <div class="hint">بيطلّع نسخة من اللقطة فيها الشخص بس والخلفية
+      <div class="hint">بيطلع نسخة من اللقطة فيها الشخص بس والخلفية
         شفافة، وبيحطها على تراك فوق — <b>اللقطة الأصلية بتفضل زي ما هي</b>.
         بياخد حوالي تلت طول اللقطة.</div>
       <div class="row" style="margin-top:8px; gap:6px; flex-wrap:wrap">
         <button type="button" class="mini" id="cutOne">✂ اعزل الشخص</button>
         <button type="button" class="mini" id="pickOn">🔲 حدد العنصر</button>
         <button type="button" class="go" id="cutObj">✂ اعزل العنصر</button>
-        <button type="button" class="mini" id="bgBlur">🌫 موّه الخلفية</button>
+        <button type="button" class="mini" id="bgBlur">🌫 موه الخلفية</button>
       </div>
       <div class="row" style="margin-top:6px">
         <button type="button" class="go" id="splitBg"
@@ -1201,10 +1204,10 @@ function inspect() {
       </div>
       <div class="hint">«افصل» بينسخ اللقطة: النسخة الفوقانية بتتعزل
         فيبقى فيها الشخص بس، والتحتانية تفضل خلفية. بعدها كل واحدة
-        ليها سلايدرات تدريج لوحدها — تغمّق الخلفية من غير ما تغمّق
+        ليها سلايدرات تدريج لوحدها — تغمق الخلفية من غير ما تغمق
         الراجل.</div>
       <div class="hint" id="boxNote">${BOX
-        ? `العنصر محدّد: ${BOX.split(',').map(x => (+x).toFixed(2)).join(' · ')}`
+        ? `العنصر محدد: ${BOX.split(',').map(x => (+x).toFixed(2)).join(' · ')}`
         : 'من غير تحديد بياخد العنصر الأبرز في الكادر.'}</div>
       </div>`;
     h += camRows(c);
@@ -1222,7 +1225,7 @@ function inspect() {
     h += row('الشفافية', num('alpha', c.alpha ?? 1, '0.05'));
     h += row('النسبة', num('ar', c.ar ?? 0, '0.05'));
     h += row('الانتقال', `<select data-k="trans">${
-      [['pop','نطّة'],['fade','تلاشي'],['whip','سحب'],['slide','زحلقة'],
+      [['pop','نطة'],['fade','تلاشي'],['whip','سحب'],['slide','زحلقة'],
        ['wipe-r','كشف من اليمين'],['wipe-l','كشف من الشمال'],
        ['wipe-u','كشف من تحت'],['wipe-d','كشف من فوق'],
        ['wipe-dg','كشف قطري'],['wipe-c','كشف دايري'],
@@ -1251,22 +1254,22 @@ function inspect() {
       <div class="row"><label>الاستدارة</label>${pn('radius', 52, '2')}</div>
       <div class="hint">كسور من الكادر، و<code>x</code>/<code>y</code>
         مركز الكارت. قاعه لازم يفضل فوق ${1920 - 420} وإلا واجهة
-        إنستجرام بتغطّيه — <code>--check</code> بينبّه.
+        إنستجرام بتغطيه — <code>--check</code> بينبه.
         الزووم والحركة بيشتغلوا <b>جوه</b> الكارت.</div>
     </div>`;
   }
   if (tr.kind === 'video' && c.src)
     h += `<div class="row" style="margin-top:10px">
-      <button type="button" class="mini" id="trackC">🎯 خلّي الكاميرا تتبعه</button>
+      <button type="button" class="mini" id="trackC">🎯 خلي الكاميرا تتبعه</button>
       <select id="trackM" style="margin-inline-start:8px">
         <option value="follow">لحاق مريح</option>
         <option value="lock">قفل صلب</option></select>
       </div><div class="hint">بيلاقي الشخص في كل فريم وبيكتب حركة
-      كاميرا تفضل عليه — الخلفية هي اللي بتعدّي. بياخد حوالي ٥ ثواني
-      لكل ثانية لقطة. لو في الكادر أكتر من شخص، حطّ المؤشر على اللي
+      كاميرا تفضل عليه — الخلفية هي اللي بتعدي. بياخد حوالي ٥ ثواني
+      لكل ثانية لقطة. لو في الكادر أكتر من شخص، حط المؤشر على اللي
       عايزه الأول: بيتبع اللي أقرب لنص الكادر.</div>`;
   h += `<div class="row" style="margin-top:14px">
-    <button type="button" class="mini" id="splitC">قُص عند المؤشر</button>
+    <button type="button" class="mini" id="splitC">قص عند المؤشر</button>
     <button type="button" class="danger" id="delC">احذف</button></div>`;
   box.innerHTML = h + KEYS;
 
@@ -1282,7 +1285,7 @@ function inspect() {
   if (tb) tb.onclick = async () => {
     tb.disabled = true;
     const was = tb.textContent;
-    tb.textContent = 'بيحلّل…';
+    tb.textContent = 'بيحلل…';
     try {
       const r = await fetch('/api/track', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -1313,16 +1316,17 @@ function inspect() {
     else if (el.tagName === 'SELECT' && el.value === '') delete c[k];
     else c[k] = v;
     if (k === 't' || k === 'dur') draw();
+    if (k === 'text' || k === 'emoji' || k === 'src') relabel(c, tr);
     // فيه حركة كاميرا؟ يبقى الأرقام دي بتخص النقطة اللي المؤشر عليها
     if (['zoom', 'panX', 'panY'].includes(k)) {
       if (c.camk && c.camk.length) {
         const p = kfHere(c);
         if (p) p[k] = c[k];
-        else toast('المؤشر مش على نقطة — اضغط «ثبّت الكادر» عشان تعمل واحدة.', 4000);
+        else toast('المؤشر مش على نقطة — اضغط «ثبت الكادر» عشان تعمل واحدة.', 4000);
       } else if (c.cam) {
         // الحركة القديمة بتتقرا بس — الرقم ده مش هيبان
         toast('اللقطة دي فيها حركة كاميرا قديمة، فالرقم ده مش هيبان. ' +
-              'اضغط «حوّل الحركة القديمة» الأول.', 6000);
+              'اضغط «حول الحركة القديمة» الأول.', 6000);
       }
     }
     // `trans` جوّه: المحرّك بيحسب مين اللقطة اللي الكشف هيعدّي
@@ -1346,6 +1350,15 @@ function inspect() {
     const [sec, k] = el.dataset.gr.split('.');
     gr[sec][k] = parseFloat(el.value);
     el.nextElementSibling.textContent = (+el.value).toFixed(2);
+    /* زرار ↺ كان بيتحسب وقت بناء اللوحة بس، فبعد ما تسحب
+       المؤشر كان بيفضل مخفي لحد ما تختار اللقطة من جديد. */
+    const row = el.closest('.grow-row');
+    if (row) {
+      const off = Math.abs(gr[sec][k] - grDef(el.dataset.gr)) > 1e-6;
+      row.classList.toggle('gset', off);
+      const z = row.querySelector('.grz');
+      if (z) z.hidden = !off;
+    }
     gPut(c, gr);
     patchClip(c); queueSave();
   }));
@@ -1357,7 +1370,11 @@ function inspect() {
     pushUndo();
     gr[sec][k] = grDef(b.dataset.grz);
     gPut(c, gr);
-    inspect(); patchClip(c); queueSave();
+    // إعادة البناء بتقفل القسم المطوي اللي الزرار ده جواه
+    const open = $$('#insp details').map(d => d.open);
+    inspect();
+    $$('#insp details').forEach((d, i) => { if (open[i]) d.open = true; });
+    patchClip(c); queueSave();
   });
   /* النطاق بيغيّر **شكل** اللوحة (أسماء السلايدرات ومساراتها)،
      فلازم `inspect()` — السلايدر مابيتحدّثش لوحده. */
@@ -1390,7 +1407,7 @@ function inspect() {
     const n = lookCount();
     if (!n) return toast('مفيش لقطات فيديو في المونتاج.', 4000);
     if (!confirm(`«${name}» هيتكتب على ${n} لقطة ويمسح تدريجهم ` +
-                 'الحالي. Ctrl+Z بيرجّعه. تمام؟')) return;
+                 'الحالي. Ctrl+Z بيرجعه. تمام؟')) return;
     pushUndo();
     for (const tr2 of DOC.tracks) {
       if (tr2.kind !== 'video') continue;
@@ -1415,7 +1432,7 @@ function inspect() {
     /* مفيش تراجع على التدريج غير `Ctrl+Z`، واللي ظبّط عشر حقول
        ودوس غلط كان بيخسرهم من غير سؤال. */
     const n = grCount(gRead(c));
-    if (n > 2 && !confirm(`هيرجّع ${n} حاجة للمحايد في اللقطة دي. تمام؟`))
+    if (n > 2 && !confirm(`هيرجع ${n} حاجة للمحايد في اللقطة دي. تمام؟`))
       return;
     pushUndo();
     if (GL) gPut(c, VW_GRADE.read(null));
@@ -1433,7 +1450,7 @@ function inspect() {
       const j = await api('/api/match', {method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({name: DOC.name})});
-      if (window.watchJob) window.watchJob(j.id, 'match', 'بيوحّد اللقطات…');
+      if (window.watchJob) window.watchJob(j.id, 'match', 'بيوحد اللقطات…');
     } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
   };
 
@@ -1649,7 +1666,7 @@ function queueSave() {
 
 /* ======================================= لوحة التصدير
    «رندر المونتاج» كان بيبدأ على طول من غير ما يسأل: الاسم
-   `edits/<اسم المستند>.mp4` دايمًا، والمعدّل بتاع المستند، ومفيش
+   `edits/<اسم المستند>.mp4` دايما، والمعدّل بتاع المستند، ومفيش
    أي فكرة هياخد قد إيه — فاللي عايز نسخة سريعة يتفرّج بيها كان
    لازم يستنى التصدير الكامل.
 
@@ -1660,12 +1677,12 @@ const EXRATE = 0.21;
 function exEst(fps) {
   if (!DOC) return '';
   const secs = +DOC.duration || 0;
-  // فتح كروم وتجهيز البروكسي ثابت تقريبًا مهما كان الطول،
+  // فتح كروم وتجهيز البروكسي ثابت تقريبا مهما كان الطول،
   // فمن غيره تقدير ريل ٣ ثواني بيطلع غلط بأضعاف
   const est = 18 + secs * fps * EXRATE;
   const t = est < 90 ? `${Math.round(est / 5) * 5} ثانية`
           : `${Math.round(est / 60)} دقيقة`;
-  return `المتوقّع حوالي ${t} لـ${secs.toFixed(0)} ثانية فيديو ` +
+  return `هياخد لحد ${t} تقريبا، لـ${secs.toFixed(0)} ثانية فيديو ` +
     `بـ${fps} فريم/ث.`;
 }
 
@@ -1681,10 +1698,21 @@ function exDraw() {
 
 function exOpen() {
   if (!DOC) return toast('افتح مشروع الأول.');
+  /* الفحص قبل اللوحة مش بعدها: المشروع الفاضي كان بيفتح لوحة
+     بتقول «المتوقّع ٢٠ ثانية»، والشغل بيبدأ فعلا وبعدين يقع —
+     يعني وعد بحاجة مستحيلة وتقدير لفيديو مالوش وجود. */
+  const su = docSum();
+  if (su && (su.clips === 0 || su.dur <= 0)) {
+    toast('المشروع لسه فاضي — مفيش حاجة تتصدر. ضيف لقطة أو صورة ' +
+          'على تراك اللقطات الأول (زرار «+ ضيف ملف»).', 7000);
+    const add = $('#addMedia');
+    if (add) { add.classList.add('pulse'); setTimeout(() => add.classList.remove('pulse'), 2400); }
+    return;
+  }
   const ov = $('#exOv');
   if (!ov) return exStart({});          // الصفحة قديمة — نفس اللي كان
   $('#exWhat').textContent =
-    `بيصدّر «${DOC.name}» — ${(+DOC.duration || 0).toFixed(1)}ث · ${DOC.w}×${DOC.h}.`;
+    `بيصدر «${DOC.name}» — ${(+DOC.duration || 0).toFixed(1)}ث · ${DOC.w}×${DOC.h}.`;
   $('#exName').value = DOC.name + '.mp4';
   $('#exWhere').textContent = 'بيتحفظ في edits/ جنب المشروع.';
   // الافتراضي هو معدّل المستند لو موجود في الليستة
@@ -1709,7 +1737,7 @@ async function exStart(opts) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify(body)});
     exClose();
-    if (window.watchJob) window.watchJob(j.id, 'edit', 'بيصدّر الفيديو…');
+    if (window.watchJob) window.watchJob(j.id, 'edit', 'بيصدر الفيديو…');
     else toast('التصدير بدأ.');
   } catch (e) {
     toast('التصدير مابدأش: ' + e.message, 6000);
@@ -1756,6 +1784,7 @@ async function saveNow() {
       REV = DOC.rev = r.rev;
       DOC.duration = r.duration;
       $('#edState').textContent = 'اتحفظ ✓';
+      sumNow();                      // «٠ث · ٠ كليب» في القايمة
       // الحفظ تلقائي، فما ينفعش ننبّه كل مرة — بننبّه لما
       // التنبيه نفسه يتغيّر بس.
       const notes = (r.notes || []).join('\n');
@@ -1778,13 +1807,13 @@ async function saveNow() {
 
    كان بيعمل `openDoc` على طول: يعني **شغلك يتمسح** وانت ماقلتش
    حاجة، والاختيار والمؤشر يرجعوا صفر. ولو السبب سكربت عدّل الملف
-   (نقل مسارات مثلاً) الحلقة بتتكرّر وانت مش فاهم. شغلك لسه في
+   (نقل مسارات مثلا) الحلقة بتتكرّر وانت مش فاهم. شغلك لسه في
    الذاكرة — القرار قرارك. */
 function conflictBar(diskRev) {
   if ($('#cflx')) return;                     // واحدة بس
   const b = document.createElement('div');
   b.id = 'cflx';
-  b.innerHTML = `<span>الملف اتغيّر من برّه النافذة دي
+  b.innerHTML = `<span>الملف اتغير من بره النافذة دي
       (سكربت أو نافذة تانية). <b>شغلك لسه هنا.</b></span>
     <button type="button" class="go" id="cflKeep">اكتب شغلي فوقه</button>
     <button type="button" class="mini" id="cflDrop">افتح اللي على الديسك</button>`;
@@ -1800,6 +1829,20 @@ function conflictBar(diskRev) {
 
 /* تغيير رقم أو اختيار على كليب واحد — بنبعته للمحرّك على طول
    بدل ما نعيد تحميل الميديا كلها، عشان السلايدر يتحرّك مع إيدك */
+/* اسم الكليب اللي بيتكتب على التايم لاين. الكلام بيتحط وقت
+   الرسم بس، فتغيير نص كابشن مكانش بيبان في المسار غير بعد
+   إعادة رسم كاملة — المستخدم بيكتب «اختبار فيديو واي ٢٠٢٧»
+   والمقطع فاضل مكتوب عليه «نص جديد». `draw()` كاملة هنا بتضيّع
+   التركيز من الخانة اللي بيكتب فيها، فبنكتب العقدة لوحدها. */
+function relabel(c, tr) {
+  const el = document.querySelector(`.clip[data-clip="${c.id}"] .lab`);
+  if (!el) return;
+  const lab = tr.kind === 'text' ? (c.text || '').split('\n')[0]
+    : tr.kind === 'sticker' ? (c.emoji || (c.src || '').split(/[\\/]/).pop() || c.id)
+    : (c.src || c.id).split(/[\\/]/).pop();
+  el.textContent = lab;
+}
+
 function patchClip(c) {
   if (!FRAME || !READY) return;
   FRAME.contentWindow.postMessage(
@@ -1830,6 +1873,7 @@ function bindLane() {
     const hit = findClip(clipEl.dataset.clip);
     if (!hit) return;
     SELC = hit.c.id; draw(); inspect(); seekInto(hit.c);
+    if (window.vwShowInsp) window.vwShowInsp();
     const mode = e.target.classList.contains('h')
       ? (e.target.classList.contains('start') ? 'trimL' : 'trimR') : 'move';
     drag = {mode, hit, x0: e.clientX, t0: hit.c.t, d0: hit.c.dur,
@@ -1975,7 +2019,7 @@ async function dropFile(file, trackId, at) {
 async function openBin() {
   $('#binOv').hidden = false;
   const box = $('#binList');
-  box.innerHTML = '<div class="empty">بيحمّل…</div>';
+  box.innerHTML = '<div class="empty">بيحمل…</div>';
   let list;
   try { list = await api('/api/bin'); }
   catch (e) { box.innerHTML = '<div class="empty">ما عرفتش أقرا الملفات.</div>'; return; }
@@ -2109,14 +2153,14 @@ async function beat() {
 async function blurBehind(c, tr) {
   if (!c.src) return toast('اللقطة دي مالهاش ملف.', 5000);
   const secs = Math.round(c.dur);
-  if (!confirm(`هعزل الشخص من ${secs} ثانية وأموّه الخلفية وراه.\n` +
+  if (!confirm(`هعزل الشخص من ${secs} ثانية وأموه الخلفية وراه.\n` +
                `بياخد حوالي ${Math.max(10, secs * 8)} ثانية.`)) return;
   try {
     const j = await api('/api/cutout', {method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({src: c.src, start: +c.in || 0, dur: c.dur})});
     CUT_FOR = {t: c.t, dur: c.dur, after: tr.id, blur: c.id};
-    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيعزل ويموّه…');
+    if (window.watchJob) window.watchJob(j.id, 'cutout', 'بيعزل ويموه…');
   } catch (e) { toast('ما بدأش: ' + e.message, 6000); }
 }
 
@@ -2200,6 +2244,17 @@ function drawGrab() {
   box.style.width  = (b.w * k) + 'px';
   box.style.height = (b.h * k) + 'px';
   box.style.transform = b.rot ? `rotate(${b.rot}deg)` : '';
+
+  /* المقابض ١٢px ثابتة ونصّها جوّه الصندوق. على معاينة صغيرة
+     (١٣٥px عرض في نافذة ٨٨٦) الصندوق نفسه بيبقى ٤٠px، فالمقابض
+     بتغطّي الكلام اللي المفروض تشوفه وانت بتظبّطه. بتصغّر مع
+     الصندوق، وبتخرج برّه خالص لما يبقى ضيّق. */
+  const w = b.w * k, h = b.h * k;
+  const hs = Math.max(7, Math.min(12, Math.round(Math.min(w, h) / 5)));
+  const tiny = Math.min(w, h) < 46;
+  box.style.setProperty('--hs', hs + 'px');
+  box.style.setProperty('--ho', (tiny ? hs + 2 : hs / 2) + 'px');
+  box.classList.toggle('tiny', tiny);
 }
 
 function clipById(id) {
@@ -2337,7 +2392,7 @@ function startEdit(id) {
   $('#grabBox').hidden = true;     // المقابض بتزحم الخانة
   ta.focus();
   ta.select();
-  toast('اكتب على طول · Esc تخلص · Ctrl+Z يرجّع', 4000);
+  toast('اكتب على طول · Esc تخلص · Ctrl+Z يرجع', 4000);
   return true;
 }
 
@@ -2371,6 +2426,7 @@ function bindEdit() {
     if (!EDIT.pushed) { EDIT.pushed = true; pushUndo(); }
     EDIT.c.text = ta.value;
     patchClip(EDIT.c);
+    relabel(EDIT.c, EDIT.tr);
     // الصندوق بيكبر ويصغر مع الكلام
     const b = readBoxes().find(x => x.id === EDIT.c.id);
     if (b) placeEdit(b);
@@ -2390,7 +2446,7 @@ function bindEdit() {
    ويتجاهل zoom/panX/panY. فالسحب لازم يكتب في نقطة الحركة.
    وبدل ما نوقف المستخدم برسالة، بنجهّز له:
 
-     حركة قديمة (cam)      ← بنحوّلها (التحويل مظبوط رياضيًا
+     حركة قديمة (cam)      ← بنحوّلها (التحويل مظبوط رياضيا
                              فالشكل ما بيتغيّرش ولا بكسل)
      مفيش نقطة عند المؤشر  ← بنعمل واحدة بنفس الكادر الظاهر
                              بالظبط، فمفيش نطّة
@@ -2407,11 +2463,11 @@ function armCam(c) {
     if (k && k.length) {
       c.camk = k;
       delete c.cam;
-      notes.push(`حوّلت حركة الكاميرا القديمة (${k.length} نقطة)`);
+      notes.push(`حولت حركة الكاميرا القديمة (${k.length} نقطة)`);
     }
   }
 
-  if (!(c.camk && c.camk.length)) return null;   // مفيش حركة أصلاً
+  if (!(c.camk && c.camk.length)) return null;   // مفيش حركة أصلا
 
   let kf = kfHere(c);
   if (!kf) {
@@ -2624,7 +2680,7 @@ window.vwReopen = async function () {
   const n = DOC.name;
   DOC = null;
   await openDoc(n);
-  toast('اللقطات اتوحّدت — بص على الفرق في المعاينة.', 7000);
+  toast('اللقطات اتوحدت — بص على الفرق في المعاينة.', 7000);
 };
 
 /* الواجهة بتنادي عليها لما شغل العزل يخلص */
@@ -2632,7 +2688,7 @@ window.vwCutoutDone = async function () {
   if (!DOC || !CUT_FOR) return;
   let r;
   try { r = await api('/api/cutout-result'); }
-  catch (e) { return toast('العزل ما طلّعش ملف: ' + e.message, 6000); }
+  catch (e) { return toast('العزل ما طلعش ملف: ' + e.message, 6000); }
 
   const n = DOC.tracks.filter(t => t.kind === 'video').length + 1;
   const tr = {id: 'V' + n, kind: 'video', name: 'معزول ' + n, clips: []};
@@ -2679,9 +2735,9 @@ window.vwCutoutDone = async function () {
   CUT_FOR = null;
   draw(); inspect(); reloadEngine(); queueSave();
   toast(wasSplit
-    ? 'اتفصل. الخلفية اتغمّقت والشخص زي ما هو. اضغط على أي واحد ' +
-      'فيهم وظبّط التدريج بتاعه لوحده.'
-    : 'العزل خلص ونزل فوق اللقطة الأصلية. غيّر اللقطة اللي تحته ' +
+    ? 'اتفصل. الخلفية اتغمقت والشخص زي ما هو. اضغط على أي واحد ' +
+      'فيهم وظبط التدريج بتاعه لوحده.'
+    : 'العزل خلص ونزل فوق اللقطة الأصلية. غير اللقطة اللي تحته ' +
       'عشان تشوف الفرق — دلوقتي هو واقف على خلفيته هو.', 9000);
 };
 
@@ -2749,10 +2805,42 @@ async function openDoc(name) {
   // القايمة بيسبق السطر ده، فكانت بتجيب مواد الريل القديم
   if (window.binOnDoc) window.binOnDoc();
   await loadMarks();
-  draw(); inspect(); fitStage(); reloadEngine();
+  draw(); inspect();
+  if (window.vwFitTl) window.vwFitTl();
+  fitStage(); reloadEngine();
   $('#edState').textContent = `${DOC.duration.toFixed(1)}ث`;
+  // المستند ممكن يكون اتغيّر على السيرفر («شيل الهوا») — القايمة
+  // كانت بتفضل على الطول القديم
+  sumNow();
   showStart();
   beat();
+}
+
+/* ملخّص المشروع في القايمة (ومعاه كارت الشاشة الأولى).
+   القايمة بتتبني من `/api/edits` وقت التحميل بس، فكانت بتفضل
+   على «٠.٠ث · ٠ كليب» بعد ما تضيف لقطات وتحفظ — والتصدير جنبها
+   بيقول ١١ ثانية. الرقمين من نفس المستند اللي في الذاكرة. */
+function docSum() {
+  if (!DOC) return null;
+  let n = 0;
+  for (const tr of DOC.tracks || []) n += (tr.clips || []).length;
+  return {dur: +DOC.duration || 0, clips: n,
+          tracks: (DOC.tracks || []).length};
+}
+
+function sumNow() {
+  const su = docSum();
+  if (!su) return;
+  const sel = $('#edPick');
+  const op = sel && [...sel.options].find(o => o.value === DOC.name);
+  if (op) op.textContent =
+    `${DOC.name} · ${su.dur.toFixed(1)}ث · ${su.clips} كليب`;
+  // كارت المشروع في الشاشة الأولى بيقرا من نفس المصدر
+  if (window.hmTouch) window.hmTouch(DOC.name, su);
+  if (su.tracks !== sumNow.n) {
+    sumNow.n = su.tracks;
+    if (window.vwFitTl) window.vwFitTl();
+  }
 }
 
 async function refreshList() {
@@ -2771,7 +2859,7 @@ let NOTES = '';                    // آخر تنبيهات شفناها
 
 function toast(m, ms = 2600) {
   const t = document.getElementById('toast');
-  if (t) { t.textContent = m; t.hidden = false; setTimeout(() => t.hidden = true, ms); }
+  if (t) { t.textContent = VW_PLAIN(m); t.hidden = false; setTimeout(() => t.hidden = true, ms); }
   else console.warn(m);
 }
 
@@ -2822,6 +2910,44 @@ window.openDoc = openDoc;
 
 /* شاشة المشاريع برّه الـIIFE، فمحتاجة تحدّث منسدلة البار بعد ما
    تعمل مشروع جديد — من غير ما تعمل نسخة تانية من الكود. */
+/* ===================================== لوحة واحدة في المرة
+   في نافذة قصيرة (٨٨٦×٦٩٤) اللوحتين بيترصّوا تحت بعض، فلوحة
+   المواد بتبدأ عند ٨٤٤ في شاشة ٦٩٤ — برّه الكادر خالص. الصفّين
+   بيظهروا في الوضع ده بس، والـCSS هي اللي بتقرر إمتى. */
+(() => {
+  const tabs = document.getElementById('sideTabs');
+  const pane = document.getElementById('sidePane');
+  if (!tabs || !pane) return;
+  const mq = matchMedia('(max-height:780px) and (max-width:1100px)');
+
+  function pick(k) {
+    pane.querySelector('.insp-pane').classList.toggle('show', k === 'insp');
+    pane.querySelector('.room-pane').classList.toggle('show', k === 'room');
+    tabs.querySelectorAll('.stb').forEach(b => {
+      const on = b.dataset.sp === k;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    // المعاينة بتاخد الباقي، فمقاسها بيتغيّر مع التبديل
+    if (typeof fitStage === 'function') fitStage();
+  }
+
+  function apply() {
+    const on = mq.matches;
+    tabs.hidden = !on;
+    pane.classList.toggle('one', on);
+    if (on && !pane.querySelector('.spane.show')) pick('insp');
+  }
+
+  tabs.querySelectorAll('.stb').forEach(b =>
+    b.onclick = () => pick(b.dataset.sp));
+  /* اختيار كليب بيكتب في لوحة الخصائص — لو المواد هي الظاهرة
+     المستخدم بيضغط كليب وما يشوفش حاجة بتحصل. */
+  window.vwShowInsp = () => { if (mq.matches) pick('insp'); };
+  mq.addEventListener('change', apply);
+  apply();
+})();
+
 window.vwRefreshEdits = refreshList;
 
 window.initTimeline = function () {
@@ -2851,7 +2977,7 @@ window.initTimeline = function () {
   $('#edDel').onclick = async () => {
     if (!DOC) return;
     const n = DOC.name;
-    if (!confirm(`أخبّي «${n}»؟ الملف بيفضل على القرص باسم ${n}.deleted.json`))
+    if (!confirm(`أخبي «${n}»؟ الملف بيفضل على القرص باسم ${n}.deleted.json`))
       return;
     try {
       await api('/api/edit-del', {method: 'POST',
@@ -2860,8 +2986,8 @@ window.initTimeline = function () {
       DOC = null; localStorage.removeItem('vw.edit');
       draw(); inspect(); showStart();
       await refreshList();
-      toast(`«${n}» اتخبّى`);
-    } catch (e) { toast('ما اتخبّاش: ' + e.message, 6000); }
+      toast(`«${n}» اتخبى`);
+    } catch (e) { toast('ما اتخباش: ' + e.message, 6000); }
   };
   if ($('#startNew')) $('#startNew').onclick = mk;
   /* «من ملفات المشروع» محتاج مشروع موجود عشان يحط فيه، فده
@@ -2971,7 +3097,7 @@ window.initTimeline = function () {
       <div class="hint">الكلام يفضل مقروء فوق أي لقطة. الاختيار بيمسح
         الشكل اللي قبله — ما ينفعش شكلين فوق بعض. و<code>--look</code>
         بيقيس القراية الفعلية قبل التصدير.</div>
-      ${cur < 0 ? '<div class="hint">الشكل الحالي مخصّص بالإيد.</div>' : ''}
+      ${cur < 0 ? '<div class="hint">الشكل الحالي مخصص بالإيد.</div>' : ''}
     </div>`;
   }
 
@@ -3000,7 +3126,7 @@ window.initTimeline = function () {
     const more = c.callout ? `
       <div class="row"><label>اللون</label>
         <input type="color" data-cok="color" value="${co.color || '#F6230F'}"></div>
-      <div class="row"><label>السُمك</label>
+      <div class="row"><label>السمك</label>
         <input type="number" data-cok="w" step="1" value="${co.w ?? 12}"></div>
       <div class="row"><label>زمن الرسم</label>
         <input type="number" data-cok="drawIn" step="0.05"
@@ -3082,7 +3208,7 @@ function cmBody(c, tr) {
   const lab = (c.text || c.emoji || (c.src || '').split(/[\\/]/).pop()
                || c.id).slice(0, 34);
   return `<div class="cmh">${kind} · ${lab}</div>
-    <button type="button" data-cm="split">قُص عند المؤشر<i>S</i></button>
+    <button type="button" data-cm="split">قص عند المؤشر<i>S</i></button>
     <button type="button" data-cm="cp">انسخ الكليب<i>Ctrl+C</i></button>
     <button type="button" data-cm="dup">دوبليكيت<i>Ctrl+D</i></button>
     ${cmKind(c, tr)}
@@ -3105,7 +3231,7 @@ function cmKind(c, tr) {
     const moved = c.zoom || c.panX || c.panY || c.cam || c.camk;
     return `<div class="cmsep"></div>
       <button type="button" data-cm="zero"${moved ? '' : ' disabled'}
-        >صفّر القص والزووم</button>`;
+        >صفر القص والزووم</button>`;
   }
   if (tr.kind === 'text')
     return `<div class="cmsep"></div>
@@ -3118,8 +3244,8 @@ function cmKind(c, tr) {
 function cmEdit(c, tr, key) {
   const t = key === 'cmt' ? 'كومنت على الكليب ده'
     : 'انت عايز الـAI يعمل فيه إيه';
-  const ph = key === 'cmt' ? 'ملاحظتك — بتتحفظ ومابتترندرش'
-    : 'مثلاً: قصّره لثانيتين وقرّب على الماكينة';
+  const ph = key === 'cmt' ? 'ملاحظتك — بتتحفظ ومابتظهرش في الفيديو'
+    : 'مثلا: قصره لثانيتين وقرب على الماكينة';
   CM.innerHTML = `<div class="cmh">${t}</div>
     <textarea id="cmTx" rows="4" placeholder="${ph}">${
       (c[key] || '').replace(/[<>&]/g, '')}</textarea>
@@ -3162,7 +3288,7 @@ function cmWire(c, tr) {
     if (a === 'zero') {
       ['zoom', 'panX', 'panY', 'cam', 'camk'].forEach(k => delete c[k]);
       reloadEngine(); inspect(); queueSave();
-      toast('اترجّع للكادر الكامل');
+      toast('اترجع للكادر الكامل');
       return;
     }
     if (a === 'del') {
@@ -3179,7 +3305,7 @@ function cmWire(c, tr) {
    والكابشنز متزامنين مع الكلام، وزحلقتهم معاه بتبوّظ التزامن.
 
    الزحلقة بمدة الكليب نفسه مش بالفجوة اللي بعده: لو كان فيه
-   فراغ أصلاً بيفضل مكانه. */
+   فراغ أصلا بيفضل مكانه. */
 function ripple(c, tr) {
   const t0 = +c.t, d = +c.dur;
   tr.clips = tr.clips.filter(x => x.id !== c.id);
@@ -3247,8 +3373,9 @@ function bindMenu() {
     e.preventDefault();
     const hit = findClip(el.dataset.clip);
     if (!hit) return;
-    // الاختيار لازم يسبق القايمة: «قُص» و«دوبليكيت» بيقروا SELC
+    // الاختيار لازم يسبق القايمة: «قص» و«دوبليكيت» بيقروا SELC
     SELC = hit.c.id; draw(); inspect(); seekInto(hit.c);
+    if (window.vwShowInsp) window.vwShowInsp();
     cmOpen(e.clientX, e.clientY, hit.c, hit.tr);
   });
   addEventListener('pointerdown', e => {
@@ -3429,7 +3556,7 @@ async function stLoad() {
 function stDraw() {
   const box = $('#stList');
   if (!ST.length) {
-    box.innerHTML = `<p class="note">مفيش لقطات محفوظة. حطّ المؤشر
+    box.innerHTML = `<p class="note">مفيش لقطات محفوظة. حط المؤشر
       على الشكل اللي عاجبك واضغط «احفظ الفريم ده».</p>`;
     return;
   }
@@ -3492,7 +3619,7 @@ async function stCompare(id) {
     <table class="stdiff" id="stD"></table>
     <div class="row" style="margin-top:12px">
       <button type="button" class="go" id="stApply"${
-        s.grade ? '' : ' disabled'}>طبّق تدريجها على اللقطة المختارة</button>
+        s.grade ? '' : ' disabled'}>طبق تدريجها على اللقطة المختارة</button>
       <span class="hint">${s.grade ? '' : 'اللقطة دي اتحفظت من غير تدريج'}</span>
     </div>`;
   stDiff();
@@ -3543,7 +3670,7 @@ function stApply(s) {
   if (!s.grade) return;
   h.c.grade = JSON.parse(JSON.stringify(s.grade));
   reloadEngine(); queueSave();
-  toast(`التدريج اتطبّق على ${h.c.id}`);
+  toast(`التدريج اتطبق على ${h.c.id}`);
 }
 
 function stWire() {

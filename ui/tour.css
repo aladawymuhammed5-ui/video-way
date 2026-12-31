@@ -16,7 +16,12 @@
   background:var(--cream); color:var(--ink);
   border:3px solid var(--ink); border-radius:12px;
   box-shadow:var(--sh-lg); padding:16px 18px 14px;
+  /* في شاشة قصيرة الفقاعة بتتمرمط جوه نفسها بدل ما تخرج من
+     تحت الحافة ومعاها الزراير — `max-height` بتتحط من `paint`. */
+  overflow:auto; display:flex; flex-direction:column;
 }
+/* الزراير آخر حاجة في الفقاعة ولازم تفضل باينة مهما كان الكلام */
+#tourOv .ttip .trow{ flex:none; }
 #tourOv .tnum{
   display:inline-block; font-size:11.5px; font-weight:800;
   color:var(--dim); margin-bottom:4px;

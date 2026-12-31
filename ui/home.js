@@ -49,7 +49,7 @@
       const img = SHOT[d.first];
       return '<button type="button" class="pcard" data-name="' +
         esc(d.name) + '">' +
-        (d.exported ? '<span class="pb">اتصدّر</span>' : '') +
+        (d.exported ? '<span class="pb">اتصدر</span>' : '') +
         '<span class="sh">' + (img
           ? '<img alt="" src="' + esc(img) + '">'
           : (d.first ? '<span>…</span>' : '<span>لسه مفيش لقطات</span>')) +
@@ -261,6 +261,23 @@
   if (document.readyState === 'loading')
     document.addEventListener('DOMContentLoaded', bind);
   else bind();
+
+  /* المونتاج بينادي دي بعد كل حفظة: الكارت بيفضل على أرقام
+     لحظة فتح الشاشة، فمشروع اتعمله لقطات دلوقتي كان بيفضل
+     «٠.٠ث · ٠ كليب» لحد ما تعمل Refresh. */
+  window.hmTouch = (name, su) => {
+    const d = LIST.find(x => x.name === name);
+    if (!d || !su) return;
+    d.duration = su.dur; d.clips = su.clips;
+    d.tracks = su.tracks; d.mtime = Date.now() / 1000;
+    const card = document.querySelector('.pcard[data-name="' +
+      (window.CSS && CSS.escape ? CSS.escape(name) : name) + '"]');
+    if (!card) return;                      // الشاشة مش مفتوحة
+    const pd = card.querySelector('.pd'), pw = card.querySelector('.pw');
+    if (pd) pd.textContent = T('home.meta', {
+      dur: (+d.duration || 0).toFixed(1), clips: d.clips, tracks: d.tracks});
+    if (pw) pw.textContent = when(d.mtime);
+  };
 
   window.hmOpen = hmOpen;
   window.hmClose = hmClose;

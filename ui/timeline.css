@@ -413,6 +413,7 @@
   #insp{max-height:230px}
 }
 
+
 /* اللوكات الجاهزة */
 .fxbox .looks{display:flex; flex-wrap:wrap; gap:6px}
 .fxbox .looks .look{box-shadow:none; padding:4px 9px; font-size:12px}
@@ -449,17 +450,20 @@
 #grabBox{position:absolute; border:2px solid var(--accent);
   box-sizing:border-box; pointer-events:none}
 #grabBox[hidden]{display:none}
-#grabBox i{position:absolute; width:12px; height:12px; background:#FAF7EF;
+/* المقاس والإزاحة بيتكتبوا من `drawGrab` حسب حجم الصندوق على
+   الشاشة: الصندوق الصغير كانت مقابضه بتغطّي كلامه. */
+#grabBox i{position:absolute; width:var(--hs,12px); height:var(--hs,12px);
+  background:#FAF7EF;
   border:2px solid var(--ink); border-radius:2px; pointer-events:auto;
   box-sizing:border-box}
 #grabBox b{position:absolute; width:14px; height:14px; background:var(--accent);
   border:2px solid var(--ink); border-radius:50%; pointer-events:auto;
   box-sizing:border-box; left:50%; top:-30px; margin-left:-7px;
   cursor:grab}
-#grabBox i[data-h=nw]{left:-7px;  top:-7px;    cursor:nwse-resize}
-#grabBox i[data-h=ne]{right:-7px; top:-7px;    cursor:nesw-resize}
-#grabBox i[data-h=sw]{left:-7px;  bottom:-7px; cursor:nesw-resize}
-#grabBox i[data-h=se]{right:-7px; bottom:-7px; cursor:nwse-resize}
+#grabBox i[data-h=nw]{left:calc(-1 * var(--ho,6px));  top:calc(-1 * var(--ho,6px));    cursor:nwse-resize}
+#grabBox i[data-h=ne]{right:calc(-1 * var(--ho,6px)); top:calc(-1 * var(--ho,6px));    cursor:nesw-resize}
+#grabBox i[data-h=sw]{left:calc(-1 * var(--ho,6px));  bottom:calc(-1 * var(--ho,6px)); cursor:nesw-resize}
+#grabBox i[data-h=se]{right:calc(-1 * var(--ho,6px)); bottom:calc(-1 * var(--ho,6px)); cursor:nwse-resize}
 #grabBox i[data-h=n]{left:50%; top:-7px;    margin-left:-6px; cursor:ns-resize}
 #grabBox i[data-h=s]{left:50%; bottom:-7px; margin-left:-6px; cursor:ns-resize}
 #grabBox i[data-h=w]{left:-7px;  top:50%; margin-top:-6px; cursor:ew-resize}
@@ -467,6 +471,15 @@
 /* الخلفية مالهاش دوران ولا مقابض جوانب — زووم وإزاحة بس */
 #grabBox.bg b, #grabBox.bg i[data-h=n], #grabBox.bg i[data-h=s],
 #grabBox.bg i[data-h=w], #grabBox.bg i[data-h=e]{display:none}
+/* المقابض الوسطانية بتقع على نص الصندوق بالظبط — يعني على سطر
+   الكلام. في الصندوق الضيّق بتتشال والأركان بتكفّي. */
+#grabBox.tiny i[data-h=n], #grabBox.tiny i[data-h=s],
+#grabBox.tiny i[data-h=w], #grabBox.tiny i[data-h=e]{display:none}
+/* الإطار نفسه كان بيعدّي على ديول الحروف — بيتزقّ لبرّه من غير
+   ما يغيّر الصندوق اللي السحب بيتحسب منه */
+#grabBox.tiny{ border-color:transparent;
+  outline:2px solid var(--accent); outline-offset:3px }
+#grabBox.tiny b{ top:calc(-2 * var(--hs,12px) - 8px) }
 
 #pickLayer{position:absolute; inset:0; z-index:5; cursor:crosshair;
   background:rgba(10,10,58,.25)}
@@ -580,7 +593,10 @@
    والتصدير في آخره، والتاني «الشغل · الأدوات · العرض · التراكات».
    كل مجموعة ليها اسم بيبان فوقها — من غير قوايم منسدلة، لأن
    المنسدلة مابتنزلش في نافذة الأداة عند بعض الناس. */
-.ed-top{ align-items:flex-end; row-gap:7px; padding:6px 18px 7px; }
+/* `row-gap` لازم تسع عنوان المجموعة (١٢px + فسحة ٥): لما
+   المجموعات بتلفّ لسطر تاني — بيحصل عند ١٣٦٦ — كان عنوان السطر
+   التاني بيقع على أزرار اللي فوقه بـ٥px. */
+.ed-top{ align-items:flex-end; row-gap:24px; padding:6px 18px 7px; }
 
 .edg{
   display:flex; align-items:center; gap:6px; position:relative;
@@ -593,11 +609,11 @@
 }
 .edg::before{
   content:attr(data-g);
-  position:absolute; top:-12px; inset-inline-end:2px;
-  font-size:10px; font-weight:800; color:var(--dim);
+  position:absolute; bottom:100%; margin-bottom:5px; inset-inline-end:2px;
+  line-height:12px; font-size:10px; font-weight:800; color:var(--dim);
   letter-spacing:.2px; white-space:nowrap; pointer-events:none;
 }
-.ed-top{ padding-top:18px; }
+.ed-top{ padding-top:23px; }
 
 /* زرار أيقونة بس — مربّع، عشان ما يبقاش عرضه نص الشاشة */
 .ed-top .mini.ic{
@@ -635,7 +651,8 @@
 /* الصف التاني أخفّ — أدوات مش إجراءات */
 .ed-top2{
   background:var(--cream); border-bottom:var(--bd);
-  padding:17px 18px 6px;
+  padding:23px 18px 6px;
+  row-gap:24px; align-items:flex-end;
 }
 .ed-top2 .mini{ padding:4px 10px; font-size:12.5px; }
 
@@ -700,4 +717,80 @@ body.tl-drag{ cursor:row-resize; user-select:none; }
   content:''; display:inline-block; width:6px; height:6px;
   border-radius:50%; background:var(--coral);
   margin-inline-end:5px; vertical-align:middle;
+}
+
+/* نبضة على الزرار اللي الرسالة بتقول عليه. الرسالة لوحدها
+   بتقول «ضيف لقطة» والمستخدم بيدوّر على الزرار فين. */
+@keyframes vwPulse{
+  0%,100%{ box-shadow:var(--sh) }
+  50%{ box-shadow:-3px 3px 0 var(--ink), 0 0 0 6px #ED6F5C66 }
+}
+.pulse{ animation:vwPulse .8s ease-in-out 3 }
+@media (prefers-reduced-motion: reduce){ .pulse{ animation:none; outline:3px solid var(--coral) } }
+
+/* ===================================== صفّين اللوحات
+   بيبانوا في الشاشة القصيرة بس (القاعدة تحت) — في الشاشة
+   العادية اللوحتين جنب بعض ومفيش داعي لتبديل. */
+#sideTabs{ display:none; gap:6px; margin-bottom:8px; flex:none }
+#sideTabs[hidden]{ display:none }
+.stb{
+  background:var(--cream); color:var(--ink); border:var(--bd);
+  border-radius:var(--r); box-shadow:var(--sh); cursor:pointer;
+  font:inherit; font-size:12.5px; font-weight:800; padding:5px 14px;
+}
+.stb.on{ background:var(--coral) }
+.stb:focus-visible{ outline:3px solid var(--coral); outline-offset:2px }
+
+/* ===================================== شاشة قصيرة (٨٨٦×٦٩٤)
+   الحساب: هيدر ٦٥ + بار ١٣١ + بار٢ ١٠٩ + وسط ٢٦٠ + مقبض ٩ +
+   تايم لاين ٢٠١ = ٧٧٥ في شاشة ٦٩٤. الزيادة ٨١ بتتاكل من تحت،
+   فلوحة الخصائص بتخرج من الكادر والصفحة نفسها مابتسكرلش —
+   يعني كلام في الـDOM ومفيش طريق ليه.
+
+   الكتلة دي آخر الملف عن قصد: `.ed-mid{min-height:260px}` فوق
+   بتغلب أي قاعدة بنفس الوزن جاية قبلها. */
+@media (max-height:780px){
+  /* البار بيتلم: أيقونات بس وبغير عناوين مجموعات */
+  .ed-top{ padding:5px 14px 6px; row-gap:6px }
+  .ed-top2{ padding:6px 14px 5px; row-gap:6px }
+  .edg::before{ display:none }
+  .ed-top .mini>span, .ed-top2 .mini>span{ display:none }
+  .ed-top .mini, .ed-top2 .mini{ padding:5px 9px }
+}
+@media (max-height:780px) and (max-width:1100px){
+  /* الارتفاع هو الناقص هنا مش العرض، فالرصّ تحت بعض (قاعدة
+     ≤١١٠٠px) بيزوّد المشكلة. بيرجعوا جنب بعض، ولوحة واحدة في
+     المرة بالصفّين فوق. */
+  .ed-mid{ flex-direction:row }
+  #sidePane{ flex-direction:column }
+  #sideTabs:not([hidden]){ display:flex }
+  #sidePane.one .spane{ display:none }
+  #sidePane.one .spane.show{ display:flex; flex:1; min-height:0 }
+  #sidePane.one .spl{ display:none }    /* الصف فوق بيقول الاسم */
+  .ed-mid{ min-height:0; overflow:hidden; padding:10px 14px; gap:10px }
+  #sidePane{ min-height:0 }
+  #insp, #roomBin{ max-height:none; min-height:80px }
+  #stageWrap{ min-height:140px }
+}
+
+/* شاشة قصيرة وضيقة: البارين كل واحد سطر واحد. كانوا أربع سطور
+   (٢٠٢px) وبياكلوا من المعاينة، وهي أهم سطح في الأداة. */
+@media (max-height:780px){
+  header{ padding-block:4px }
+  header button{ padding-block:4px }
+}
+@media (max-height:780px) and (max-width:1100px){
+  .ed-top, .ed-top2{ padding-inline:10px; gap:5px }
+  .edg{ gap:5px; padding-inline-start:7px; margin-inline-end:2px }
+  /* سطر واحد مهما كانت كلمة الحالة: اللي بيضيق هو قايمة
+     المشاريع، مش زرار التصدير اللي بينزل سطر لوحده. */
+  .ed-top:not(.ed-top2){ flex-wrap:nowrap }
+  .ed-top:not(.ed-top2) .edg:first-child{ flex:0 1 auto; min-width:0 }
+  .ed-top #edPick{ max-width:150px; min-width:70px; flex:0 1 150px }
+  .ed-top #edState{ font-size:11.5px; white-space:nowrap }
+  .ed-top .go, .ed-top .go.big{ padding:6px 10px; font-size:13px }
+  .ed-top select, .ed-top .tc{ padding:5px 7px; font-size:12.5px }
+  .ed-top2 .mini{ padding:5px 6px; font-size:11.5px }
+  .ed-top2 label{ font-size:12px }
+  .ed-top .grow{ min-width:0 }
 }

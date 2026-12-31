@@ -37,9 +37,26 @@
             w: r.width + pad * 2, h: r.height + pad * 2};
   }
 
+  /* العنصر جوه الشاشة ولا لأ. في نافذة ٨٨٦×٦٩٤ لوحة الخصائص
+     بتبدأ عند ٥٧٤ ولوحة المواد عند ٨٤٤ — يعني تحت الحافة. كان
+     الفحص `width > 0` بس، فالخطوة كانت بتتعرض والحلقة والفقاعة
+     بيقعوا برّه الشاشة ومحدش شايف الزراير. */
+  function onScreen(el) {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 &&
+           r.bottom > 24 && r.top < innerHeight - 24;
+  }
+
   function paint() {
     const st = steps[i];
-    const el = st.el ? $(st.el) : null;
+    let el = st.el ? $(st.el) : null;
+    /* برّه الشاشة؟ نجيبه الأول. ولو فضل برّه (مفيش سكرول) نعدّي
+       الخطوة بدل ما نأشّر على حتة مش موجودة. */
+    if (el && !onScreen(el)) {
+      try { el.scrollIntoView({block: 'center', behavior: 'instant'}); }
+      catch (e) { el.scrollIntoView(); }
+      if (!onScreen(el)) el = null;
+    }
     const W = innerWidth, H = innerHeight;
     const b = el ? box(el) : {x: W / 2, y: H / 2, w: 0, h: 0};
 
@@ -63,6 +80,7 @@
       `left:${b.x}px; top:${b.y}px; width:${b.w}px; height:${b.h}px`;
 
     const tip = live.querySelector('.ttip');
+    tip.style.maxHeight = Math.max(120, H - 24) + 'px';
     tip.querySelector('h3').textContent = T('tour.' + st.k + '.t');
     tip.querySelector('p').textContent  = T('tour.' + st.k + '.b');
     tip.querySelector('.tnum').textContent = (i + 1) + ' / ' + steps.length;
@@ -78,8 +96,12 @@
       tip.style.left = Math.round((W - tw) / 2) + 'px';
     } else {
       const under = b.y + b.h + 12;
-      tip.style.top = (under + th < H ? under
-        : Math.max(12, b.y - th - 12)) + 'px';
+      /* `Math.max(12, …)` لوحدها مابتمنعش الخروج من **تحت**:
+         عنصر قاعه تحت الحافة بيدّي قمّة ٦٤٢ وفقاعة ١٩٠ = ٨٣٢
+         في شاشة ٦٩٤ — الزراير بتختفي والمستخدم بيفضل على Enter. */
+      const top = under + th < H ? under : b.y - th - 12;
+      tip.style.top = Math.round(
+        Math.min(Math.max(12, top), Math.max(12, H - th - 12))) + 'px';
       const x = Math.min(Math.max(12, b.x + b.w / 2 - tw / 2), W - tw - 12);
       tip.style.left = Math.round(x) + 'px';
     }
@@ -120,6 +142,8 @@
       if (!s.el) return true;
       const el = $(s.el);
       return el && el.getBoundingClientRect().width > 0;
+      // مكان العنصر بيتفحص في `paint` كمان: الشاشة بتتغيّر
+      // بين الخطوة والتانية (لوحة بتتفتح، سكرول بيتحرّك).
     });
     if (steps.length < 2) return;             // الصفحة مش جاهزة
 
@@ -134,7 +158,7 @@
       '<div class="tring" hidden></div>' +
       '<div class="ttip"><span class="tnum"></span>' +
       '<h3></h3><p></p><div class="trow">' +
-      '<button type="button" class="mini tskip">تخطّي</button>' +
+      '<button type="button" class="mini tskip">تخطي</button>' +
       '<span class="grow"></span>' +
       '<button type="button" class="mini tback">اللي قبله</button>' +
       '<button type="button" class="go tnext">اللي بعده</button>' +
@@ -151,6 +175,11 @@
     live.querySelector('.tnext').focus({preventScroll: true});
   }
 
+  function panelOpen() {
+    return [...document.querySelectorAll('[role="dialog"]')]
+      .some(d => d.id !== 'intro' && d.getClientRects().length > 0);
+  }
+
   function maybeFirstRun() {
     let seen = '1';
     try { seen = localStorage.getItem(KEY); } catch (e) { /* خاص */ }
@@ -161,7 +190,11 @@
     const t = setInterval(() => {
       const intro = document.getElementById('intro');
       if (!intro || intro.hidden || !intro.isConnected) {
-        clearInterval(t); setTimeout(start, 700);
+        /* فيه لوحة مفتوحة؟ استنى. الجولة كانت بتنزل فوق «مشروع
+           جديد» وتبلع كل الضغطات من تحتها. */
+        if (panelOpen()) return;
+        clearInterval(t);
+        setTimeout(() => panelOpen() ? maybeFirstRun() : start(), 700);
       } else if (++tries > 40) clearInterval(t);
     }, 500);
   }

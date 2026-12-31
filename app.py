@@ -754,19 +754,39 @@ def review_write(stem, notes):
 
 
 def outputs():
-    d = out_dir()
-    if not d.exists():
-        return []
+    """كل الفيديوهات اللي الأداة طلّعتها، من المكانين.
+
+    ريلز النص بتروح لـ`out_dir()` (مكان بيتظبط في الإعدادات)،
+    والمونتاج بيترندر جنب مستنده في `edits/`. الشاشة كانت
+    بتعرض الأول بس — فالمستخدم بيصدّر مونتاج، الرسالة بتقول
+    `edits/`، وبعدين يفتح «شوف الفيديوهات» ومايلاقيهوش.
+    الاتنين هنا، والأحدث فوق، وكل واحد بيقول جاي منين."""
     items = []
-    for f in sorted(d.glob("*.mp4"), key=lambda x: -x.stat().st_mtime):
-        t = thumb_for(f)
-        items.append({
-            "name": f.name,
-            "path": str(f),
-            "mb": round(f.stat().st_size / 1048576, 1),
-            "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
-            "thumb": f"/file?p={urllib.parse.quote(str(t))}" if t else None,
-        })
+    seen = set()
+    for d, src in ((out_dir(), "نص"), (HERE / "edits", "مونتاج")):
+        try:
+            if not d.exists():
+                continue
+            for f in d.glob("*.mp4"):
+                k = str(f.resolve()).lower()
+                if k in seen:          # لو الإعدادات مأشّرة على edits
+                    continue
+                seen.add(k)
+                st = f.stat()
+                t = thumb_for(f)
+                items.append({
+                    "name": f.name,
+                    "path": str(f),
+                    "from": src,
+                    "mb": round(st.st_size / 1048576, 1),
+                    "mtime": st.st_mtime,
+                    "when": time.strftime("%Y-%m-%d %H:%M",
+                                          time.localtime(st.st_mtime)),
+                    "thumb": f"/file?p={urllib.parse.quote(str(t))}" if t else None,
+                })
+        except OSError:
+            continue                   # فولدر مش موجود أو مقفول
+    items.sort(key=lambda x: -x["mtime"])
     return items
 
 

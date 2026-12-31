@@ -10,7 +10,7 @@ let SAVE_T = null;
 async function api(path, opts) {
   const r = await fetch(path, opts);
   const j = await r.json().catch(() => ({}));
-  if (j && j.error) { toast(j.error); throw new Error(j.error); }
+  if (j && j.error) { toast(j.error); throw new Error(VW_PLAIN(j.error)); }
   return j;
 }
 
@@ -36,7 +36,7 @@ async function checkVer() {
 
 function toast(msg, ms = 2600) {
   const t = $('#toast');
-  t.textContent = msg;
+  t.textContent = VW_PLAIN(msg);
   t.hidden = false;
   clearTimeout(toast._t);
   toast._t = setTimeout(() => { t.hidden = true; }, ms);
@@ -167,22 +167,39 @@ async function previewNow() {
 }
 
 // ----------------------------------------------------------------- الناتج
+let LAST_OUT = null;               // آخر فيديو اتعمل
+
+/* «افتح آخر فيديو»: بعد التصدير المستخدم عايز يتفرّج، مش
+   يدوّر في معرض فيه خمسين ملف على اللي لسه خارج. */
+(() => {
+  const b = document.getElementById('outLast');
+  if (!b) return;
+  b.onclick = () => {
+    if (!LAST_OUT) return toast('مفيش فيديو اتصدر لسه.');
+    playOut(LAST_OUT);
+  };
+})();
+
 async function drawOutputs() {
   const g = $('#grid');
-  g.innerHTML = '<div class="empty">بيحمّل…</div>';
+  g.innerHTML = '<div class="empty">بيحمل…</div>';
   const list = await api('/api/outputs');
   if (!list.length) {
     g.innerHTML = `<div class="empty">${VW_T('empty.outputs')}</div>`;
     return;
   }
   g.innerHTML = '';
+  LAST_OUT = list[0] || null;        // الأحدث، عشان «افتح آخر فيديو»
   list.forEach(o => {
     const c = document.createElement('div');
     c.className = 'card';
     c.tabIndex = 0;
-    c.title = 'اضغط عشان تتفرّج';
+    c.title = 'اضغط عشان تتفرج';
+    // الفيديوهات جاية من مكانين (ريلز النص · تصدير المونتاج)،
+    // فكل كارت بيقول هو من مين — وإلا الليستة بتبقى خليط
     c.innerHTML =
       (o.thumb ? `<img src="${o.thumb}" alt="">` : '<img alt="">') +
+      (o.from ? `<span class="ob">${o.from}</span>` : '') +
       `<div class="meta"><div class="nm">${o.name}</div>
        <div class="sub">${o.mb} ميجا · ${o.when}</div></div>`;
     const open = () => playOut(o);
@@ -193,11 +210,11 @@ async function drawOutputs() {
 }
 
 // ----------------------------------------------------------------- الرندر
-const TITLES = { reels: 'بيصدّر الريلز', polish: 'بيجهّز الفيديو',
+const TITLES = { reels: 'بيصدر الريلز', polish: 'بيجهز الفيديو',
                  matte: 'بيعزل الشخص', edit: VW_T('ex.title'),
-                 transcribe: 'بيفرّغ الصوت', fetch: 'بينزّل',
-                 convert: 'بيحوّل', analyze: 'بيحلّل المونتاج',
-                 cutout: 'بيعزل الشخص', match: 'بيوحّد اللقطات' };
+                 transcribe: 'بيفرغ الصوت', fetch: 'بينزل',
+                 convert: 'بيحول', analyze: 'بيحلل المونتاج',
+                 cutout: 'بيعزل الشخص', match: 'بيوحد اللقطات' };
 let VC = null;             // آخر تفريغ
 let GB = null;             // آخر ملف اتجاب أو اتحوّل
 
@@ -216,7 +233,7 @@ async function render(target, kind = 'reels') {
   $('#jobLog').textContent = '';
   $('#jobClose').disabled = true;
   $('#jobTitle').textContent =
-    kind === 'reels' ? (target ? `بيصدّر ${target}…` : 'بيصدّر كل الريلز…')
+    kind === 'reels' ? (target ? `بيصدر ${target}…` : 'بيصدر كل الريلز…')
                      : TITLES[kind] + '…';
 
   RENDER_KIND = kind;
@@ -236,7 +253,7 @@ async function render(target, kind = 'reels') {
    اللي فيها المشكلة الحقيقية (اللي أولها ✗) فوقها في السجل.
    هنا بنمسك الحالات المعروفة ونقول الحكاية كاملة. */
 function jobWhy(lines) {
-  const all = (lines || []).map(l => l.trim()).filter(Boolean);
+  const all = (lines || []).map(l => VW_PLAIN(l).trim()).filter(Boolean);
   const txt = all.join('\n');
   const esc = x => String(x).replace(/&/g, '&amp;')
     .replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -272,7 +289,7 @@ function poll(id) {
   JOB_ID = id;
   $('#jobStop').hidden = false;
   $('#jobStop').disabled = false;
-  $('#jobStop').textContent = 'وقّف';
+  $('#jobStop').textContent = 'وقف';
   const bar = $('#jobBar'), fill = bar.querySelector('i'), now = $('#jobNow');
   bar.className = 'wait'; fill.style.width = '0';
   now.textContent = 'بيشتغل…';
@@ -282,6 +299,7 @@ function poll(id) {
     const log = $('#jobLog');
     log.textContent = j.lines.join('\n');
     log.scrollTop = log.scrollHeight;
+    // السجل بيفضل مطوي حتى لو وقع: السبب بكلام عادي مكتوب فوقه
 
     // آخر سطر فيه i/n من المحرّك = تقدم حقيقي. مفيش؟ يبقى «شغّال» وبس.
     const secs = Math.round((Date.now() - JOB_T0) / 1000);
@@ -331,13 +349,13 @@ function poll(id) {
         $('#jobTitle').textContent = 'خلص ✓';
         const made = j.lines.filter(l => /\.mp4/i.test(l)).slice(-1)[0] || '';
         const where = {
-          fetch: 'الملف نزل في <code>_drops/</code> — تحت تقدر تحوّله أو تضيفه للمونتاج.',
-          convert: 'الملف اتحوّل — تحت تقدر تضيفه للمونتاج.',
-          transcribe: 'التفريغ خلص — السطور تحت، عدّلها زي ما تحب.',
+          fetch: 'الملف نزل في <code>_drops/</code> — تحت تقدر تحوله أو تضيفه للمونتاج.',
+          convert: 'الملف اتحول — تحت تقدر تضيفه للمونتاج.',
+          transcribe: 'التفريغ خلص — السطور تحت، عدلها زي ما تحب.',
           sound: 'خلص — الأرقام تحت.',
           analyze: 'التحليل خلص — الأرقام والصورة تحت.',
           cutout: 'العزل خلص — نزل على تراك جديد فوق اللقطة الأصلية.',
-          match: 'اللقطات اتوحّدت — التعريض والحرارة اتظبطوا على كل لقطة.',
+          match: 'اللقطات اتوحدت — التعريض والحرارة اتظبطوا على كل لقطة.',
         }[RENDER_KIND] ||
           'الملف في فولدر الناتج — افتح تبويب <b>الناتج</b> أو زرار ' +
           '<b>شوف الناتج</b> فوق.';
@@ -641,7 +659,7 @@ async function snLoadResult() {
   const b = r.before || {};
   const gap = b.i == null ? null : lv - b.i;
   const say = [];
-  if (b.i == null) say.push('ما قدرتش أقيس — الملف غالبًا مفيهوش صوت مسموع.');
+  if (b.i == null) say.push('ما قدرتش أقيس — الملف غالبا مفيهوش صوت مسموع.');
   else if (gap >= 6) say.push(`الصوت كان واطي بـ${gap.toFixed(0)} ديسيبل.`);
   else if (gap <= -3) say.push(`الصوت كان عالي بـ${(-gap).toFixed(0)} ديسيبل.`);
   else say.push('مستوى الصوت كان كويس.');
@@ -657,7 +675,7 @@ async function snLoadResult() {
   $('#snSay').innerHTML = say.map(s => `<p class="note">${s}</p>`).join('') +
     (r.out ? `<p class="note">الملف: <code>${r.out}</code> ` +
              `(${r.mb} ميجا)</p>`
-           : '<p class="note">ده قياس بس — دوس <b>نقّي وارفع</b> للتنفيذ.</p>');
+           : '<p class="note">ده قياس بس — دوس <b>نقي وارفع</b> للتنفيذ.</p>');
   $('#snOut').hidden = false;
 }
 
@@ -668,7 +686,7 @@ function snGo(fix) {
   $('#overlay').hidden = false;
   $('#jobLog').textContent = '';
   $('#jobClose').disabled = true;
-  $('#jobTitle').textContent = fix ? 'بينقّي ويرفع…' : 'بيقيس الصوت…';
+  $('#jobTitle').textContent = fix ? 'بينقي ويرفع…' : 'بيقيس الصوت…';
   RENDER_KIND = 'sound';
   api('/api/sound', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
@@ -732,7 +750,7 @@ async function init() {
       $('#overlay').hidden = false;
       $('#jobLog').textContent = '';
       $('#jobClose').disabled = true;
-      $('#jobTitle').textContent = 'بيفرّغ التعليق…';
+      $('#jobTitle').textContent = 'بيفرغ التعليق…';
       RENDER_KIND = 'times';
       const j = await api('/api/transcribe', {method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -786,7 +804,7 @@ async function init() {
         body: JSON.stringify({id: JOB_ID})});
     } catch (e) {
       $('#jobStop').disabled = false;
-      $('#jobStop').textContent = 'وقّف';
+      $('#jobStop').textContent = 'وقف';
     }
   };
   // فتح نافذة ويندوز كان بيغطّي الأداة ويوديك بعيد. الزرار ده بقى
@@ -811,7 +829,7 @@ async function init() {
     const url = $('#gbUrl').value.trim();
     if (!/^https?:\/\//.test(url))
       return errNear($('#gbGet'), 'حط لينك يبدأ بـhttp.');
-    gbJob('fetch', {url, audio: $('#gbAudio').checked}, 'بينزّل الفيديو…')
+    gbJob('fetch', {url, audio: $('#gbAudio').checked}, 'بينزل الفيديو…')
       .catch(e => errNear($('#gbGet'), 'ما بدأش: ' + e.message));
   };
   $('#gbPick').onclick = async () => {
@@ -821,7 +839,7 @@ async function init() {
   const conv = fmt => {
     const src = ($('#gbSrc').value || '').trim();
     if (!src) return errNear($('#gbConv'), 'اختار ملف الأول.');
-    gbJob('convert', {src, fmt}, 'بيحوّل لـ' + fmt + '…')
+    gbJob('convert', {src, fmt}, 'بيحول لـ' + fmt + '…')
       .catch(e => errNear($('#gbConv'), 'ما بدأش: ' + e.message));
   };
   $('#gbConv').onclick = () => conv($('#gbFmt').value);
@@ -833,7 +851,7 @@ async function init() {
     $('#overlay').hidden = false;
     $('#jobLog').textContent = '';
     $('#jobClose').disabled = true;
-    $('#jobTitle').textContent = 'بيحلّل المونتاج…';
+    $('#jobTitle').textContent = 'بيحلل المونتاج…';
     RENDER_KIND = 'analyze';
     api('/api/analyze', {method: 'POST',
       headers: {'Content-Type': 'application/json'},
@@ -846,7 +864,7 @@ async function init() {
     if (!GB) return;
     $('#vcSrc').value = GB.src;
     openTool('voice', 'صوت ← نص');
-    toast('اضغط «فرّغ الصوت» — بياخد حوالي تلات أضعاف طول الصوت.', 7000);
+    toast('اضغط «فرغ الصوت» — بياخد حوالي تلات أضعاف طول الصوت.', 7000);
   };
   $('#gbToEdit').onclick = async () => {
     if (!GB) return;
@@ -882,7 +900,7 @@ async function init() {
       $('#overlay').hidden = false;
       $('#jobLog').textContent = '';
       $('#jobClose').disabled = true;
-      $('#jobTitle').textContent = 'بيفرّغ الصوت…';
+      $('#jobTitle').textContent = 'بيفرغ الصوت…';
       RENDER_KIND = 'transcribe';
       const j = await api('/api/transcribe', {method: 'POST',
         headers: {'Content-Type': 'application/json'},
@@ -913,7 +931,7 @@ async function init() {
     SEL = CFG.reels.length - 1;
     queueSave(); drawList(); select(SEL);
     openTool('reels', 'ريلز من نص');
-    toast('اتعمل ريل «' + id + '» — ظبّط القالب وبعدين صدّر.', 7000);
+    toast('اتعمل ريل «' + id + '» — ظبط القالب وبعدين صدر.', 7000);
   };
 
   $('#vcCopy').onclick = () => {
@@ -997,7 +1015,7 @@ function nbKey(t) { return (+t).toFixed(2); }
 
 async function nbLoad(path) {
   const board = document.getElementById('nbBoard');
-  board.innerHTML = '<p class="muted">بيقطّع الفريمات…</p>';
+  board.innerHTML = '<p class="muted">بيقطع الفريمات…</p>';
   let j;
   try {
     const r = await fetch('/api/board?p=' + encodeURIComponent(path)
@@ -1159,18 +1177,18 @@ async function airScan() {
   const name = (document.getElementById('edPick') || {}).value || '';
   if (!name) return toast('اختار مونتاج الأول', 3000);
   const body = document.getElementById('airBody');
-  body.innerHTML = 'بيحلّل الصوت…';
+  body.innerHTML = 'بيحلل الصوت…';
   document.getElementById('airPane').hidden = false;
   let j;
   try {
     const r = await fetch('/api/air?name=' + encodeURIComponent(name)
       + (location.search ? '&' + location.search.slice(1) : ''));
     j = await r.json();
-  } catch (e) { body.textContent = 'ما قدرناش نحلّل الصوت'; return; }
+  } catch (e) { body.textContent = 'ما قدرناش نحلل الصوت'; return; }
   if (j.error) { body.textContent = j.error; return; }
   const items = (j.found || []).filter(x => x.cut[1] - x.cut[0] >= 0.2);
   if (!items.length) {
-    body.innerHTML = 'مفيش هوا يتشال — الكلام متراصّ أصلاً.';
+    body.innerHTML = 'مفيش هوا يتشال — الكلام متراص أصلا.';
     document.getElementById('airGo').disabled = true;
     return;
   }
@@ -1190,7 +1208,7 @@ async function airScan() {
 async function airApply() {
   const name = (document.getElementById('edPick') || {}).value || '';
   const go = document.getElementById('airGo');
-  go.disabled = true; go.textContent = 'بينفّذ…';
+  go.disabled = true; go.textContent = 'بينفذ…';
   let j = {};
   try {
     const r = await fetch('/api/air' + location.search, {
@@ -1198,10 +1216,10 @@ async function airApply() {
       body: JSON.stringify({name})});
     j = await r.json();
   } catch (e) { j = {error: 'ما نفعش'}; }
-  go.textContent = 'نفّذ'; go.disabled = false;
+  go.textContent = 'نفذ'; go.disabled = false;
   if (j.error) return toast(j.error, 5000);
   document.getElementById('airPane').hidden = true;
-  toast('اتشال الهوا — المونتاج اتحدّث', 4000);
+  toast('اتشال الهوا — المونتاج اتحدث', 4000);
   // المستند اتغيّر على السيرفر، فلازم يتقرا من أول وجديد
   if (window.openDoc) openDoc(name);
 }
@@ -1212,12 +1230,12 @@ async function airApply() {
    فالمساعد بيقراها زي ما هي من غير ما يعدّي على الأداة. */
 /* الفلتر كان ضيّق: «أصول» و«ريفرنس» صور بس. فالمستخدم بيفتح
    فولدر فيه ريفرنس فيديو أو ملصق WebM بخلفية شفافة — وهو اللي
-   `cutout.py` بيطلّعه أصلاً — ونافذة ويندوز بتقول «No items match
+   `cutout.py` بيطلّعه أصلا — ونافذة ويندوز بتقول «No items match
    your search» وهي شايفة الملفات. السيرفر مابيرفضش أي امتداد،
    فالمنع كان في الواجهة لوحدها. */
 /* الفلتر كان ضيّق: «أصول» و«ريفرنس» صور بس. فالمستخدم بيفتح
    فولدر فيه ريفرنس فيديو أو ملصق WebM بخلفية شفافة — وهو اللي
-   `cutout.py` بيطلّعه أصلاً — ونافذة ويندوز بتقول «No items match
+   `cutout.py` بيطلّعه أصلا — ونافذة ويندوز بتقول «No items match
    your search» وهي شايفة الملفات. السيرفر مابيرفضش أي امتداد،
    فالمنع كان في الواجهة لوحدها.
 
@@ -1246,7 +1264,7 @@ async function roomShow() {
   if (!roomName()) return toast('افتح ريل الأول');
   $('#roomPane').hidden = false;
   $('#roomName').textContent = roomName();
-  $('#roomBody').innerHTML = '<div class="rempty">بنحمّل…</div>';
+  $('#roomBody').innerHTML = '<div class="rempty">بنحمل…</div>';
   await roomLoad();
 }
 
@@ -1328,13 +1346,13 @@ function binDraw() {
     box.innerHTML = '<div class="empty">افتح مستند مونتاج الأول.</div>';
     return;
   }
-  if (!ROOM) { box.innerHTML = '<div class="rempty">بنحمّل…</div>'; return; }
+  if (!ROOM) { box.innerHTML = '<div class="rempty">بنحمل…</div>'; return; }
 
   if (BIN_AT === null) {
     box.innerHTML =
       `<div class="bin-h"><strong>${esc(roomName())}</strong>
 <span class="grow"></span>
-<button type="button" class="bin-b" id="binWide">وسّع</button></div>
+<button type="button" class="bin-b" id="binWide">وسع</button></div>
 <div class="bin-g">` +
       BIN_ALL.map(([k, n]) => `<button type="button" class="bin-f" data-bk="${k}">
 ${FOLDER_SVG}<div class="bin-n">${esc(n)}</div>
@@ -1514,7 +1532,7 @@ function roomBind(body) {
     };
   });
 
-  /* ده بيمسح الملف من `_room/` على القرص فعلاً، ومفيش تراجع —
+  /* ده بيمسح الملف من `_room/` على القرص فعلا، ومفيش تراجع —
      وكان بيحصل من ضغطة واحدة على × صغيّرة. */
   $$('.rdel', body).forEach(b => b.onclick = async () => {
     if (!confirm(VW_T('del.file', {name: b.dataset.rfile}))) return;
@@ -1587,7 +1605,7 @@ function bindHome() {
       toast('اترفع: ' + f.name);
     } catch (err) { toast('ما اترفعش: ' + err.message, 6000); }
   };
-  on('toolBoard', () => openTool('note',  'بورد المراجعة'));
+  on('toolBoard', () => openTool('note',  'مراجعة الفريمات'));
   on('toolX', closeTool);
   on('airBtn', airScan);
   // اللوحة ظاهرة على طول دلوقتي، فالزرار بيفتح النسخة الواسعة
@@ -1789,7 +1807,7 @@ let FLOWS = [];
 let FLOPEN = null;           // اسم الفلو المفتوح تفاصيله
 
 /* الخطوات والفخاخ مكتوبة بماركداون بسيط — من غير التحويل ده
-   الـ ` و ** بيطلعوا نص خام في الشاشة. `esc` الأول دايمًا. */
+   الـ ` و ** بيطلعوا نص خام في الشاشة. `esc` الأول دايما. */
 function mdi(t) {
   return esc(t || '')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -1827,7 +1845,7 @@ async function flowFill() {
       + '<div class="frow">'
       + '<button type="button" class="mini" data-act="show">الخطوات</button>'
       + '<button type="button" class="mini" data-act="new">ابدأ مونتاج منه</button>'
-      + '<button type="button" class="mini" data-act="grade">حطّ أرقامه على المونتاج المفتوح</button>'
+      + '<button type="button" class="mini" data-act="grade">حط أرقامه على المونتاج المفتوح</button>'
       + '</div><div class="flowbody" hidden></div></div>';
   }).join('');
 
@@ -1874,18 +1892,18 @@ async function flowAct(act, name, card) {
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({flow: name, name: doc}),
     });
-    if (!pv.clips.length) return toast('أرقام الفلو متحطّة خلاص على كل الكليبات', 3500);
+    if (!pv.clips.length) return toast('أرقام الطريقة متحطة خلاص على كل الكليبات', 3500);
     const had = pv.clips.filter(c => c.had).length;
-    let q = 'هيتحطّ شكل الفلو على ' + pv.clips.length + ' كليب في «'
+    let q = 'هيتحط شكل الطريقة على ' + pv.clips.length + ' كليب في «'
       + doc + '»';
     if (had) q += '، منهم ' + had + ' عليهم شكل تاني هيتمسح';
-    if (!confirm(q + '.\nتكمّل؟')) return;
+    if (!confirm(q + '.\nتكمل؟')) return;
     const r = await api('/api/flow-grade', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({flow: name, name: doc, apply: true}),
     });
-    toast('اتحطّ على ' + r.clips.length + ' كليب — افتح المونتاج تاني عشان تشوفه', 5000);
+    toast('اتحط على ' + r.clips.length + ' كليب — افتح المونتاج تاني عشان تشوفه', 5000);
   }
 }
 
@@ -1974,7 +1992,7 @@ async function flowShow(name, card) {
     }).join('') + '</ol>';
   }
 
-  for (const [k, head] of [['checks', 'الفحص'], ['traps', 'فخاخ الفلو ده']]) {
+  for (const [k, head] of [['checks', 'الفحص'], ['traps', 'فخاخ الطريقة دي']]) {
     if (!(f[k] || []).length) continue;
     h += '<h4>' + head + '</h4><ul>' + f[k].map(x =>
       '<li>' + mdi(typeof x === 'string' ? x : (x.do || '')) + '</li>'
@@ -1990,7 +2008,7 @@ async function flowShow(name, card) {
 async function flowPin() {
   const doc = flowDoc();
   if (!doc) return toast('اختار مونتاج في شاشة المونتاج الأول', 3500);
-  const nm = prompt('اسم الفلو (إنجليزي، من غير مسافات):', doc);
+  const nm = prompt('اسم الطريقة (إنجليزي، من غير مسافات):', doc);
   if (!nm) return;
   const title = prompt('عنوان عربي قصير:', '') || nm;
   const note = prompt('يتستعمل إمتى؟ سطر واحد:', '') || '';
@@ -1999,7 +2017,7 @@ async function flowPin() {
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({flow: nm, name: doc, title: title, note: note}),
   });
-  toast('اتثبّت: ' + r.tracks + ' تراك · ' + r.grades + ' تدريج · '
+  toast('اتثبت: ' + r.tracks + ' تراك · ' + r.grades + ' تدريج · '
     + r.stickers + ' طبقة براند'
     + (r.separation ? ' · فصل ' + r.separation + '×' : ''), 6000);
   flowFill();
@@ -2026,8 +2044,8 @@ async function spaceFill() {
     `<option value="${s.name}">${s.name} — ${s.dur}ث · ${s.beats} مشهد</option>`
   ).join('');
   if (!j.spaces || !j.spaces.length) {
-    /* كانت بتفتح **فاضية تمامًا**: منسدلة من غير بنود ولوحة
-       مخفية، فاللي دخل الشاشة ماكانش يعرف هي بتعمل إيه أصلاً. */
+    /* كانت بتفتح **فاضية تماما**: منسدلة من غير بنود ولوحة
+       مخفية، فاللي دخل الشاشة ماكانش يعرف هي بتعمل إيه أصلا. */
     $('#spBody').hidden = true;
     const box = $('#spEmpty');
     if (box) {
@@ -2053,7 +2071,7 @@ async function spaceOpen(name) {
   $('#spGoal').value = SP.goal || '';
   $('#spWho').value = SP.who || '';
   $('#spNever').value = SP.never || '';
-  $('#spFlow').innerHTML = '<option value="">من غير فلو</option>' +
+  $('#spFlow').innerHTML = '<option value="">من غير طريقة محفوظة</option>' +
     SP_META.flows.map(f =>
       `<option value="${f}"${f === SP.flow ? ' selected' : ''}>${f}</option>`
     ).join('');
@@ -2080,7 +2098,7 @@ function spaceDraw(j) {
     const th = SP_THUMB[b.src];
     return `<div class="beat${b.src ? '' : ' nosrc'}" data-i="${i}"
                  draggable="true">
-      <div class="bgrip" title="اسحب عشان ترتّب">⠿</div>
+      <div class="bgrip" title="اسحب عشان ترتب">⠿</div>
       <div class="bthumb">${th ? `<img src="${th}">` :
         (b.src ? '<span>…</span>' : '<span>مفيش مادة</span>')}</div>
       <div class="bmain">
@@ -2101,7 +2119,7 @@ function spaceDraw(j) {
                  placeholder="الكلام · *كلمة* بلون البراند"></div>
         <div class="brow"><label>المادة</label>
           <input data-bk="src" value="${esc(b.src)}"
-                 placeholder="مسار الملف — سيبه فاضي لو لسه ما صوّرتش"></div>
+                 placeholder="مسار الملف — سيبه فاضي لو لسه ما صورتش"></div>
         <textarea class="bnote" data-bk="note" rows="2"
           placeholder="كومنت: اعمل إيه في المشهد ده">${esc(b.note)}</textarea>
       </div>
@@ -2281,7 +2299,7 @@ const cmpNow = () => cmpV('a').currentTime || 0;
 
 async function cmpRun() {
   const a = $('#cmpA').value, b = $('#cmpB').value;
-  if (!a || !b) { $('#cmpMsg').textContent = 'الليستة لسه بتحمّل — ثانية'; return; }
+  if (!a || !b) { $('#cmpMsg').textContent = 'الليستة لسه بتحمل — ثانية'; return; }
   if (a === b) return toast('النسختين نفس الملف', 3000);
   $('#cmpMsg').textContent = 'بيقيس…';
   $('#cmpGo').disabled = true;
@@ -2306,7 +2324,7 @@ function cmpDraw() {
   $('#cmpCtl').hidden = false;
   $('#cmpPair').hidden = CMPwipe;
   $('#cmpWipe').hidden = !CMPwipe;
-  $('#cmpMode').textContent = CMPwipe ? '▭ جنب بعض' : '🪄 مسّاحة';
+  $('#cmpMode').textContent = CMPwipe ? '▭ جنب بعض' : '🪄 مساحة';
   $('#cmpLa').textContent = 'قبل · ' + CMP.nameA;
   $('#cmpLb').textContent = 'بعد · ' + CMP.nameB;
   const t = cmpNow();
@@ -2320,7 +2338,7 @@ function cmpDraw() {
     `<button type="button" class="cmpMark" data-i="${i}">${m.t}s</button>`).join('');
   $$('#cmpMarks .cmpMark').forEach(b => b.onclick = () => cmpPick(+b.dataset.i));
 
-  const LBL = {lum: 'السطوع', sat: 'التشبّع', warm: 'الدفا', white: 'حياد الأبيض'};
+  const LBL = {lum: 'السطوع', sat: 'التشبع', warm: 'الدفا', white: 'حياد الأبيض'};
   $('#cmpAvg').innerHTML = Object.keys(LBL).map(k => {
     const v = CMP.avg[k]; if (!v) return '';
     const cls = v.d > 0 ? 'cmpUp' : v.d < 0 ? 'cmpDn' : '';
@@ -2334,7 +2352,7 @@ function cmpDraw() {
     return `<div class="cmpCell" data-i="${i}">
       <div class="two"><img src="${m.ua || ''}" alt=""><img src="${m.ub || ''}" alt=""></div>
       <div class="tt">${m.t}s</div>
-      <div class="dd">سطوع ${sg(d.lum)} · تشبّع ${sg(d.sat)}<br>
+      <div class="dd">سطوع ${sg(d.lum)} · تشبع ${sg(d.sat)}<br>
         دفا ${sg(d.warm)} · أبيض ${sg(d.white)}</div></div>`;
   }).join('');
   $$('#cmpStrip .cmpCell').forEach(c => c.onclick = () => cmpPick(+c.dataset.i));
@@ -2418,7 +2436,7 @@ function cmpBarWire() {
    تقسيم المساحة بين المعاينة والتايم لاين
 
    `timeline.js` كله IIFE من سطر ١٠، فاللي بيتكتب بعد قفلته
-   مابيشوفش `fitStage` ولا `draw`. الجسر الموجود أصلاً هو
+   مابيشوفش `fitStage` ولا `draw`. الجسر الموجود أصلا هو
    `window.vwFit` — لو مش موجود بنعتمد على حدث `resize` اللي
    `initTimeline` رابطه على `fitStage`.
    ================================================================== */
@@ -2452,12 +2470,21 @@ function cmpBarWire() {
 
   /* الافتراضي بيتحسب من النافذة مش رقم ثابت: على ٨٠٠px ارتفاع،
      تايم لاين ٢٦٠ بيسيب للمعاينة ٢٩٧ يعني صورة عرضها ١٦٧px —
-     ٩:١٦ أطول من عرضه ١.٧٨ مرة، فالارتفاع هو اللي بيحكم دايمًا.
+     ٩:١٦ أطول من عرضه ١.٧٨ مرة، فالارتفاع هو اللي بيحكم دايما.
      المقبض موجود، بس الافتتاحية المفروض تبقى معقولة من غيره. */
   function fit() {
     const h = innerHeight;
-    return Math.round(Math.max(170, Math.min(280, h * 0.29)));
+    const most = Math.max(170, Math.min(280, h * 0.29));
+    /* مشروع بتلات تراكات مش محتاج ٢٨٠: على ١٩٢٠×١٠٨٠ كان فيه
+       ١٠٠px فاضيين تحت آخر تراك والمعاينة أولى بيهم. */
+    const inner = document.getElementById('tlInner');
+    const need = inner ? inner.offsetHeight : 0;
+    return Math.round(need > 60 ? Math.max(120, Math.min(most, need + 20)) : most);
   }
+  // بتتنادى لما مشروع يتفتح أو تراك يتضاف — ومقاس المستخدم بيغلب
+  window.vwFitTl = () => {
+    if (!(parseInt(localStorage.getItem(KEY) || '', 10) > 0)) put(fit(), false);
+  };
   const saved = parseInt(localStorage.getItem(KEY) || '', 10);
   if (saved > 0) put(saved, false);
   else put(fit(), false);
@@ -2514,11 +2541,11 @@ function cmpBarWire() {
   const KEY = 'vw.rail';
   const put = on => {
     rail.classList.toggle('wide', on);
-    tog.title = on ? 'ضيّق الريل' : 'وسّع الريل عشان تشوف أسماء الأدوات';
+    tog.title = on ? 'ضيق الريل' : 'وسع الريل عشان تشوف أسماء الأدوات';
     tog.setAttribute('aria-label', tog.title);
     tog.setAttribute('aria-expanded', on ? 'true' : 'false');
     const sp = tog.querySelector('span');
-    if (sp) sp.textContent = on ? 'ضيّق' : 'وسّع';
+    if (sp) sp.textContent = on ? 'ضيق' : 'وسع';
     try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) {}
   };
   put(localStorage.getItem(KEY) === '1');
