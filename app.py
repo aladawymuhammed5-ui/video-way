@@ -70,6 +70,15 @@ PORT = 8760
 #  فمش صالحة للغرض ده.)
 BOOT = secrets.token_hex(8)
 
+
+def new_boot():
+    """بصمة تشغيل جديدة. في دالة لوحدها مش جوه المعالج، لأن `global`
+    بعد ما الاسم يتقري في نفس الدالة = SyntaxError — و`ast.parse`
+    مابتمسكهاش، `compile()` هي اللي بتمسكها."""
+    global BOOT
+    BOOT = secrets.token_hex(8)
+    return BOOT
+
 # ملفات مسموح نقراها عن طريق /file — أي حاجة برّه دي بتترفض
 SERVE_ROOTS = [HERE / "assets", HERE / "templates", HERE / "_thumbs",
                HERE / "edits", HERE / "_strips",
@@ -1040,6 +1049,16 @@ class H(BaseHTTPRequestHandler):
             if p == "/api/ver":
                 return self.send_json({"v": ui_version(), "boot": BOOT})
 
+            if p == "/api/relaunch":
+                # السيرفر بيفضل شغّال بعد ما تقفل النافذة. فلو فتحت
+                # الأداة تاني، النسخة الجديدة بتلاقي المنفذ مشغول
+                # وبتفتح نافذة على اللي شغّال — ونفس `BOOT` يعني
+                # **مفيش افتتاحية**، مع إن ده «قفل وفتح» عند المستخدم.
+                # فهي بتقول هنا الأول، والبصمة بتتجدّد.
+                if self.host_only():
+                    return
+                return self.send_json({"boot": new_boot()})
+
             if p == "/api/config":
                 return self.send_json(load_cfg())
 
@@ -1857,6 +1876,19 @@ def main():
     except OSError:
         print("فيه نسخة شغّالة — بفتح نافذة عليها.")
         if "--no-open" not in sys.argv:
+            # فتح الأداة من تاني = تشغيل جديد عند المستخدم، حتى لو
+            # السيرفر ما وقفش. بنجدّد بصمة التشغيل عشان الافتتاحية
+            # تتعرض زي أي تشغيل. لو فشل النداء، النافذة بتفتح عادي.
+            # `import urllib.parse` لوحده مابيجيبش `urllib.request` —
+            # من غير السطر ده النداء بيرمي AttributeError، والـtry
+            # بيبلعه، والافتتاحية مابتظهرش من غير أي رسالة.
+            import urllib.request
+            try:
+                with urllib.request.urlopen(
+                        f"http://127.0.0.1:{PORT}/api/relaunch", timeout=3):
+                    pass
+            except Exception:
+                pass
             open_app_window(url)
         return
 
