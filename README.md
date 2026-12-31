@@ -4,11 +4,18 @@
 
 **Turn an Arabic script into a vertical video.** Write a hook, time each line and render a 1080 × 1920 MP4. Chromium shapes the Arabic text before it reaches the video encoder.
 
-[الدليل العربي](README.ar.md) · [Windows setup](#windows-setup) · [Try the sample](#try-the-sample) · [MCP](README-MCP.md) · [Roadmap](ROADMAP.md)
+[الدليل العربي](README.ar.md) · [Design system](DESIGN-SYSTEM.md) · [Changelog](CHANGELOG.md) · [Windows setup](#windows-setup) · [Try the sample](#try-the-sample) · [MCP](README-MCP.md) · [Roadmap](ROADMAP.md)
 
 | Rendered sample | Local editor · واجهة عربية |
 |:---:|:---:|
-| <img src="assets/sample.gif" width="178" alt="Arabic copy animated from the included shrimp-price example"> | <img src="assets/editor.png" width="665" alt="VideoWay desktop workspace with new project and open project controls"> |
+| <img src="assets/sample.gif" width="178" alt="Arabic copy animated from the included shrimp-price example"> | <img src="assets/editor.png" width="665" alt="VideoWay editor: vertical tool rail, grouped toolbar, preview, properties panel and timeline"> |
+
+The editor opens on a **projects screen** — a card per project with a
+thumbnail, length and when you last touched it. **New project** asks for a
+name and where to start from: blank, from a file on your machine, or from a
+pinned flow. **Export video** asks for the file name and frame rate, tells you
+roughly how long it will take, and opens the result when it is done. A
+six-step tour runs on first launch.
 
 The animation is a reduced preview of the 11-second sample MP4. It needs no footage, account or AI model.
 

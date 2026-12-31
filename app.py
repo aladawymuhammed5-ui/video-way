@@ -259,10 +259,29 @@ def edits_list():
             j = json.loads(f.read_text(encoding="utf-8"))
         except Exception:
             continue
+        # أول لقطة فيها مادة — شاشة المشاريع بتطلّع منها صورة
+        # الكارت. الحقل ده إضافة: اللي بيقرا الليستة القديمة
+        # (قايمة البار) بيتجاهله.
+        first = ""
+        for t in j.get("tracks", []):
+            if t.get("kind") != "video":
+                continue
+            for c in sorted(t.get("clips", []), key=lambda x: x.get("t", 0)):
+                if c.get("src"):
+                    first = c["src"]
+                    break
+            if first:
+                break
+        mp4 = f.with_suffix(".mp4")
         out.append({"name": j.get("name", f.stem),
                     "duration": j.get("duration", 0),
                     "clips": sum(len(t.get("clips", [])) for t in j.get("tracks", [])),
-                    "tracks": len(j.get("tracks", []))})
+                    "tracks": len(j.get("tracks", [])),
+                    "mtime": int(f.stat().st_mtime),
+                    "first": first,
+                    "exported": mp4.exists()})
+    # الأحدث الأول — شاشة المشاريع بتعرض «كمّل على اللي سبته»
+    out.sort(key=lambda d: -d["mtime"])
     return out
 
 
@@ -735,19 +754,39 @@ def review_write(stem, notes):
 
 
 def outputs():
-    d = out_dir()
-    if not d.exists():
-        return []
+    """كل الفيديوهات اللي الأداة طلّعتها، من المكانين.
+
+    ريلز النص بتروح لـ`out_dir()` (مكان بيتظبط في الإعدادات)،
+    والمونتاج بيترندر جنب مستنده في `edits/`. الشاشة كانت
+    بتعرض الأول بس — فالمستخدم بيصدّر مونتاج، الرسالة بتقول
+    `edits/`، وبعدين يفتح «شوف الفيديوهات» ومايلاقيهوش.
+    الاتنين هنا، والأحدث فوق، وكل واحد بيقول جاي منين."""
     items = []
-    for f in sorted(d.glob("*.mp4"), key=lambda x: -x.stat().st_mtime):
-        t = thumb_for(f)
-        items.append({
-            "name": f.name,
-            "path": str(f),
-            "mb": round(f.stat().st_size / 1048576, 1),
-            "when": time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
-            "thumb": f"/file?p={urllib.parse.quote(str(t))}" if t else None,
-        })
+    seen = set()
+    for d, src in ((out_dir(), "نص"), (HERE / "edits", "مونتاج")):
+        try:
+            if not d.exists():
+                continue
+            for f in d.glob("*.mp4"):
+                k = str(f.resolve()).lower()
+                if k in seen:          # لو الإعدادات مأشّرة على edits
+                    continue
+                seen.add(k)
+                st = f.stat()
+                t = thumb_for(f)
+                items.append({
+                    "name": f.name,
+                    "path": str(f),
+                    "from": src,
+                    "mb": round(st.st_size / 1048576, 1),
+                    "mtime": st.st_mtime,
+                    "when": time.strftime("%Y-%m-%d %H:%M",
+                                          time.localtime(st.st_mtime)),
+                    "thumb": f"/file?p={urllib.parse.quote(str(t))}" if t else None,
+                })
+        except OSError:
+            continue                   # فولدر مش موجود أو مقفول
+    items.sort(key=lambda x: -x["mtime"])
     return items
 
 
@@ -760,9 +799,12 @@ def ui_version():
     السيرفر لوحدها ما تقولش «فيه تحديث»."""
     h = hashlib.md5()
     try:
-        for f in sorted(UI.iterdir()):
-            if f.suffix in (".html", ".js", ".css"):
-                h.update(f.name.encode("utf-8"))
+        # rglob مش iterdir: ملفات الواجهة بقى فيها فولدرات (ui/i18n)،
+        # و iterdir كانت بتعدّيها — يعني تعديل القاموس مايقولش
+        # «الأداة اتحدّثت» والمستخدم يجرّب إصلاح مش موجود عنده.
+        for f in sorted(UI.rglob("*")):
+            if f.is_file() and f.suffix in (".html", ".js", ".css"):
+                h.update(str(f.relative_to(UI)).encode("utf-8"))
                 h.update(f.read_bytes())
     except Exception:
         return "?"
@@ -810,6 +852,11 @@ def start_job(kind, target, extra=None):
         total_hint = "عزل"
     elif kind == "edit":
         cmd = [sys.executable, "-I", "-X", "utf8", "edit.py", "--render", target]
+        e = extra or {}
+        if e.get("fps"):
+            cmd += ["--fps", str(int(e["fps"]))]
+        if e.get("out"):
+            cmd += ["--out", str(e["out"])]
         total_hint = "مونتاج"
     elif kind == "transcribe":
         cmd = [sys.executable, "-I", "-X", "utf8", "transcribe.py", target,
@@ -1035,8 +1082,13 @@ class H(BaseHTTPRequestHandler):
             if p in ("/", "/index.html"):
                 return self.send_file(UI / "index.html", no_store=True)
 
+            # أي ملف واجهة جديد في ui/ **لازم** يتكتب هنا بالاسم،
+            # وإلا بيرجّع ٤٠٤ في صمت: الصفحة بتحمّل والميزة مش
+            # موجودة وخالص.
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
-                     "/engine.html", "/grade.js", "/intro.js", "/intro.css"):
+                     "/engine.html", "/grade.js", "/intro.js", "/intro.css",
+                     "/i18n/ar.js", "/home.js", "/home.css",
+                     "/tour.js", "/tour.css"):
                 return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):
@@ -1760,7 +1812,22 @@ class H(BaseHTTPRequestHandler):
                 name = data.get("name") or ""
                 if not (HERE / "edits" / f"{name}.json").exists():
                     return self.send_json({"error": "مفيش مستند بالاسم ده"}, 404)
-                return self.send_json({"id": start_job("edit", name)})
+                # لوحة التصدير بتبعت المعدّل واسم الملف. من غيرهم
+                # الناتج زي ما كان بالحرف: `edits/<اسم>.mp4` بمعدّل
+                # المستند.
+                ex = {}
+                try:
+                    if data.get("fps"):
+                        ex["fps"] = max(12, min(60, int(float(data["fps"]))))
+                except (TypeError, ValueError):
+                    pass
+                fn = re.sub(r'[\\/:*?"<>|]', "-",
+                            str(data.get("file") or "").strip())[:80]
+                if fn:
+                    if not fn.lower().endswith(".mp4"):
+                        fn += ".mp4"
+                    ex["out"] = str(HERE / "edits" / fn)
+                return self.send_json({"id": start_job("edit", name, ex or None)})
 
             if u.path == "/api/config":
                 # نسخة احتياطية قبل أي كتابة

@@ -345,10 +345,73 @@ def warn(doc):
 
 
 # ------------------------------------------------------------ الرندر
+def _opens(path, kind):
+    """بيفك فريم واحد (أو حتة صوت). الهيدر السليم مش دليل كفاية.
+
+    `framemd5` بيكتب سطر من غير `#` لكل فريم اتفك فعلا. لو الفحص
+    نفسه علّق أو ffmpeg مش موجود بنقول «سليم» — ما نوقفش تصدير
+    على شك."""
+    try:
+        r = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-map", f"0:{kind}:0",
+             f"-frames:{kind}", "1", "-f", "framemd5", "-"],
+            capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    if any(x.strip() and not x.startswith(b"#")
+           for x in r.stdout.splitlines()):
+        return True
+    if pathlib.Path(path).suffix.lower() not in IMG_EXT:
+        return False
+    # صور ffmpeg مابيفكهاش وكروم بيعرضها (WebP متحرك مثلا)
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            im.load()
+        return True
+    except ImportError:
+        return True
+    except Exception:
+        return False
+
+
+def broken(doc):
+    """ملفات موجودة بس مابتتفتحش — أخطاء بتوقف التصدير قبل ما يبدأ.
+
+    من غيره المحرّك كان بيستنى مهلة السحب في **كل فريم** لفيديو
+    عمره ما هيتحمّل: دقايق من غير رسالة، والناتج أسود. مش في
+    `check()` لأن دي بترفض الحفظ كمان وبتتنادى في كل حفظة."""
+    use = {}
+    for tr in doc.get("tracks", []):
+        kind = "a" if tr.get("kind") == "audio" else "v"
+        for c in tr.get("clips", []):
+            path = resolve_media(c["src"]) if c.get("src") else None
+            if path is None:
+                continue
+            if kind == "v" and path.suffix.lower() not in VID_EXT | IMG_EXT:
+                continue                  # SVG وأي حاجة مانعرفش نحكم عليها
+            use.setdefault((path, kind), []).append(float(c.get("t") or 0))
+    if not use:
+        return []
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(4) as ex:
+        ok = list(ex.map(lambda k: _opens(*k), use))
+    out = []
+    for ((path, kind), ts), good in zip(use.items(), ok):
+        if good:
+            continue
+        at = "، ".join(f"{t:.1f}ث" for t in sorted(ts)[:4])
+        what = ("الصوت" if kind == "a" else
+                "الصورة" if path.suffix.lower() in IMG_EXT else "الفيديو")
+        out.append(f"{path.name} (عند {at}): مش قادر أفتح {what} — "
+                   f"الملف تالف أو ناقص. ضيفه تاني أو امسح الكليب.")
+    return out
+
+
 def render(name, out=None, fps=None, quiet=False):
     """بيرسم كل فريم في كروم من نفس المحرّك اللي الواجهة بتعرضه."""
     doc = load(name)
-    bad = check(doc)
+    bad = check(doc) or broken(doc)
     if bad:
         for b in bad:
             print("  ✗", b)
@@ -397,12 +460,17 @@ def render(name, out=None, fps=None, quiet=False):
             pg.evaluate("t => window.VW.render(t)", i / fps)
             pg.screenshot(path=str(frames / f"f{i:05d}.jpg"),
                           type="jpeg", quality=93)
-            if not quiet and i % 150 == 0:
-                print(f"   {i}/{n}", flush=True)
+            # كل ١٥٠ فريم يعني خبر كل ٥ ثواني على ٣٠ فريم —
+            # شريط التقدّم كان بيقف مكانه والمستخدم يفتكره علّق.
+            # ١٠ فريمات ≈ ثانيتين، والسطر رخيص.
+            if not quiet and (i % 10 == 0 or i == n - 1):
+                print(f"   {i + 1}/{n}", flush=True)
         br.close()
 
     out = pathlib.Path(out) if out else (HERE / "edits" / f"{name}.mp4")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if not quiet:
+        print("   بيجمّع الفريمات والصوت في ملف واحد…", flush=True)
     _mux(doc, frames, fps, out)
     if out.stat().st_size < 10000:
         raise SystemExit("الرندر طلّع ملف فاضي — ffmpeg وقع.")
@@ -447,6 +515,7 @@ def frame_at(name, t, out=None):
 
 
 VID_EXT = {".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v", ".mpg"}
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"}
 PROXY = HERE / "_work" / "proxy"
 
 
@@ -624,7 +693,7 @@ def main():
         print("اتعمل:", f)
     elif cmd == "--check":
         doc = load(name)
-        bad = check(doc)
+        bad = check(doc) + broken(doc)
         for w in warn(doc):
             print("  ⚠", w)
         for w in look_warn(doc):
@@ -661,7 +730,18 @@ def main():
             print("  ⚠", w)
         print("الشكل سليم ✓" if not ws else f"{len(ws)} تنبيه شكل")
     elif cmd == "--render":
-        out = render(name)
+        # `--fps` و`--out` كانوا باراميترات في `render()` من غير
+        # أي طريق يوصلهم من برّه، فلوحة التصدير مكانش ليها
+        # حتة تتكلم منها.
+        fps = None
+        out_to = None
+        rest = sys.argv[3:]
+        for i, a in enumerate(rest):
+            if a == "--fps" and i + 1 < len(rest):
+                fps = int(float(rest[i + 1]))
+            elif a == "--out" and i + 1 < len(rest):
+                out_to = rest[i + 1]
+        out = render(name, out=out_to, fps=fps)
         mb = out.stat().st_size / 1e6
         print(f"خلص: {out}  ({mb:.1f} ميجا)")
     else:
