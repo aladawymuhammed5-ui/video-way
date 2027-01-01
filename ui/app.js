@@ -1149,6 +1149,7 @@ function openTool(id, title) {
   (first || document.getElementById('toolX')).focus({preventScroll: true});
   if (id === 'note' && typeof nbFill === 'function') nbFill();
   if (id === 'space' && typeof spaceFill === 'function') spaceFill();
+  if (id === 'quran' && window.quranFill) window.quranFill();
   if (id === 'flow' && typeof flowFill === 'function') flowFill();
   if (id === 'out' && typeof drawOutputs === 'function') drawOutputs();
   if (id === 'cmp' && typeof cmpFill === 'function') cmpFill();

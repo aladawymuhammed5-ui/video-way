@@ -241,6 +241,13 @@ def space_mod():
     return importlib.import_module("space")
 
 
+def quran_mod():
+    """quran.py بيتحمّل عند الطلب — زي edit_mod بالظبط."""
+    import importlib
+    sys.path.insert(0, str(HERE))
+    return importlib.import_module("quran")
+
+
 def cmp_mod():
     """compare.py بيتحمّل عند الطلب — زي edit_mod بالظبط."""
     import importlib
@@ -1090,7 +1097,7 @@ class H(BaseHTTPRequestHandler):
             if p in ("/app.js", "/app.css", "/timeline.js", "/timeline.css",
                      "/engine.html", "/grade.js", "/intro.js", "/intro.css",
                      "/i18n/ar.js", "/home.js", "/home.css",
-                     "/tour.js", "/tour.css"):
+                     "/tour.js", "/tour.css", "/quran.js"):
                 return self.send_file(UI / p.lstrip("/"), no_store=True)
 
             if p == "/assets/fonts.css" or p.startswith("/assets/"):
@@ -1226,6 +1233,9 @@ class H(BaseHTTPRequestHandler):
 
             if p == "/api/room":
                 return self.send_json(room_read((q.get("name") or [""])[0]))
+
+            if p == "/api/quran":
+                return self.send_json(quran_mod().meta())
 
             if p == "/api/spaces":
                 S = space_mod()
@@ -1625,6 +1635,15 @@ class H(BaseHTTPRequestHandler):
                 except OSError:
                     pass
                 return self.send_json({"stills": rows})
+
+            if u.path in ("/api/quran/words", "/api/quran/build"):
+                Q = quran_mod()
+                try:
+                    if u.path.endswith("build"):
+                        return self.send_json(Q.build(data, edit_mod()))
+                    return self.send_json(Q.preview(data))
+                except Q.Oops as e:
+                    return self.send_json({"error": str(e)}, 400)
 
             if u.path == "/api/space":
                 S = space_mod()

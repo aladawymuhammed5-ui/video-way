@@ -113,6 +113,41 @@
   .vs-a path{fill:none;stroke:var(--accent);stroke-width:7;
     stroke-linecap:round;stroke-linejoin:round}
 
+  /* كارت القرآن — `quran` على كليب ملصق، بياخد الكادر كله */
+  @font-face{font-family:'Amiri Quran';
+    src:url(../assets/quran/AmiriQuran-Regular.ttf) format('truetype')}
+  .qcard{position:absolute;inset:0;color:var(--q-ink);
+    background:linear-gradient(135deg,var(--q-bg1),var(--q-bg2) 55%)}
+  .qcard>*{position:absolute}
+  .q-frame{border:4px solid var(--q-line);border-radius:64px}
+  .q-head{left:0;right:0;text-align:center;color:var(--q-line)}
+  .q-ar{font-family:'Amiri Quran';line-height:1.7}
+  .q-en{font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:400;direction:ltr;
+    letter-spacing:.06em;text-transform:uppercase;line-height:1.3}
+  .q-en b{font-weight:800}
+  .q-page{left:0;right:0;transform:translateY(-50%);text-align:center;
+    font-family:'Amiri Quran';direction:rtl;opacity:0}
+  .q-line{white-space:nowrap}
+  /* علامة الوقف في نص Tanzil قبلها مسافة. النص بيفضل زي ما هو،
+     والمسافة بتضيق في العرض فالعلامة تقعد فوق آخر الكلمة. */
+  .q-w{display:inline-block;position:relative;word-spacing:-.25em}
+  .q-w i{position:absolute;left:.04em;right:.04em;bottom:.1em;height:.075em;
+    border-radius:.04em;background:var(--q-hot);transform:scaleX(0);
+    transform-origin:100% 50%}
+  .q-orn{color:var(--q-line)}
+  .q-tr{left:0;right:0;transform:translateY(-50%);text-align:center;
+    direction:ltr;opacity:0}
+  .q-tr span{display:inline-block;background:var(--q-pill);
+    color:var(--q-pillink);font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:700;
+    line-height:1.4;padding:.34em 1em;border-radius:1.1em}
+  .q-wave{overflow:visible}
+  .q-wave path{fill:none;stroke-linecap:round}
+  .q-head2{background:var(--q-hot);width:5px;border-radius:3px}
+  .q-head2::before{content:'';position:absolute;top:-8px;left:-6px;
+    width:17px;height:17px;border-radius:50%;background:var(--q-hot)}
+  .q-credit{left:0;right:0;text-align:center;font-family:'IBM Plex Sans Arabic',sans-serif;
+    font-weight:700}
+
   /* لوح ملء الشاشة ورا النص — مشهد نص كامل، مش حجاب */
   .plate{position:absolute;inset:0}
 
@@ -421,7 +456,235 @@ function buildShot(layer, c) {
   layer._isVid = isVid;
 }
 
+/* ---------------------------------------------------- كارت القرآن
+   `quran` بيتبني في `quran.py`: كلمات من Tanzil زي ما هي، وتوقيت كل
+   كلمة. المحرّك بيقسّم السطور والصفحات بس — **مابيلمسش الكلام**.
+   اللي اتقرا غامق · اللي بيتقري ملوّن وتحته خط · اللي لسه باهت. */
+const QTHEMES = {
+  cream: {bg1:'#ECC6B6', bg2:'#F0E8DC', ink:'#2E0806', hot:'#D2140E',
+          line:'#9E1B1B', pill:'#C6A39C', pillink:'#2E0806', wave:'#E39A82'},
+  night: {bg1:'#1B2A4A', bg2:'#0B1122', ink:'#F4EBD9', hot:'#F2B84B',
+          line:'#C9A45C', pill:'#2C3A5C', pillink:'#F4EBD9', wave:'#56648A'},
+  green: {bg1:'#CFE3D2', bg2:'#F2EFE1', ink:'#0F2A1D', hot:'#B4540A',
+          line:'#1F6B47', pill:'#A9C8B2', pillink:'#0F2A1D', wave:'#8DB79C'},
+};
+const qRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
+const qMix = (a, b, u) => 'rgb(' + a.map((v, i) =>
+  Math.round(lerp(v, b[i], u))).join(',') + ')';
+
+function buildQuran(layer, c) {
+  const q = c.quran, th = QTHEMES[q.theme] || QTHEMES.cream;
+  const P = H > W * 1.2, L = W > H * 1.2;
+  const mk = (cls, par, txt) => {
+    const e = document.createElement('div');
+    e.className = cls;
+    if (txt != null) e.textContent = txt;
+    par.appendChild(e);
+    return e;
+  };
+  const el = mk('qcard', layer);
+  for (const k in th) el.style.setProperty('--q-' + k, th[k]);
+  // الارتفاعات كسور من الكادر. الرأسي كله جوه المنطقة الآمنة.
+  const g = P ? {title: 210, mid: .405, tr: .622, wave: .675, credit: .745,
+                 fs: 90, w: .86, lines: 3, ts: 74}
+          : L ? {title: 52, mid: .425, tr: .70, wave: .765, credit: .905,
+                 fs: 88, w: .74, lines: 2, ts: 74}
+              : {title: 52, mid: .43, tr: .69, wave: .755, credit: .885,
+                 fs: 74, w: .84, lines: 2, ts: 62};
+  const m = L ? 36 : 34;
+  mk('q-frame', el).style.inset = m + 'px';
+
+  const hd = mk('q-head', el);
+  hd.style.top = g.title + 'px';
+  mk('q-ar', hd, 'سورة ' + q.surah).style.fontSize = g.ts + 'px';
+  const en = mk('q-en', hd);
+  en.style.fontSize = (g.ts * .42) + 'px';
+  const b = document.createElement('b');
+  b.textContent = 'Surah ';
+  en.append(b, q.surahEn || '');
+
+  // ---- السطور: كل آية لوحدها، وبأقل عدد سطور وأقرب أطوال لبعض
+  const maxW = W * g.w, maxL = clamp(Math.round(+q.lines || g.lines), 1, 5);
+  let fs = g.fs * clamp(+q.scale || 1, .5, 1.6);
+  // على الاستيج نفسه: اللاير لسه `display:none` فأي قياس جوّاه صفر
+  const probe = mk('q-page qcard', stage);
+  probe.style.fontSize = fs + 'px';
+  const meas = q.words.map(w => {
+    const s = document.createElement('span');
+    s.className = 'q-w';
+    s.textContent = w[0];
+    if (w[2]) s.append(' \u06DD' + w[2]);
+    probe.appendChild(s);
+    return s;
+  });
+  const wd = meas.map(s => s.getBoundingClientRect().width *
+                           (W / (stage.getBoundingClientRect().width || W)));
+  const gap = fs * .2, orn = fs * .8;
+  probe.remove();
+  const wrap = (ids, lim) => {
+    const out = [[]];
+    let x = 0;
+    for (const i of ids) {
+      if (out[out.length - 1].length && x + gap + wd[i] > lim) {
+        out.push([]); x = 0;
+      }
+      x += (x ? gap : 0) + wd[i];
+      out[out.length - 1].push(i);
+    }
+    return out;
+  };
+  const pages = [];
+  for (let i = 0; i < q.words.length;) {
+    const ids = [];
+    const key = q.words[i][1];
+    while (i < q.words.length && q.words[i][1] === key) ids.push(i++);
+    const lim = maxW - orn * 2;
+    const n = wrap(ids, lim).length;
+    let lo = Math.max(...ids.map(k => wd[k])), hi = Math.max(lim, lo);
+    for (let k = 0; k < 14; k++) {
+      const md = (lo + hi) / 2;
+      if (wrap(ids, md).length <= n) hi = md; else lo = md;
+    }
+    const ls = wrap(ids, hi);
+    // صفحة أخيرة بسطر يتيم أوحش من صفحتين متقاربين
+    const np = Math.ceil(ls.length / maxL);
+    for (let k = 0, at = 0; k < np; k++) {
+      const take = Math.ceil((ls.length - at) / (np - k));
+      pages.push(ls.slice(at, at + take));
+      at += take;
+    }
+  }
+
+  const words = [], pageOf = [];
+  const pEls = pages.map((ls, pi) => {
+    const pg = mk('q-page', el);
+    pg.style.top = (H * g.mid) + 'px';
+    pg.style.fontSize = fs + 'px';
+    pg.style.lineHeight = 2.3;
+    ls.forEach((ids, li) => {
+      const ln = mk('q-line', pg);
+      const ornm = ch => {
+        const o = document.createElement('span');
+        o.className = 'q-orn'; o.textContent = ch;
+        ln.appendChild(o);
+      };
+      if (li === 0) ornm('\uFD3F ');
+      ids.forEach((wi, k) => {
+        if (k) ln.append(' ');
+        const s = document.createElement('span');
+        s.className = 'q-w';
+        s.textContent = q.words[wi][0];
+        s.appendChild(document.createElement('i'));
+        ln.appendChild(s);
+        words[wi] = s; pageOf[wi] = pi;
+        if (q.words[wi][2]) ornm(' \u06DD' + q.words[wi][2]);
+      });
+      if (li === ls.length - 1) ornm(' \uFD3E');
+    });
+    return pg;
+  });
+  const flips = [];
+  for (const [t, i] of q.plays) {
+    const p = pageOf[i];
+    if (!flips.length || flips[flips.length - 1][1] !== p)
+      flips.push([flips.length ? t - .1 : -1, p]);
+  }
+
+  // ---- الترجمة
+  const trs = (q.showTr === false ? [] : q.tr || [])
+    .filter(x => String(x[1]).trim()).map(([t, txt], i) => {
+      const e = mk('q-tr', el);
+      const s = document.createElement('span');
+      s.textContent = txt;
+      s.style.fontSize = (P ? 33 : 32) + 'px';
+      s.style.maxWidth = (W * (L ? .72 : .84)) + 'px';
+      e.appendChild(s);
+      e.style.top = (H * g.tr) + 'px';
+      return [i ? +t : -1, e];
+    }).sort((x, y) => x[0] - y[0]);
+
+  // ---- الموجة: من اليمين للشمال زي القراية
+  const ww = W * (L ? .7 : .8), wh = P ? 92 : 100, wx = (W - ww) / 2;
+  const wy = H * g.wave;
+  const pk = q.wave || [], st = ww / Math.max(1, pk.length);
+  const d = pk.map((v, i) => {
+    const x = ww - (i + .5) * st, a = v * wh / 2;
+    return `M${x.toFixed(1)} ${(wh / 2 - a).toFixed(1)}V${(wh / 2 + a).toFixed(1)}`;
+  }).join('');
+  const svg = col => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(NS, 'svg');
+    s.setAttribute('class', 'q-wave');
+    s.setAttribute('width', ww); s.setAttribute('height', wh);
+    s.style.left = wx + 'px'; s.style.top = wy + 'px';
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('stroke', col);
+    p.setAttribute('stroke-width', (st * .5).toFixed(2));
+    s.appendChild(p);
+    el.appendChild(s);
+    return s;
+  };
+  svg(th.wave);
+  const played = svg(th.line);
+  const ph = mk('q-head2', el);
+  ph.style.top = (wy - 8) + 'px';
+  ph.style.height = (wh + 16) + 'px';
+
+  if (q.credit) {
+    const cr = mk('q-credit', el, q.credit);
+    cr.style.top = (H * g.credit) + 'px';
+    cr.style.fontSize = '30px';
+  }
+  layer._el = el;
+  layer._q = {words, pEls, flips, trs, played, ph, ww, wx,
+              ink: qRgb(th.ink), hot: qRgb(th.hot),
+              // الباهت لون صريح مش شفافية: الشفافية بتبيّن تداخل الحروف
+              dim: qRgb(th.ink).map((v, i) => lerp(v, qRgb(th.bg2)[i], .52))};
+}
+
+/* `t` من بداية الكليب. كله بيتحسب من الوقت لوحده، فالسحب لأي لحظة
+   بيدّي نفس الفريم اللي في الرندر. */
+function drawQuran(layer, c, t) {
+  const q = c.quran, Q = layer._q;
+  const show = (evs, i, e) => {
+    const t0 = evs[i][0], t1 = i + 1 < evs.length ? evs[i + 1][0] : 1e9;
+    return e * (t >= t0 && t < t1
+      ? Math.min(clamp((t - t0) / .25, 0, 1), clamp((t1 - t) / .2, 0, 1)) : 0);
+  };
+  const op = Q.pEls.map(() => 0);
+  Q.flips.forEach((f, i) => { op[f[1]] = Math.max(op[f[1]], show(Q.flips, i, 1)); });
+  Q.pEls.forEach((p, i) => { p.style.opacity = op[i].toFixed(3); });
+  Q.trs.forEach((x, i) => { x[1].style.opacity = show(Q.trs, i, 1).toFixed(3); });
+
+  let k = -1;
+  while (k + 1 < q.plays.length && q.plays[k + 1][0] <= t) k++;
+  const cur = q.plays[k], over = t > q.to;
+  const u = cur ? clamp((t - cur[0]) / .14, 0, 1) : 0;
+  const pre = q.plays[k - 1];
+  Q.words.forEach((w, i) => {
+    let col = Q.dim, bar = 0;
+    if (cur && i >= cur[1] && i < cur[2] && !over) {
+      const from = pre && i < pre[1] ? Q.ink : Q.dim;
+      col = u < 1 ? null : Q.hot; bar = ease(u);
+      if (!col) { w.style.color = qMix(from, Q.hot, u); }
+    } else if (cur && (i < cur[1] || over)) {
+      col = Q.ink;
+      if (pre && u < 1 && i >= pre[1] && i < pre[2]) {
+        col = null; w.style.color = qMix(Q.hot, Q.ink, u);
+      }
+    }
+    if (col) w.style.color = qMix(col, col, 0);
+    w.lastChild.style.transform = `scaleX(${bar.toFixed(3)})`;
+  });
+
+  const f = clamp((t - q.from) / Math.max(.1, q.to - q.from), 0, 1);
+  Q.played.style.clipPath = `inset(-10px -10px -10px ${(Q.ww * (1 - f)).toFixed(1)}px)`;
+  Q.ph.style.left = (Q.wx + Q.ww * (1 - f) - 2.5).toFixed(1) + 'px';
+}
+
 function buildSticker(layer, c) {
+  if (c.quran) return buildQuran(layer, c);
   if (c.callout) return buildCallout(layer, c);
   if (c.chip) return buildChip(layer, c);
   if (c.note) return buildNote(layer, c);
@@ -1257,6 +1520,8 @@ function render(t) {
       frameLayer(n.layer, c);
       if (n.layer._isVid)
         seekVideo(n.layer._media, clamp((+c.in || 0) + lt, 0, 1e6));
+    } else if (n.layer._q) {
+      drawQuran(n.layer, c, lt);
     } else if (n.kind === 'sticker') {
       const el = n.layer._el;
       const size = +(c.size || 220);
@@ -1437,6 +1702,10 @@ async function load(doc) {
   document.documentElement.style.height = H + 'px';
   safeBox.style.inset = `${SAFE_T}px ${PAD}px ${SAFE_B}px ${PAD}px`;
   markCovered(doc);
+  // السطور بتتقاس وقت البناء، فالخط لازم يكون وصل قبلها
+  if ((doc.tracks || []).some(tr => (tr.clips || []).some(c => c.quran)))
+    await Promise.all([document.fonts.load("84px 'Amiri Quran'", 'بسم'),
+                       document.fonts.load("700 33px 'IBM Plex Sans Arabic'", 'Aāب')]);
   build(doc);
   // نستنى الصور تحمّل — من غير كده أول فريم بيطلع فاضي
   const media = [...stage.querySelectorAll('img,video')];
@@ -1497,6 +1766,7 @@ function boxes() {
   const out = [];
   for (const [, n] of NODES) {
     if (n.layer.style.display === 'none') continue;
+    if (n.layer._q) continue;      // كارت كامل: مالوش مقابض
     const el = (n.kind === 'text' || n.kind === 'sticker')
       ? (n.layer._el || n.layer) : n.layer;
     // اللقطة: الصندوق هو القص نفسه (محسوب، مش مقيس) — الدوران
@@ -1607,7 +1877,7 @@ window.addEventListener('message', async (e) => {
       const drawn = n.kind === 'sticker' && !(n.clip._url || n.clip.src);
       if (n.kind === 'text' || drawn) {
         n.layer.innerHTML = '';
-        n.layer._el = n.layer._words = n.layer._draw = null;
+        n.layer._el = n.layer._words = n.layer._draw = n.layer._q = null;
         if (n.kind === 'text') buildText(n.layer, n.clip);
         else buildSticker(n.layer, n.clip);
       }

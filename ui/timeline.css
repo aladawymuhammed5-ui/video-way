@@ -794,3 +794,8 @@ body.tl-drag{ cursor:row-resize; user-select:none; }
   .ed-top2 label{ font-size:12px }
   .ed-top .grow{ min-width:0 }
 }
+
+/* سطور ترجمة كارت القرآن */
+.qtr{display:flex;gap:8px;margin:7px 0;align-items:flex-start}
+.qtr>input{flex:0 0 78px;width:78px}
+.qtr>textarea{flex:1;min-width:0;resize:vertical;text-align:left}

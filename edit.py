@@ -155,7 +155,8 @@ def resolve_media(src):
 
 # ------------------------------------------------------------ الفحص
 # عناصر الواجهة اللي الملصق ممكن يرسمها بنفسه — `README-TIMELINE.md`
-UI_PARTS = ("chip", "note", "ring", "list", "vs", "bar", "callout")
+UI_PARTS = ("chip", "note", "ring", "list", "vs", "bar", "callout",
+            "quran")
 
 
 def check(doc):
@@ -221,6 +222,11 @@ def check(doc):
             # عناصر الواجهة بترسم نفسها — مالهاش صورة ولا إيموچي.
             # الفحص كان بيرفضها وهي شغّالة في المحرّك، فكل مونتاج
             # فيه إشعار أو عدّاد أو قايمة كان بيتمنع من الحفظ.
+            q = c.get("quran")
+            if q and not (isinstance(q, dict) and q.get("words")
+                          and q.get("plays") and "to" in q):
+                bad.append(f"{cid}: كارت القرآن ناقص كلماته أو توقيتها — "
+                           "اعمله من قسم القرآن")
             if tr["kind"] == "sticker" and not (
                     c.get("src") or str(c.get("emoji", "")).strip()
                     or any(c.get(k) for k in UI_PARTS)):

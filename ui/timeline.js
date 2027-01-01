@@ -280,6 +280,7 @@ h += `</div>`;
       <div class="tl-lane" data-track="${tr.id}" style="width:${W}px">`;
     for (const c of tr.clips) {
       const lab = tr.kind === 'text' ? (c.text || '').split('\n')[0]
+        : c.quran ? 'سورة ' + c.quran.surah
         : tr.kind === 'sticker' ? (c.emoji || (c.src || '').split(/[\\/]/).pop() || c.id)
         : (c.src || c.id).split(/[\\/]/).pop();
       h += `<div class="clip ${tr.kind}${SELC === c.id ? ' sel' : ''}${
@@ -1213,6 +1214,8 @@ function inspect() {
     h += camRows(c);
     h += gradeRows(c);
     h += fxRows(c);
+  } else if (c.quran) {
+    h += qSection(c);
   } else if (tr.kind === 'sticker') {
     h += coSection(c);
     if (!c.callout) h += row(c.src ? 'الملف' : 'الإيموچي', c.src
@@ -1274,7 +1277,8 @@ function inspect() {
   box.innerHTML = h + KEYS;
 
   if (tr.kind === 'text') wireBg(c);
-  if (tr.kind === 'sticker') wireCo(c);
+  if (c.quran) wireQuran(c);
+  else if (tr.kind === 'sticker') wireCo(c);
   $$('#insp [data-pipk]').forEach(el => el.addEventListener('input', () => {
     c.pip = Object.assign({}, c.pip);
     c.pip[el.dataset.pipk] = +el.value || 0;
@@ -3151,6 +3155,53 @@ window.initTimeline = function () {
         الرسم ٠.٣٣ث والإشارة كلها بتعيش ٠.٥٠ث — سيبها أطول من كده
         وهي بتبقى زحمة. كل إشارة تراك لوحدها.</div>
     </div>`;
+  }
+
+  /* كارت القرآن: الشكل والترجمة بيتعدّلوا هنا. نص القرآن للعرض بس —
+     تغيير الآيات بيتعمل من «قرآن سيكشن». */
+  function qSection(c) {
+    const q = c.quran, e = s => String(s ?? '').replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const th = [['cream', 'كريمي'], ['night', 'ليلي'], ['green', 'أخضر']]
+      .map(([k, n]) => `<option value="${k}"${k === q.theme ? ' selected' : ''}>${n}</option>`).join('');
+    const ln = ['', 1, 2, 3, 4, 5].map(n =>
+      `<option value="${n}"${String(q.lines || '') === String(n) ? ' selected' : ''}>${n || 'تلقائي'}</option>`).join('');
+    return `<div class="bgsec"><div class="bghead">سورة ${e(q.surah)}</div>
+      <div class="row"><label>الشكل</label><select data-q="theme">${th}</select></div>
+      <div class="row"><label>حجم الآيات</label>
+        <input type="number" data-q="scale" min="0.5" max="1.6" step="0.05" value="${q.scale ?? 1}"></div>
+      <div class="row"><label>أقصى سطور</label><select data-q="lines">${ln}</select></div>
+      <div class="row"><label>التوقيع</label>
+        <input data-q="credit" maxlength="60" value="${e(q.credit)}"></div>
+      <div class="row"><label>الترجمة</label>
+        <input type="checkbox" data-q="showTr"${q.showTr !== false ? ' checked' : ''}></div>
+      <div class="hint">نص الآيات ثابت. عشان تغير الآيات أو القارئ اعمل
+        فيديو جديد من «قرآن سيكشن».</div></div>
+      ${(q.tr || []).length ? `<div class="bgsec"><div class="bghead">الترجمة وتوقيتها</div>
+      <div class="hint">كل جزء بيظهر من الثانية اللي جنبه لحد الجزء اللي بعده.
+        راجع التوقيت مع التلاوة.</div>
+      ${q.tr.map((x, i) => `<div class="qtr">
+        <input type="number" step="0.1" min="0" data-qt="${i}" value="${x[0]}" aria-label="يبدأ عند الثانية">
+        <textarea rows="2" dir="ltr" data-qx="${i}" aria-label="نص الترجمة">${e(x[1])}</textarea>
+        </div>`).join('')}</div>` : ''}`;
+  }
+
+  function wireQuran(c) {
+    const put = () => { patchClip(c); queueSave(); };
+    $$('#insp [data-q]').forEach(el => el.addEventListener('input', () => {
+      const k = el.dataset.q, q = c.quran;
+      if (k === 'showTr') q.showTr = el.checked;
+      else if (k === 'scale') q.scale = Math.min(1.6, Math.max(.5, +el.value || 1));
+      else if (k === 'lines') { if (el.value) q.lines = +el.value; else delete q.lines; }
+      else q[k] = el.value;
+      put();
+    }));
+    $$('#insp [data-qt]').forEach(el => el.addEventListener('change', () => {
+      c.quran.tr[+el.dataset.qt][0] = Math.max(0, +el.value || 0); put();
+    }));
+    $$('#insp [data-qx]').forEach(el => el.addEventListener('input', () => {
+      c.quran.tr[+el.dataset.qx][1] = el.value; put();
+    }));
   }
 
   function wireCo(c) {

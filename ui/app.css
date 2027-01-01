@@ -605,6 +605,34 @@ textarea{
 #spWarn .w{background:#FFF3CD;border:var(--bd);border-radius:8px;
   padding:8px 12px;margin:6px 0}
 
+/* ============================================== قرآن سيكشن */
+@font-face{font-family:'Amiri Quran';font-display:swap;
+  src:url(/assets/quran/AmiriQuran-Regular.ttf) format('truetype')}
+.qr-cols{display:grid;grid-template-columns:minmax(300px,1fr) minmax(320px,1.1fr);
+  gap:18px;align-items:start}
+.qr-in{min-width:0!important}
+.sprow>input[type=checkbox]{flex:none}
+.qr-side{border:var(--bd);border-radius:8px;background:var(--clay);
+  padding:12px 14px;min-width:0}
+#qrText{font-family:'Amiri Quran';font-size:27px;line-height:2.3;
+  max-height:330px;overflow:auto;margin:8px 0;padding:0 12px;
+  background:#FFFDF8;border:var(--bd);border-radius:8px;text-align:center}
+#qrText b{font-weight:400;color:#9E1B1B}
+#qrText span.done{opacity:.45}
+#qrText span.now{color:#B3120C;text-decoration:underline;
+  text-underline-offset:.45em}
+#qrThemes{display:flex;gap:8px;flex-wrap:wrap}
+.qr-th{display:flex;align-items:center;gap:8px;padding:4px 10px}
+.qr-th i{font:400 17px/1.9 'Amiri Quran';padding:0 9px;border-radius:5px}
+.qr-th[aria-pressed=true]{outline:3px solid var(--coral);outline-offset:1px}
+.qr-cream i{background:linear-gradient(135deg,#ECC6B6,#F0E8DC);color:#9E1B1B}
+.qr-night i{background:#0B1122;color:#F2B84B}
+.qr-green i{background:#CFE3D2;color:#1F6B47}
+#qrAud{width:100%;margin:6px 0}
+#qrFileN{overflow-wrap:anywhere;font-size:13px}
+.qr-bad{background:#FFF3CD;border:var(--bd);border-radius:8px;padding:8px 12px}
+@media (max-width:820px){.qr-cols{grid-template-columns:1fr}}
+
 /* ليستة المونتاجات — عناصر عادية في الصفحة. منسدلة النظام
    بتاعة `<select>` مابتنزلش في نافذة الأداة عند بعض الناس،
    فالمستخدم بيبقى حابس على مستند واحد من غير أي طريق تاني. */
